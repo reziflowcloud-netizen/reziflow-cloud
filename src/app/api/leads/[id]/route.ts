@@ -7,7 +7,7 @@ import { getOrganizationId, getUser } from '@/lib/auth'
 import { normalizeLeadBody } from '@/lib/leads'
 import { normalizePhones, phonesWithLegacy, primaryPhone } from '@/lib/phones'
 import { findScopedLead, getDataAccessScope, leadWhereForScope } from '@/lib/apiScope'
-import { leadAssignmentData } from '@/lib/leadAssignmentPolicy'
+import { resolveManualLeadAssignment } from '@/lib/manualLeadAssignment'
 
 export const dynamic = 'force-dynamic'
 
@@ -88,12 +88,12 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   const body = await request.json()
   let assignmentIds: string[] = []
   return await entityWrite(request, 'lead', body, leadWhereForScope(scope, organizationId, { id: params.id }), async (tx, existing, claim) => {
-  const normalized = normalizeLeadBody({ ...existing, ...body })
+  const assignment = await resolveManualLeadAssignment(tx, organizationId, scope, body, existing)
+  const normalized = normalizeLeadBody({ ...existing, ...body, assignedToId: null, employeeId: null })
   const data: any = Object.fromEntries(Object.entries(normalized).filter(([key]) => Object.prototype.hasOwnProperty.call(body, key)))
+  Object.assign(data, assignment)
   if ('firstName' in body || 'lastName' in body) data.fullName = normalized.fullName
-  if (scope.restricted && ('assignedToId' in body || 'employeeId' in body)) data.assignedToId = scope.userId
   for (const key of ['deadlineAt','lastContactAt','nextContactAt']) if (data[key] instanceof Date && !Number.isFinite(data[key].getTime())) throw new EntityWriteError(400, 'Invalid date')
-  if (data.assignedToId && !await tx.user.findFirst({ where: { id: data.assignedToId, organizationId }, select: { id: true } })) throw new EntityWriteError(400, 'User not found')
   const shouldUpdatePhones = Array.isArray(body.phones)
   const phones = shouldUpdatePhones ? normalizePhones(body.phones, data.phone) : []
   if (shouldUpdatePhones) data.phone = primaryPhone(phones, data.phone)
@@ -117,20 +117,6 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       data.statusReasonComment = normalized.statusReasonComment
     }
   }
-  if (body.employeeId !== undefined && data.employeeId && data.employeeId !== existing.employeeId) {
-    const employee = await tx.employee.findFirst({
-      where: { id: data.employeeId, organizationId, active: true },
-      select: { id: true },
-    })
-    if (!employee) throw new EntityWriteError(400, 'Employee not found')
-  }
-  if (body.employeeId !== undefined && !scope.restricted) {
-    Object.assign(data, leadAssignmentData(
-      data.employeeId,
-      data.employeeId ? (await tx.employee.findFirst({ where: { organizationId, id: data.employeeId }, select: { userId: true } }))?.userId : null,
-    ))
-  }
-    if (data.assignedToId && !await tx.user.findFirst({ where: { organizationId, id: data.assignedToId }, select: { id: true } })) throw new EntityWriteError(400, 'User not found')
     const updated = await claim(data)
     assignmentIds = await notifyAssignment(tx, 'lead', updated, existing)
     await writeEntityCustomFields(tx, organizationId, 'lead', params.id, body.customFieldValues)

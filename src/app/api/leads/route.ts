@@ -7,8 +7,8 @@ import { normalizeLeadBody } from '@/lib/leads'
 import { normalizePhones, phonesWithLegacy, primaryPhone } from '@/lib/phones'
 import { getDataAccessScope, leadWhereForScope, taskWhereForScope } from '@/lib/apiScope'
 import { assertBillingLimit, billingLimitResponsePayload, isBillingLimitError } from '@/lib/billing'
-import { resolveUserIdForEmployee } from '@/lib/employeeSync'
-import { leadAssignmentData } from '@/lib/leadAssignmentPolicy'
+import { EntityWriteError } from '@/lib/entityWrite'
+import { resolveManualLeadAssignment } from '@/lib/manualLeadAssignment'
 import { notifyAssignment } from '@/lib/notifications'
 import { applyEmployeeStaffScope, applyUserStaffScope, resolveStaffScope, StaffScopeError } from '@/lib/staffScope'
 
@@ -186,9 +186,12 @@ export async function POST(request: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
   const scope = await getDataAccessScope(user, organizationId)
-  const body = await request.json()
-  const data = normalizeLeadBody(body)
-  if (scope.restricted && scope.userId) data.assignedToId = scope.userId
+  const body = await request.json().catch(() => null)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
+  }
+  // Assignment inputs are resolved from the raw body by the shared write validator.
+  const data = normalizeLeadBody({ ...body, assignedToId: null, employeeId: null })
   if (!body.status) {
     const defaultStatus = await (prisma as any).leadStatus.findFirst({
       where: { organizationId },
@@ -199,50 +202,40 @@ export async function POST(request: NextRequest) {
   }
   const phones = normalizePhones(body.phones, data.phone)
   data.phone = primaryPhone(phones, data.phone)
-  if (data.employeeId) {
-    const employee = await (prisma as any).employee.findFirst({
-      where: { id: data.employeeId, organizationId, active: true },
-      select: { id: true },
-    })
-    if (!employee) return NextResponse.json({ error: 'Employee not found' }, { status: 400 })
-    if (!scope.restricted) {
-      Object.assign(data, leadAssignmentData(
-        employee.id,
-        await resolveUserIdForEmployee(organizationId, employee.id),
-      ))
-    }
-  }
-
   if (!data.fullName && !data.phone && !data.email && !data.instagram && !data.facebook) {
     return NextResponse.json({ error: 'Укажите имя, телефон, email или профиль соцсети' }, { status: 400 })
   }
 
   try {
-    await assertBillingLimit(organizationId, 'leads')
+    const { lead, assignmentIds } = await prisma.$transaction(async tx => {
+      const assignment = await resolveManualLeadAssignment(tx, organizationId, scope, body)
+      await assertBillingLimit(organizationId, 'leads', 1, tx)
+      const lead = await tx.lead.create({
+        data: {
+          organizationId,
+          ...data,
+          ...assignment,
+          phones: phones.length ? { create: phones.map(phone => ({ organizationId, ...phone })) } : undefined,
+        },
+        include: {
+          assignedTo: { select: { id: true, name: true } },
+          employee: { select: { id: true, name: true } },
+          phones: { orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] },
+        },
+      })
+      const assignmentIds = await notifyAssignment(tx, 'lead', lead)
+      return { lead, assignmentIds }
+    })
+    await createNextContactTask(lead, organizationId, scope.restricted && scope.userId ? scope.userId : Number(user.id))
+    if (assignmentIds.length) await dispatchAssignmentPush(organizationId, [lead.id])
+    return NextResponse.json(lead)
   } catch (error) {
-    if (isBillingLimitError(error)) return NextResponse.json(billingLimitResponsePayload(error), { status: 402 })
+    if (error instanceof EntityWriteError) {
+      return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+    if (isBillingLimitError(error)) {
+      return NextResponse.json(billingLimitResponsePayload(error), { status: 402 })
+    }
     throw error
   }
-
-  let assignmentIds: string[] = []
-  const lead = await prisma.$transaction(async tx => {
-  const created = await tx.lead.create({
-    data: {
-      organizationId,
-      ...data,
-      phones: phones.length ? { create: phones.map(phone => ({ organizationId, ...phone })) } : undefined,
-    },
-    include: {
-      assignedTo: { select: { id: true, name: true } },
-      employee: { select: { id: true, name: true } },
-      phones: { orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] },
-    },
-  })
-  assignmentIds = await notifyAssignment(tx, 'lead', created)
-  return created
-  })
-  await createNextContactTask(lead, organizationId, scope.restricted && scope.userId ? scope.userId : Number(user.id))
-
-  if (assignmentIds.length) await dispatchAssignmentPush(organizationId, [lead.id])
-  return NextResponse.json(lead)
 }
