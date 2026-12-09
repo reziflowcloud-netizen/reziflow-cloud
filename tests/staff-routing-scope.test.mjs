@@ -50,14 +50,18 @@ test('all list and filtered bulk endpoints resolve the same server-backed staff 
     'src/app/api/leads/route.ts',
     'src/app/api/cases/route.ts',
     'src/app/api/tasks/route.ts',
-    'src/app/api/leads/bulk/route.ts',
-    'src/app/api/cases/bulk/route.ts',
   ]) {
     const source = await readFile(resolve(workspace, path), 'utf8')
     assert.match(source, /resolveStaffScope/)
   }
   const bulkBuilder = await readFile(resolve(workspace, 'src/lib/bulkActions.ts'), 'utf8')
-  assert.match(bulkBuilder, /return staffScope \? applyCaseStaffScope\(where, staffScope\) : where/)
+  assert.match(bulkBuilder, /return staffScope \? applyCaseStaffScope\(base, staffScope\) : base/)
+  for (const entity of ['leads', 'cases']) {
+    const route = await readFile(resolve(workspace, `src/app/api/${entity}/bulk/route.ts`), 'utf8')
+    assert.match(route, /requestedStaffScope: body\.staffScope/)
+  }
+  const service = await readFile(resolve(workspace, 'src/lib/bulkActionServices.ts'), 'utf8')
+  assert.match(service, /resolveStaffScope\(args\.requestedStaffScope, user, organizationId, scope, tx\)/)
   const leadBulk = await readFile(resolve(workspace, 'src/lib/leadBulkSelection.ts'), 'utf8')
   assert.match(leadBulk, /applyEmployeeStaffScope\(baseWhere, staffScope\)/)
   assert.match(leadBulk, /matchingLeadListRows\(rows, filters, statusNames, now\)/)

@@ -5,6 +5,7 @@ import NotificationBell from '@/components/NotificationBell'
 import { warsawDateTimeLocal } from '@/lib/warsawDateTime'
 import { useScreenRefresh, markScreenFetched } from '@/hooks/useScreenRefresh'
 import { freshJson } from '@/lib/screenRefresh'
+import { appExperienceText } from '@/lib/appExperienceI18n'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -15,6 +16,7 @@ import { LEAD_LOCALES, LEAD_WEEKDAYS, leadSourceLabel, leadSourceOptionLabel, le
 import { normalizeLang } from '@/lib/translations'
 import TutorialVideoButton from '@/components/TutorialVideoButton'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
+import { makeBulkSnapshot, type BulkSnapshot } from '@/lib/bulkSnapshot'
 import LeadsMobile from './LeadsMobile'
 import { useLeadMobileAccess } from './LeadMobileAccessContext'
 import StaffScopeControl from '@/components/StaffScopeControl'
@@ -266,7 +268,6 @@ export default function LeadsPage() {
   const [excludedLeadIds, setExcludedLeadIds] = useState<string[]>([])
   const [currentPage, setCurrentPage] = useState(1)
   const previousPageFilter = useRef<string | null>(null)
-  const [bulkSaving, setBulkSaving] = useState(false)
   const [leadStatuses, setLeadStatuses] = useState<any[]>([])
   const [leadStatusesReady, setLeadStatusesReady] = useState(false)
   const [leadSources, setLeadSources] = useState<LeadSourceOption[]>(LEAD_SOURCES.map((item, index) => ({ ...item, order: index, system: true })))
@@ -473,9 +474,11 @@ export default function LeadsPage() {
   )
   const currentPageLeadIds = useMemo(() => pagedLeads.map(lead => lead.id), [pagedLeads])
   const filteredLeadIdSet = useMemo(() => new Set(filtered.map(lead => lead.id)), [filtered])
+  const selectedLeadIdSet = useMemo(() => new Set(selectedLeadIds), [selectedLeadIds])
+  const excludedLeadIdSet = useMemo(() => new Set(excludedLeadIds), [excludedLeadIds])
   const isLeadSelected = (id: string) => allFilteredSelected
-    ? filteredLeadIdSet.has(id) && !excludedLeadIds.includes(id)
-    : selectedLeadIds.includes(id)
+    ? filteredLeadIdSet.has(id) && !excludedLeadIdSet.has(id)
+    : selectedLeadIdSet.has(id)
   const selectedLeadCount = allFilteredSelected
     ? Math.max(0, filtered.length - excludedLeadIds.filter(id => filteredLeadIdSet.has(id)).length)
     : selectedLeadIds.length
@@ -830,38 +833,29 @@ export default function LeadsPage() {
     return parts.length ? `${prefix}: ${parts.join(' · ')}` : ''
   }
 
-  async function applyLeadBulkAction(payload: BulkActionPayload) {
-    if (loading || selectedLeadCount === 0) return { updated: 0 }
-    setBulkSaving(true)
-    try {
-      const response = await fetch('/api/leads/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          staffScope,
-          selection: allFilteredSelected
-            ? {
-                mode: 'filtered_leads_snapshot',
-                filters: { ...listFilters, asOf: filterSnapshot.now.toISOString() },
-                excludedIds: excludedLeadIds,
-                expectedIds: filtered.filter(lead => isLeadSelected(lead.id)).map(lead => lead.id),
-              }
-            : { mode: 'ids', ids: selectedLeadIds },
-        }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (response.status === 409) {
-        await loadLeads()
-        clearBulkSelection()
-      }
-      if (!response.ok) throw new Error(data.error || 'Bulk update failed')
+  function snapshotLeadSelection() {
+    return makeBulkSnapshot(
+      (allFilteredSelected ? filtered : leads).filter(lead => isLeadSelected(lead.id)),
+      staffScope,
+      allFilteredSelected ? { ...listFilters, asOf: filterSnapshot.now.toISOString() } : undefined,
+    )
+  }
+
+  async function applyLeadBulkAction(payload: BulkActionPayload, snapshot: BulkSnapshot) {
+    const response = await fetch('/api/leads/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, ...snapshot }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (response.status === 409) {
       await loadLeads()
       clearBulkSelection()
-      return { updated: Number(data.updated ?? selectedLeadCount) }
-    } finally {
-      setBulkSaving(false)
     }
+    if (!response.ok) throw new Error(response.status === 409 ? appExperienceText[lang].conflict : data.error || appExperienceText[lang].error)
+    await loadLeads()
+    clearBulkSelection()
+    return { updated: Number(data.updated ?? 0) }
   }
 
   function leadPageLabel() {
@@ -1637,6 +1631,7 @@ export default function LeadsPage() {
         clearSelection={clearBulkSelection}
         selectionDescription={leadSelectionDescription()}
         employees={employees}
+        onBulkSnapshot={snapshotLeadSelection}
         onBulkApply={applyLeadBulkAction}
         onOpenLead={openLeadCard}
         currentPage={safeCurrentPage}
@@ -1929,6 +1924,8 @@ export default function LeadsPage() {
           statusLabel={name => leadStatusLabel(lang, name)}
           onSelectAllFiltered={selectAllFilteredLeads}
           onClear={clearBulkSelection}
+          allowedActions={restrictedAccess ? ['change_status'] : undefined}
+          onSnapshot={snapshotLeadSelection}
           onApply={applyLeadBulkAction}
         />
 

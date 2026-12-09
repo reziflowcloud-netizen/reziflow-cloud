@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import type { Prisma } from '@prisma/client'
 import type { DataAccessScope } from '@/lib/apiScope'
 import { staffScopeFilterEnabled } from '@/lib/staffScopeSettings'
 
@@ -28,6 +29,7 @@ export async function resolveStaffScope(
   user: any,
   organizationId: string,
   access: DataAccessScope,
+  db: Pick<Prisma.TransactionClient, 'organization' | 'employee'> = prisma,
 ): Promise<ResolvedStaffScope> {
   const raw = String(rawValue || '').trim().toLowerCase()
   const requested = raw || (access.restricted ? 'mine' : 'all')
@@ -35,7 +37,7 @@ export async function resolveStaffScope(
   if (!Number.isInteger(userId) || userId <= 0) throw new StaffScopeError('Unauthorized', 401)
 
   if (!access.restricted) {
-    const organization = await prisma.organization.findUnique({
+    const organization = await db.organization.findUnique({
       where: { id: organizationId },
       select: { settings: true },
     })
@@ -49,7 +51,7 @@ export async function resolveStaffScope(
   if (requested === 'all') return { kind: 'all' }
 
   if (requested === 'mine') {
-    const employee = await (prisma as any).employee.findFirst({
+    const employee = await db.employee.findFirst({
       where: { organizationId, userId, active: true },
       select: { id: true },
     })
@@ -62,7 +64,7 @@ export async function resolveStaffScope(
   const match = requested.match(/^employee:(\d+)$/)
   if (!match) throw new StaffScopeError('Invalid staff scope')
   const employeeId = Number(match[1])
-  const employee = await (prisma as any).employee.findFirst({
+  const employee = await db.employee.findFirst({
     where: { id: employeeId, organizationId, active: true },
     select: { id: true, userId: true },
   })

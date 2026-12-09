@@ -1,14 +1,15 @@
 import type { DataAccessScope } from '@/lib/apiScope'
 import { caseWhereForScope } from '@/lib/apiScope'
-import { isArchiveCaseStatus } from '@/lib/caseI18n'
 import { applyCaseStaffScope, type ResolvedStaffScope } from '@/lib/staffScope'
+import { BodyLimitError, readBoundedBody } from '@/lib/boundedBody'
+import { BULK_BODY_LIMIT, BULK_MAX_RECORDS } from '@/lib/bulkSnapshot'
 
 export const BULK_ACTIONS = ['assign_employee', 'unassign_employee', 'change_status'] as const
 export type BulkAction = typeof BULK_ACTIONS[number]
 
 export type BulkSelection =
   | { mode: 'ids'; ids: string[] }
-  | { mode: 'filtered'; filters: Record<string, unknown>; excludedIds: string[]; expectedIds?: string[] }
+  | { mode: 'snapshot_v2'; records: { id: string; updatedAt: Date }[]; filters?: Record<string, unknown> }
 
 export class BulkRequestError extends Error {
   status: number
@@ -20,101 +21,49 @@ export class BulkRequestError extends Error {
   }
 }
 
-function cleanString(value: unknown, maxLength = 160) {
-  return String(value ?? '').trim().slice(0, maxLength)
-}
-
-function cleanIdList(value: unknown, limit: number) {
-  if (!Array.isArray(value)) return []
-  const ids = Array.from(new Set(value.map(item => cleanString(item, 80)).filter(Boolean)))
-  if (ids.length > limit) throw new BulkRequestError(`Too many record IDs (maximum ${limit})`)
-  return ids
-}
-
 export function parseBulkAction(value: unknown): BulkAction {
   if (!BULK_ACTIONS.includes(value as BulkAction)) throw new BulkRequestError('Unsupported bulk action')
   return value as BulkAction
 }
 
-export function parseBulkSelection(value: unknown, entity: 'cases' | 'leads'): BulkSelection {
+export function parseBulkSelection(value: unknown): BulkSelection {
   const selection = value && typeof value === 'object' ? value as Record<string, unknown> : {}
-  if (selection.mode === 'ids') {
-    const ids = cleanIdList(selection.ids, 2_000)
-    if (!ids.length) throw new BulkRequestError('Select at least one record')
-    return { mode: 'ids', ids }
+  // Neither an already-open old client nor an old server may silently expand a selection.
+  if (selection.mode !== 'snapshot_v2') {
+    throw new BulkRequestError('Refresh the page and select records again.', 409)
   }
-  // Old server bundles must reject the Leads snapshot mode instead of dropping
-  // its new date filter and mutating a broader selection.
-  const leadSnapshot = entity === 'leads' && selection.mode === 'filtered_leads_snapshot'
-  if ((entity === 'cases' && selection.mode === 'filtered') || leadSnapshot) {
-    const filters = selection.filters && typeof selection.filters === 'object'
-      ? selection.filters as Record<string, unknown>
-      : {}
-    return {
-      mode: 'filtered',
-      filters,
-      excludedIds: cleanIdList(selection.excludedIds, 2_000),
-      ...(leadSnapshot
-        ? { expectedIds: cleanIdList(selection.expectedIds, 20_000) }
-        : {}),
+  if (!Array.isArray(selection.records) || !selection.records.length) throw new BulkRequestError('Select at least one record')
+  if (selection.records.length > BULK_MAX_RECORDS) throw new BulkRequestError(`Too many selected records (maximum ${BULK_MAX_RECORDS})`, 413)
+  const seen = new Set<string>()
+  const records = selection.records.map(record => {
+    const id = record?.id
+    const raw = record?.updatedAt
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(id) || seen.has(id)
+      || typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(raw)) {
+      throw new BulkRequestError('Invalid selection snapshot')
     }
+    const updatedAt = new Date(raw)
+    if (!Number.isFinite(+updatedAt) || updatedAt.toISOString() !== raw) throw new BulkRequestError('Invalid selection snapshot')
+    seen.add(id)
+    return { id, updatedAt }
+  })
+  const filters = selection.filters
+  if (filters !== undefined && (!filters || typeof filters !== 'object' || Array.isArray(filters))) {
+    throw new BulkRequestError('Invalid selection filters')
   }
-  if (entity === 'leads' && selection.mode === 'filtered') {
-    throw new BulkRequestError('Refresh the Leads page and select again.', 409)
-  }
-  throw new BulkRequestError('Invalid selection mode')
+  return { mode: 'snapshot_v2', records, filters: filters as Record<string, unknown> | undefined }
 }
 
-const CLOSED_CASE_TOKENS = [
-  'архив', 'архів', 'archive', 'archiw', 'отказ', 'відмова', 'odmowa',
-  'refusal', 'rejected', 'закрыт', 'закрит', 'closed', 'zamkni',
-]
-
-export function buildCaseFilteredWhere(
-  scope: DataAccessScope,
-  organizationId: string,
-  filters: Record<string, unknown>,
-  excludedIds: string[] = [],
-  staffScope?: ResolvedStaffScope,
-) {
-  const where: any = caseWhereForScope(scope, organizationId)
-  const and: any[] = []
-  const search = cleanString(filters.search)
-  const activeFilter = cleanString(filters.activeFilter)
-
-  if (excludedIds.length) where.id = { notIn: excludedIds }
-  if (activeFilter === 'active') {
-    for (const token of CLOSED_CASE_TOKENS) {
-      and.push({ NOT: { status: { contains: token, mode: 'insensitive' } } })
-    }
-  } else if (activeFilter === 'no_pay') {
-    and.push({ contractSigned: true }, { totalPaid: 0 }, { totalValue: { gt: 0 } })
-  } else if (activeFilter && activeFilter !== 'all' && activeFilter !== 'Все') {
-    if (isArchiveCaseStatus(activeFilter)) {
-      and.push({
-        OR: ['архив', 'архів', 'archive', 'archiw'].map(token => ({
-          status: { contains: token, mode: 'insensitive' },
-        })),
-      })
-    } else {
-      where.status = activeFilter
-    }
+export async function readBulkBody(request: Request) {
+  try {
+    const data = await readBoundedBody(request.body, BULK_BODY_LIMIT, request.headers.get('content-length'))
+    const body = JSON.parse(new TextDecoder().decode(data))
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new BulkRequestError('Invalid bulk request')
+    return body
+  } catch (error) {
+    if (error instanceof BodyLimitError) throw new BulkRequestError('Bulk request too large', 413)
+    throw new BulkRequestError('Invalid bulk request')
   }
-
-  if (search) {
-    const contains = { contains: search, mode: 'insensitive' }
-    and.push({
-      OR: [
-        { client: { is: { firstName: contains } } },
-        { client: { is: { lastName: contains } } },
-        { client: { is: { phone: contains } } },
-        { employee: { is: { name: contains } } },
-      ],
-    })
-  }
-
-  if (and.length) where.AND = and
-  return staffScope ? applyCaseStaffScope(where, staffScope) : where
 }
 
 export function buildCaseSelectionWhere(
@@ -123,9 +72,7 @@ export function buildCaseSelectionWhere(
   organizationId: string,
   staffScope?: ResolvedStaffScope,
 ) {
-  return selection.mode === 'ids'
-    ? (staffScope
-        ? applyCaseStaffScope(caseWhereForScope(scope, organizationId, { id: { in: selection.ids } }), staffScope)
-        : caseWhereForScope(scope, organizationId, { id: { in: selection.ids } }))
-    : buildCaseFilteredWhere(scope, organizationId, selection.filters, selection.excludedIds, staffScope)
+  const ids = selection.mode === 'ids' ? selection.ids : selection.records.map(record => record.id)
+  const base = caseWhereForScope(scope, organizationId, { id: { in: ids } })
+  return staffScope ? applyCaseStaffScope(base, staffScope) : base
 }

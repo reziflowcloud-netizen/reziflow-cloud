@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, resolve } from 'node:path'
+import { dirname, posix, resolve } from 'node:path'
 import test from 'node:test'
 import { NextRequest } from 'next/server.js'
 import ts from 'typescript'
@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url)
 function loadWith(overrides) {
   const cache = new Map()
   function load(file) {
-    const key = file.replaceAll('\\', '/').replace(/\.ts$/, '')
+    const key = posix.normalize(file.replaceAll('\\', '/')).replace(/\.ts$/, '')
     if (key in overrides) return overrides[key]
     if (cache.has(key)) return cache.get(key)
     const filename = resolve(root, key + '.ts')
@@ -26,7 +26,7 @@ function loadWith(overrides) {
     })
     new Function('require', 'exports', outputText)(id => id.startsWith('@/')
       ? load('src/' + id.slice(2))
-      : id.startsWith('.') ? load(dirname(key) + '/' + id.slice(2)) : require(id), exports)
+      : id.startsWith('.') ? load(posix.join(dirname(key).replaceAll('\\', '/'), id)) : require(id), exports)
     return exports
   }
   return load
@@ -88,53 +88,21 @@ test('effective contact uses the latest manual or message timestamp and excludes
   assert.deepEqual(matchingLeadListRows(rows, { ...listFilters, datePreset: 'all' }, ['Open'], now).map(row => row.id), ['manual', 'message', 'latest-outside', 'none'])
 })
 
-test('bulk route matches the exact filtered snapshot across mixed filters, excludes deselections and fails closed on drift', async () => {
-  const rows = [
-    lead({}), lead({ id: 'message', lastContactAt: null }), lead({ id: 'none', lastContactAt: null }),
-    lead({ id: 'other-employee', assignedToId: 8, employeeId: 12 }),
-    lead({ id: 'other-org', organizationId: 'qa-b' }),
-  ]
-  const messageRows = [
-    { leadId: 'message', organizationId: 'qa-a', sentAt: now },
-    { leadId: 'none', organizationId: 'qa-b', sentAt: now },
-  ]
-  const user = { id: 7, role: 'employee', restrictedAccess: true, organizationId: 'qa-a' }
-  const writes = []
-  const db = {
-    user: { findFirst: async () => user },
-    employee: { findFirst: async () => ({ id: 11 }) },
-    leadStatus: { findMany: async () => [{ name: 'Open' }] },
-    leadMessage: { groupBy: async ({ where }) => messageRows.filter(r => matches(r, where)).map(r => ({
-      leadId: r.leadId, _max: { sentAt: r.sentAt },
-    })) },
-    lead: {
-      findMany: async ({ where }) => rows.filter(r => matches(r, where)),
-      count: async ({ where }) => rows.filter(r => matches(r, where)).length,
-      updateMany: async ({ where }) => {
-        const ids = rows.filter(r => matches(r, where)).map(r => r.id)
-        writes.push(ids)
-        return { count: ids.length }
-      },
-    },
+test('bulk request preserves the exact snapshot and rejects stale protocol, duplicates and over-limit input', async () => {
+  const { parseBulkSelection, readBulkBody } = loadWith({})('src/lib/bulkActions')
+  const version = now.toISOString()
+  const records = [{ id: 'selected-0', updatedAt: version }, { id: 'selected-2', updatedAt: version }]
+  const snapshot = { mode: 'snapshot_v2', records, filters: { ...listFilters, asOf: version } }
+  assert.deepEqual(parseBulkSelection(snapshot), { ...snapshot, records: records.map(item => ({ ...item, updatedAt: now })) })
+  for (const mode of ['ids', 'filtered', 'filtered_leads_snapshot', 'filtered_cases_snapshot']) {
+    assert.throws(() => parseBulkSelection({ mode, ids: ['user-requested'] }), { status: 409 })
   }
-  const load = loadWith({
-    'src/lib/prisma': { prisma: db },
-    'src/lib/auth': { getUser: async () => user, getOrganizationId: u => u.organizationId },
-    'src/lib/metaMessages': { currentMetaUser: async () => user, metaUnreadCounts: async (_user, ids) => new Map(ids.map(id => [id, 1])) },
-    'src/lib/notifications': { notificationEventsEnabled: () => false },
-    'src/lib/assignmentDelivery': { dispatchAssignmentPush: async () => {} },
-  })
-  const { POST } = load('src/app/api/leads/bulk/route')
-  const action = selection => POST(request('/api/leads/bulk', { action: 'unassign_employee', staffScope: 'mine', selection }))
-  const selection = { mode: 'filtered_leads_snapshot', filters: { ...listFilters, asOf: now.toISOString() }, expectedIds: ['manual'], excludedIds: ['message'] }
-  assert.equal((await action(selection)).status, 200)
-  assert.deepEqual(writes, [['manual']])
-  assert.equal((await action({ ...selection, excludedIds: [] })).status, 409)
-  assert.equal((await action({ ...selection, expectedIds: undefined })).status, 409)
-  assert.equal((await action({ ...selection, mode: 'filtered' })).status, 409)
-  assert.equal((await action({ ...selection, filters: { ...selection.filters, dateField: 'unsupported' } })).status, 400)
-  assert.equal((await action({ mode: 'ids', ids: ['other-employee', 'other-org'] })).status, 403)
-  assert.deepEqual(writes, [['manual']])
+  assert.throws(() => parseBulkSelection({ ...snapshot, records: [records[0], records[0]] }), { status: 400 })
+  assert.throws(() => parseBulkSelection({ ...snapshot, records: [{ id: 'x', updatedAt: '2026-02-31T12:00:00.000Z' }] }), { status: 400 })
+  assert.throws(() => parseBulkSelection({ ...snapshot, records: Array.from({ length: 1001 }, (_, index) =>
+    ({ id: 'row-' + index, updatedAt: version })) }), { status: 413 })
+  await assert.rejects(readBulkBody(request('/api/leads/bulk', { extra: 'x'.repeat(160 * 1024) })), { status: 413 })
+  assert.deepEqual(await readBulkBody(request('/api/leads/bulk', snapshot)), snapshot)
 })
 
 test('Cases create and list honor the distinct User and Employee links under restricted and admin scopes', async () => {

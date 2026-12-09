@@ -10,6 +10,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import { caseStatusLabel, isActiveCaseStatus, isArchiveCaseStatus } from '@/lib/caseI18n'
 import TutorialVideoButton from '@/components/TutorialVideoButton'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
+import { makeBulkSnapshot, type BulkSnapshot } from '@/lib/bulkSnapshot'
+import { caseMatchesStatus, matchesCaseList } from '@/lib/caseListFilters'
 import CasesMobile, { type CaseSortDir, type CaseSortKey } from './CasesMobile'
 import { useCaseMobileAccess } from './CaseMobileAccessContext'
 import StaffScopeControl from '@/components/StaffScopeControl'
@@ -176,25 +178,8 @@ export default function CasesPage() {
     return record?.employee?.name || ''
   }
 
-  function caseMatchesStatus(caseStatus: string, filterStatus: string) {
-    if (isArchiveCaseStatus(filterStatus)) return isArchiveCaseStatus(caseStatus)
-    return caseStatus === filterStatus
-  }
-
   const filtered = cases
-    .filter(c => {
-      // Фильтр
-      if (activeFilter === ALL_FILTER || activeFilter === 'Все') return true
-      if (activeFilter === 'active') return isActiveCaseStatus(c.status)
-      if (activeFilter === 'no_pay') return c.contractSigned && c.totalPaid === 0 && c.totalValue > 0
-      return caseMatchesStatus(c.status, activeFilter)
-    })
-    .filter(c => search === '' || [
-      c.client?.firstName,
-      c.client?.lastName,
-      c.client?.phone,
-      responsibleName(c),
-    ].some(value => String(value || '').toLowerCase().includes(search.toLowerCase())))
+    .filter(c => matchesCaseList(c, { activeFilter, search }))
     .sort((a, b) => {
       if (sortKey === 'filingDate') return compareFilingDates(a.filingDate, b.filingDate, sortDir)
       let va: any, vb: any
@@ -218,16 +203,18 @@ export default function CasesPage() {
   )
   const currentPageCaseIds = useMemo(() => pagedCases.map(item => item.id), [pagedCases])
   const filteredCaseIdSet = useMemo(() => new Set(filtered.map(item => item.id)), [filtered])
+  const selectedCaseIdSet = useMemo(() => new Set(selectedCaseIds), [selectedCaseIds])
+  const excludedCaseIdSet = useMemo(() => new Set(excludedCaseIds), [excludedCaseIds])
   const isCaseSelected = (id: string) => allFilteredSelected
-    ? filteredCaseIdSet.has(id) && !excludedCaseIds.includes(id)
-    : selectedCaseIds.includes(id)
+    ? filteredCaseIdSet.has(id) && !excludedCaseIdSet.has(id)
+    : selectedCaseIdSet.has(id)
   const selectedCaseCount = allFilteredSelected
     ? Math.max(0, filtered.length - excludedCaseIds.filter(id => filteredCaseIdSet.has(id)).length)
     : selectedCaseIds.length
   const allCurrentPageSelected = currentPageCaseIds.length > 0 && currentPageCaseIds.every(isCaseSelected)
 
   const bulkFilterKey = useMemo(
-    () => JSON.stringify({ activeFilter, search: search.trim(), staffScope }),
+    () => JSON.stringify({ activeFilter, search, staffScope }),
     [activeFilter, search, staffScope],
   )
 
@@ -284,24 +271,28 @@ export default function CasesPage() {
     return parts.length ? `${prefix}: ${parts.join(' · ')}` : ''
   }
 
-  async function applyCaseBulkAction(payload: BulkActionPayload) {
-    if (loading || !selectedCaseCount) return { updated: 0 }
+  function snapshotCaseSelection() {
+    return makeBulkSnapshot(
+      (allFilteredSelected ? filtered : cases).filter(record => isCaseSelected(record.id)),
+      staffScope, allFilteredSelected ? { activeFilter, search } : undefined,
+    )
+  }
+
+  async function applyCaseBulkAction(payload: BulkActionPayload, snapshot: BulkSnapshot) {
     const response = await fetch('/api/cases/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...payload,
-        staffScope,
-        selection: allFilteredSelected
-          ? { mode: 'filtered', filters: { activeFilter, search: search.trim() }, excludedIds: excludedCaseIds }
-          : { mode: 'ids', ids: selectedCaseIds },
-      }),
+      body: JSON.stringify({ ...payload, ...snapshot }),
     })
     const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(data.error || 'Bulk update failed')
+    if (response.status === 409) {
+      await loadCases()
+      clearCaseSelection()
+    }
+    if (!response.ok) throw new Error(response.status === 409 ? appExperienceText[lang].conflict : data.error || appExperienceText[lang].error)
     await loadCases()
     clearCaseSelection()
-    return { updated: Number(data.updated) || selectedCaseCount }
+    return { updated: Number(data.updated ?? 0) }
   }
 
   function pageCopy(key: 'previous' | 'next' | 'page') {
@@ -368,6 +359,7 @@ export default function CasesPage() {
         clearSelection={clearCaseSelection}
         selectionDescription={caseSelectionDescription()}
         employees={employees}
+        onBulkSnapshot={snapshotCaseSelection}
         onBulkApply={applyCaseBulkAction}
         onOpenCase={id => router.push(`/cases/${id}`)}
         onQuickChangeStatus={quickChangeStatus}
@@ -471,6 +463,8 @@ export default function CasesPage() {
           statusLabel={name => caseStatusLabel(lang, name)}
           onSelectAllFiltered={selectAllFilteredCases}
           onClear={clearCaseSelection}
+          allowedActions={restrictedAccess ? ['change_status'] : undefined}
+          onSnapshot={snapshotCaseSelection}
           onApply={applyCaseBulkAction}
         />
 

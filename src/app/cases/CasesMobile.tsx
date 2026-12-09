@@ -5,6 +5,7 @@ import MobileHeaderActions from '@/components/mobile/MobileHeaderActions'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import Link from 'next/link'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
+import type { BulkSnapshot } from '@/lib/bulkSnapshot'
 import MobileEntityIcon from '@/components/mobile/MobileEntityIcon'
 import TutorialVideoButton from '@/components/TutorialVideoButton'
 import { caseStatusLabel } from '@/lib/caseI18n'
@@ -93,7 +94,8 @@ type CasesMobileProps = {
   clearSelection: () => void
   selectionDescription: string
   employees: any[]
-  onBulkApply: (payload: BulkActionPayload) => Promise<{ updated: number }>
+  onBulkSnapshot: () => BulkSnapshot
+  onBulkApply: (payload: BulkActionPayload, snapshot: BulkSnapshot) => Promise<{ updated: number }>
   onOpenCase: (id: string) => void
   onQuickChangeStatus: (caseId: string, status: string, event: MouseEvent) => Promise<void>
   currentPage: number
@@ -158,8 +160,8 @@ export default function CasesMobile(props: CasesMobileProps) {
     else props.onOpenCase(record.id)
   }
 
-  async function applyBulk(payload: BulkActionPayload) {
-    const result = await props.onBulkApply(payload)
+  async function applyBulk(payload: BulkActionPayload, snapshot: BulkSnapshot) {
+    const result = await props.onBulkApply(payload, snapshot)
     setSelectionMode(false)
     return result
   }
@@ -244,7 +246,7 @@ export default function CasesMobile(props: CasesMobileProps) {
         </div>
       )}
 
-      {selectionMode && props.selectedCount > 0 && (
+      {selectionMode && (
         <div className={styles.bulkWrap}>
           <BulkActionsBar
             entity="cases"
@@ -261,6 +263,7 @@ export default function CasesMobile(props: CasesMobileProps) {
             allowedActions={props.restrictedAccess ? ['change_status'] : undefined}
             onSelectAllFiltered={props.selectAllFiltered}
             onClear={cancelSelection}
+            onSnapshot={props.onBulkSnapshot}
             onApply={applyBulk}
           />
         </div>

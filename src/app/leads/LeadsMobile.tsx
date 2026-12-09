@@ -7,6 +7,7 @@ import MobileHeaderActions from '@/components/mobile/MobileHeaderActions'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
+import type { BulkSnapshot } from '@/lib/bulkSnapshot'
 import MobileEntityIcon from '@/components/mobile/MobileEntityIcon'
 import { LEAD_TEMPERATURES, leadDisplayName, type LeadSourceOption } from '@/lib/leads'
 import { leadStatusLabel, leadTemperatureLabel, leadText } from '@/lib/leadI18n'
@@ -145,7 +146,8 @@ export type LeadsMobileProps = {
   clearSelection: () => void
   selectionDescription: string
   employees: any[]
-  onBulkApply: (payload: BulkActionPayload) => Promise<{ updated: number }>
+  onBulkSnapshot: () => BulkSnapshot
+  onBulkApply: (payload: BulkActionPayload, snapshot: BulkSnapshot) => Promise<{ updated: number }>
   onOpenLead: (id: string) => void
   currentPage: number
   totalPages: number
@@ -199,8 +201,8 @@ export default function LeadsMobile(props: LeadsMobileProps) {
     else props.onOpenLead(lead.id)
   }
 
-  async function applyBulk(payload: BulkActionPayload) {
-    const result = await props.onBulkApply(payload)
+  async function applyBulk(payload: BulkActionPayload, snapshot: BulkSnapshot) {
+    const result = await props.onBulkApply(payload, snapshot)
     setSelectionMode(false)
     return result
   }
@@ -287,7 +289,7 @@ export default function LeadsMobile(props: LeadsMobileProps) {
         </div>
       )}
 
-      {selectionMode && props.selectedCount > 0 && (
+      {selectionMode && (
         <div className={styles.bulkWrap}>
           <BulkActionsBar
             entity="leads"
@@ -303,6 +305,8 @@ export default function LeadsMobile(props: LeadsMobileProps) {
             statusLabel={name => leadStatusLabel(props.lang, name)}
             onSelectAllFiltered={props.selectAllFiltered}
             onClear={cancelSelection}
+            allowedActions={props.restrictedAccess ? ['change_status'] : undefined}
+            onSnapshot={props.onBulkSnapshot}
             onApply={applyBulk}
           />
         </div>
