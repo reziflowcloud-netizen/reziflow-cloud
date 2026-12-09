@@ -3,6 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "codex/cases-leads-ux-assignment-20261209": false,
+      "codex/lead-assignment-tenant-20261209": false,
+      "codex/maintenance-m1-structure-restore-20261209": false,
       "codex/meta-production-review-preparation-20261117": false,
       "codex/meta-lead-ads-release-candidate-20261115": false,
       "codex/stage-a-ngrok-qa-legal-20261109": false,
