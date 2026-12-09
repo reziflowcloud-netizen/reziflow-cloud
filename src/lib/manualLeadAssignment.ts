@@ -16,6 +16,17 @@ function optionalId(value: unknown): number | null {
   return id
 }
 
+export async function assertLeadAssigneeInOrganization(
+  db: Pick<Prisma.TransactionClient, 'user'>,
+  organizationId: string,
+  assignedToId: number | null,
+): Promise<void> {
+  if (assignedToId !== null && !await db.user.findFirst({
+    where: { id: assignedToId, organizationId },
+    select: { id: true },
+  })) invalidAssignment()
+}
+
 export async function resolveManualLeadAssignment(
   db: Pick<Prisma.TransactionClient, 'user' | 'employee'>,
   organizationId: string,
@@ -59,10 +70,7 @@ export async function resolveManualLeadAssignment(
   const assignedToId = scope.restricted
     ? scope.userId
     : requestedUserId ?? employeeAssignment.assignedToId
-  if (assignedToId !== null && !await db.user.findFirst({
-    where: { id: assignedToId, organizationId },
-    select: { id: true },
-  })) invalidAssignment()
+  await assertLeadAssigneeInOrganization(db, organizationId, assignedToId)
 
   return { ...(!existing || hasEmployee ? { employeeId } : {}), assignedToId }
 }

@@ -114,6 +114,13 @@ function fixture() {
       const expectedUpdatedAt = records.find(row => row.id === id)?.updatedAt
       return result(await load('src/app/api/leads/[id]/route').PATCH(request('PATCH', { expectedUpdatedAt, ...body }), { params: { id } }))
     },
+    async legacyPatch(body) {
+      const req = new NextRequest('http://127.0.0.1/api/leads/existing', {
+        method: 'PATCH', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
+      })
+      const response = await load('src/app/api/leads/[id]/route').PATCH(req, { params: { id: 'existing' } })
+      return { ...await result(response), mode: response.headers.get('X-LegalHub-Write-Mode') }
+    },
   }
 }
 
@@ -205,4 +212,26 @@ test('PATCH still scopes the Lead and retains existing business responsibility o
   const notesOnly = await f.patch({ notes: 'Synthetic updated' })
   assert.equal(notesOnly.payload.assignedToId, teammate.id)
   assert.equal(notesOnly.payload.employeeId, 10)
+})
+
+test('desktop and mobile assignment payloads preserve current and legacy shapes without accepting stale owner pairs', async () => {
+  const f = fixture()
+  // Current create sends string Employee and a blank User. Autosave sends only dirty fields.
+  const created = await f.create({ employeeId: String(employees[1].id), assignedToId: '' })
+  assert.equal(created.payload.assignedToId, teammate.id)
+  const current = await f.patch({ employeeId: String(employees[1].id) })
+  assert.equal(current.status, 200)
+  assert.equal(current.payload.assignedToId, teammate.id)
+  // Already-open legacy forms may send the full pair with no version field.
+  const legacy = await f.legacyPatch({ fullName: 'Synthetic saved', employeeId: '10', assignedToId: '2' })
+  assert.equal(legacy.status, 200)
+  assert.equal(legacy.mode, 'legacy-manual')
+  assert.equal(legacy.payload.assignedToId, own.id)
+  const before = structuredClone(f.records)
+  f.effects.length = 0
+  const stale = await f.legacyPatch({ fullName: 'Synthetic saved', employeeId: '11', assignedToId: '2' })
+  assert.equal(stale.status, invalid.status)
+  assert.deepEqual(stale.payload, invalid.payload)
+  assert.deepEqual(f.records, before)
+  assert.deepEqual(f.effects, [])
 })
