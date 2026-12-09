@@ -57,7 +57,10 @@ test('all list and filtered bulk endpoints resolve the same server-backed staff 
     assert.match(source, /resolveStaffScope/)
   }
   const bulkBuilder = await readFile(resolve(workspace, 'src/lib/bulkActions.ts'), 'utf8')
-  assert.match(bulkBuilder, /if \(and\.length\) where\.AND = and\s+return staffScope \? applyEmployeeStaffScope\(where, staffScope\) : where/)
+  assert.match(bulkBuilder, /return staffScope \? applyCaseStaffScope\(where, staffScope\) : where/)
+  const leadBulk = await readFile(resolve(workspace, 'src/lib/leadBulkSelection.ts'), 'utf8')
+  assert.match(leadBulk, /applyEmployeeStaffScope\(baseWhere, staffScope\)/)
+  assert.match(leadBulk, /matchingLeadListRows\(rows, filters, statusNames, now\)/)
 })
 
 test('automatic inbound lead creators use centralized routing while manual creation does not', async () => {

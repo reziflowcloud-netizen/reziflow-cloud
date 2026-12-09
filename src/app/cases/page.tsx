@@ -3,17 +3,18 @@ import NotificationBell from '@/components/NotificationBell'
 import { useScreenRefresh, markScreenFetched } from '@/hooks/useScreenRefresh'
 import { freshJson } from '@/lib/screenRefresh'
 import { appExperienceText } from '@/lib/appExperienceI18n'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useLanguage } from '@/context/LanguageContext'
 import { caseStatusLabel, isActiveCaseStatus, isArchiveCaseStatus } from '@/lib/caseI18n'
 import TutorialVideoButton from '@/components/TutorialVideoButton'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
-import CasesMobile from './CasesMobile'
+import CasesMobile, { type CaseSortDir, type CaseSortKey } from './CasesMobile'
 import { useCaseMobileAccess } from './CaseMobileAccessContext'
 import StaffScopeControl from '@/components/StaffScopeControl'
 import type { StaffScopeValue } from '@/lib/staffScope'
+import { CASE_LIST_COLUMNS, cleanCaseColumns, compareFilingDates, formatFilingDate, type CaseColumn } from '@/lib/caseListColumns'
 
 const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   'Новый':               { bg: '#eff6ff', color: '#1d4ed8' },
@@ -28,9 +29,6 @@ const ALL_FILTER = 'all'
 const CASE_PAGE_SIZE = 50
 const LOCALES = { ru: 'ru-RU', uk: 'uk-UA', pl: 'pl-PL' } as const
 
-type SortKey = 'client' | 'status' | 'service' | 'responsible' | 'value' | 'debt' | 'date'
-type SortDir = 'asc' | 'desc'
-
 export default function CasesPage() {
   const router = useRouter()
   const { restrictedAccess } = useCaseMobileAccess()
@@ -41,8 +39,13 @@ export default function CasesPage() {
   const [statuses, setStatuses] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [sortKey, setSortKey] = useState<SortKey>('date')
-  const [sortDir, setSortDir] = useState<SortDir>('desc')
+  const [sortKey, setSortKey] = useState<CaseSortKey>('date')
+  const [sortDir, setSortDir] = useState<CaseSortDir>('desc')
+  const [visibleColumns, setVisibleColumns] = useState(() => cleanCaseColumns(undefined))
+  const [columnsReady, setColumnsReady] = useState(false)
+  const [columnSaveError, setColumnSaveError] = useState(false)
+  const columnSaveQueue = useRef(Promise.resolve())
+  const caseRequest = useRef(0)
   const [statusPopup, setStatusPopup] = useState<string | null>(null)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [employees, setEmployees] = useState<any[]>([])
@@ -64,26 +67,59 @@ export default function CasesPage() {
   }, [urlFilter])
 
   function loadCases() {
+    const requestId = ++caseRequest.current
     setLoading(true)
     return Promise.all([
       freshJson(`/api/cases?view=list&staffScope=${encodeURIComponent(staffScope)}`),
       freshJson('/api/statuses'),
       freshJson('/api/employees'),
     ]).then(([c, s, e]) => {
+      if (requestId !== caseRequest.current) return
       setCases(Array.isArray(c) ? c : [])
       setStatuses(Array.isArray(s) ? s : [])
       setEmployees(Array.isArray(e) ? e.filter((employee: any) => employee.active) : [])
       setLoading(false)
       markScreenFetched()
-    }).finally(() => setLoading(false))
+    }).catch(() => {
+      if (requestId === caseRequest.current) setCases([])
+    }).finally(() => {
+      if (requestId === caseRequest.current) setLoading(false)
+    })
   }
 
   useScreenRefresh(loadCases)
 
   useEffect(() => {
     loadCases()
-    fetch('/api/auth/me').then(r => r.ok ? r.json() : null).then(data => setCurrentUser(data))
+    return () => { caseRequest.current++ }
   }, [staffScope])
+
+  useEffect(() => {
+    fetch('/api/auth/me').then(r => r.ok ? r.json() : null).then(data => setCurrentUser(data))
+    fetch('/api/user-preferences', { cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) return
+        setVisibleColumns(cleanCaseColumns((await response.json()).caseColumns))
+        setColumnsReady(true)
+      })
+      .catch(() => setColumnSaveError(true))
+  }, [])
+
+  function toggleColumn(key: CaseColumn) {
+    const next = cleanCaseColumns(visibleColumns.includes(key)
+      ? visibleColumns.filter(column => column !== key)
+      : [...visibleColumns, key])
+    setVisibleColumns(next)
+    setColumnSaveError(false)
+    columnSaveQueue.current = columnSaveQueue.current.then(async () => {
+      const response = await fetch('/api/user-preferences', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ caseColumns: next }),
+      })
+      setColumnSaveError(!response.ok)
+    }).catch(() => setColumnSaveError(true))
+  }
 
   async function quickChangeStatus(caseId: string, newStatus: string, e: React.MouseEvent) {
     e.stopPropagation()
@@ -114,12 +150,12 @@ export default function CasesPage() {
     setCases(prev => prev.filter(c => c.id !== caseId))
   }
 
-  function toggleSort(key: SortKey) {
+  function toggleSort(key: CaseSortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
   }
 
-  function SortIcon({ k }: { k: SortKey }) {
+  function SortIcon({ k }: { k: CaseSortKey }) {
     return <span style={{ marginLeft: 4, opacity: sortKey === k ? 1 : 0.3, fontSize: 11 }}>
       {sortKey === k ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
     </span>
@@ -160,6 +196,7 @@ export default function CasesPage() {
       responsibleName(c),
     ].some(value => String(value || '').toLowerCase().includes(search.toLowerCase())))
     .sort((a, b) => {
+      if (sortKey === 'filingDate') return compareFilingDates(a.filingDate, b.filingDate, sortDir)
       let va: any, vb: any
       if (sortKey === 'client') { va = `${a.client?.firstName} ${a.client?.lastName}`; vb = `${b.client?.firstName} ${b.client?.lastName}` }
       else if (sortKey === 'status') { va = a.status; vb = b.status }
@@ -190,8 +227,8 @@ export default function CasesPage() {
   const allCurrentPageSelected = currentPageCaseIds.length > 0 && currentPageCaseIds.every(isCaseSelected)
 
   const bulkFilterKey = useMemo(
-    () => JSON.stringify({ activeFilter, search: search.trim() }),
-    [activeFilter, search],
+    () => JSON.stringify({ activeFilter, search: search.trim(), staffScope }),
+    [activeFilter, search, staffScope],
   )
 
   useEffect(() => {
@@ -248,7 +285,7 @@ export default function CasesPage() {
   }
 
   async function applyCaseBulkAction(payload: BulkActionPayload) {
-    if (!selectedCaseCount) return { updated: 0 }
+    if (loading || !selectedCaseCount) return { updated: 0 }
     const response = await fetch('/api/cases/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -396,6 +433,28 @@ export default function CasesPage() {
           <input className="input" placeholder={`🔍 ${t('search_cases_phone')}`}
             value={search} onChange={e => setSearch(e.target.value)} style={{ maxWidth: 380 }} />
           <StaffScopeControl value={staffScope} onChange={setStaffScope} employees={employees} restricted={restrictedAccess} lang={lang} />
+          <details style={{ position: 'relative' }} onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.currentTarget.open = false
+              event.currentTarget.querySelector('summary')?.focus()
+            }
+          }}>
+            <summary className="btn btn-ghost" style={{ cursor: 'pointer' }}>
+              {t('columns')} {visibleColumns.length}/{CASE_LIST_COLUMNS.length}
+            </summary>
+            <fieldset style={{ position: 'absolute', top: '100%', right: 0, zIndex: 60, minWidth: 180, margin: 0,
+              padding: '6px 12px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)' }}
+            disabled={!columnsReady} aria-label={t('visible_columns')}>
+              {CASE_LIST_COLUMNS.map(({ key, label }) => (
+                <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 32, whiteSpace: 'nowrap' }}>
+                  <input type="checkbox" checked={visibleColumns.includes(key)} disabled={key === 'client'}
+                    onChange={() => toggleColumn(key)} />
+                  {t(label)}
+                </label>
+              ))}
+            </fieldset>
+          </details>
+          {columnSaveError && <span role="alert">{appExperienceText[lang].error}</span>}
         </div>
 
         <BulkActionsBar
@@ -420,13 +479,14 @@ export default function CasesPage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th onClick={() => toggleSort('client')} style={{ cursor: 'pointer', userSelect: 'none' }}>{t('client')} <SortIcon k="client" /></th>
-                  <th onClick={() => toggleSort('status')} style={{ cursor: 'pointer', userSelect: 'none' }}>{t('status')} <SortIcon k="status" /></th>
-                  <th onClick={() => toggleSort('service')} style={{ cursor: 'pointer', userSelect: 'none' }}>{t('service')} <SortIcon k="service" /></th>
-                  <th onClick={() => toggleSort('responsible')} style={{ cursor: 'pointer', userSelect: 'none' }}>{t('responsible')} <SortIcon k="responsible" /></th>
-                  <th onClick={() => toggleSort('value')} style={{ cursor: 'pointer', userSelect: 'none' }}>{t('cost')} <SortIcon k="value" /></th>
-                  <th onClick={() => toggleSort('debt')} style={{ cursor: 'pointer', userSelect: 'none' }}>{t('debt_col')} <SortIcon k="debt" /></th>
-                  <th onClick={() => toggleSort('date')} style={{ cursor: 'pointer', userSelect: 'none' }}>{t('created')} <SortIcon k="date" /></th>
+                  {CASE_LIST_COLUMNS.filter(({ key }) => visibleColumns.includes(key)).map(({ key, label }) => (
+                    <th key={key} aria-sort={sortKey === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                      <button type="button" onClick={() => toggleSort(key)} style={{ background: 'none', border: 0, padding: 0,
+                        font: 'inherit', color: 'inherit', letterSpacing: 'inherit', textTransform: 'inherit', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                        {t(label)} <SortIcon k={key} />
+                      </button>
+                    </th>
+                  ))}
                   <th></th>
                   <th style={{ width: 38, minWidth: 38, paddingInline: 8, textAlign: 'center' }}>
                     <input
@@ -442,9 +502,9 @@ export default function CasesPage() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'var(--muted)' }}>...</td></tr>
+                  <tr><td colSpan={visibleColumns.length + 2} style={{ textAlign: 'center', padding: 32, color: 'var(--muted)' }}>...</td></tr>
                 ) : filtered.length === 0 ? (
-                  <tr><td colSpan={9} style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>
+                  <tr><td colSpan={visibleColumns.length + 2} style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>
                     <div style={{ fontSize: 32, marginBottom: 8 }}>📋</div>
                     <div>{t('no_cases')}</div>
                   </td></tr>
@@ -464,7 +524,7 @@ export default function CasesPage() {
                           </div>
                         </div>
                       </td>
-                      <td onClick={e => e.stopPropagation()} style={{ position: 'relative' }}>
+                      {visibleColumns.includes('status') && <td onClick={e => e.stopPropagation()} style={{ position: 'relative' }}>
                         <span
                           className="badge"
                           onClick={e => { e.stopPropagation(); setStatusPopup(statusPopup === c.id ? null : c.id) }}
@@ -501,24 +561,27 @@ export default function CasesPage() {
                             })}
                           </div>
                         )}
-                      </td>
-                      <td>
+                      </td>}
+                      {visibleColumns.includes('service') && <td>
                         {c.service ? (
                           <span className="badge" style={{ background: (c.service.color||'#3b82f6')+'18', color: c.service.color||'#3b82f6' }}>
                             {c.service.name}
                           </span>
                         ) : <span style={{ color: 'var(--muted)', fontSize: 13 }}>—</span>}
-                      </td>
-                      <td style={{ fontSize: 13, color: responsibleName(c) ? 'var(--text)' : 'var(--muted)' }}>
+                      </td>}
+                      {visibleColumns.includes('responsible') && <td style={{ fontSize: 13, color: responsibleName(c) ? 'var(--text)' : 'var(--muted)' }}>
                         {responsibleName(c) || '—'}
-                      </td>
-                      <td style={{ fontWeight: 500 }}>{c.totalValue.toFixed(2)} zł</td>
-                      <td style={{ color: debt > 0 ? '#dc2626' : '#16a34a', fontWeight: debt > 0 ? 600 : 400 }}>
+                      </td>}
+                      {visibleColumns.includes('value') && <td style={{ fontWeight: 500 }}>{c.totalValue.toFixed(2)} zł</td>}
+                      {visibleColumns.includes('debt') && <td style={{ color: debt > 0 ? '#dc2626' : '#16a34a', fontWeight: debt > 0 ? 600 : 400 }}>
                         {debt > 0 ? `-${debt.toFixed(2)} zł` : '✓'}
-                      </td>
-                      <td style={{ color: 'var(--muted)', fontSize: 13 }}>
+                      </td>}
+                      {visibleColumns.includes('date') && <td style={{ color: 'var(--muted)', fontSize: 13 }}>
                         {new Date(c.createdAt).toLocaleDateString(locale)}
-                      </td>
+                      </td>}
+                      {visibleColumns.includes('filingDate') && <td style={{ color: 'var(--muted)', fontSize: 13, whiteSpace: 'nowrap' }}>
+                        {formatFilingDate(c.filingDate, locale)}
+                      </td>}
                       <td onClick={e => e.stopPropagation()}>
                         {canDeleteCases && isArchiveCaseStatus(c.status) && (
                           <button

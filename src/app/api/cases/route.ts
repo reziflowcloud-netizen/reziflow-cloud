@@ -8,7 +8,7 @@ import { caseWhereForScope, findScopedClient, getDataAccessScope } from '@/lib/a
 import { assertBillingLimit, billingLimitResponsePayload, isBillableActiveCaseStatus, isBillingLimitError } from '@/lib/billing'
 import { resolveUserIdForEmployee } from '@/lib/employeeSync'
 import { SAFE_ASSIGNEE_SELECT } from '@/lib/security'
-import { applyEmployeeStaffScope, resolveStaffScope, StaffScopeError } from '@/lib/staffScope'
+import { applyCaseStaffScope, resolveStaffScope, StaffScopeError } from '@/lib/staffScope'
 
 export async function GET(request: NextRequest) {
   const user = await getUser()
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     if (error instanceof StaffScopeError) return NextResponse.json({ error: error.message }, { status: error.status })
     throw error
   }
-  const scopedWhere = applyEmployeeStaffScope(caseWhereForScope(scope, organizationId), staffScope)
+  const scopedWhere = applyCaseStaffScope(caseWhereForScope(scope, organizationId), staffScope)
   const listView = request.nextUrl.searchParams.get('view') === 'list'
   try {
     if (listView) {
@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
           totalValue: true,
           totalPaid: true,
           createdAt: true,
+          filingDate: true,
           updatedAt: true,
           client: { select: { firstName: true, lastName: true, phone: true } },
           assignedTo: { select: { id: true, name: true, email: true } },
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
   const scope = await getDataAccessScope(user, organizationId)
+  if (scope.restricted && !scope.userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
     const body = await request.json()
     if (scope.restricted) {
@@ -76,9 +78,9 @@ export async function POST(request: NextRequest) {
 
     const caseNumber = body.caseNumber?.trim() || null
     const status = body.status || 'Новый'
-    const employeeId = body.employeeId ? parseInt(body.employeeId) : null
-    const employeeUserId = !scope.restricted && employeeId
-      ? await resolveUserIdForEmployee(organizationId, employeeId)
+    const requestedEmployeeId = !scope.restricted && body.employeeId ? parseInt(body.employeeId) : null
+    const employeeUserId = requestedEmployeeId
+      ? await resolveUserIdForEmployee(organizationId, requestedEmployeeId)
       : null
     if (isBillableActiveCaseStatus(status)) {
       await assertBillingLimit(organizationId, 'cases')
@@ -87,6 +89,10 @@ export async function POST(request: NextRequest) {
     const client = await prisma.client.findFirst({ where: { id: body.clientId, organizationId }, select: { id: true } })
     if (!client) return NextResponse.json({ error: 'Client not found' }, { status: 404 })
     const newCase = await prisma.$transaction(async tx => {
+      const ownEmployee = scope.restricted ? await tx.employee.findFirst({
+        where: { organizationId, userId: scope.userId, active: true },
+        select: { id: true },
+      }) : null
       const created = await createCaseWithChecklist(tx, {
         organizationId,
         caseNumber,
@@ -96,8 +102,8 @@ export async function POST(request: NextRequest) {
         stayType: body.stayType || null,
         contractType: body.contractType || null,
         totalValue: parseFloat(body.totalValue) || 0,
-        assignedToId: scope.restricted && scope.userId ? scope.userId : body.assignedToId ? parseInt(body.assignedToId) : employeeUserId,
-        employeeId,
+        assignedToId: scope.restricted ? scope.userId : body.assignedToId ? parseInt(body.assignedToId) : employeeUserId,
+        employeeId: scope.restricted ? ownEmployee?.id ?? null : requestedEmployeeId,
         serviceId: body.serviceId ? parseInt(body.serviceId) : null,
         notes: body.notes || null,
       })

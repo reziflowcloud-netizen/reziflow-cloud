@@ -92,3 +92,18 @@ export function applyUserStaffScope(baseWhere: Record<string, any>, scope: Resol
     ],
   }
 }
+
+export function applyCaseStaffScope(baseWhere: Record<string, any>, scope: ResolvedStaffScope) {
+  if (scope.kind === 'all') return baseWhere
+  if (!scope.employeeId || !scope.userId) return applyEmployeeStaffScope(baseWhere, scope)
+  // An explicit Employee assignment takes precedence over the historical User fallback.
+  return {
+    AND: [
+      baseWhere,
+      { OR: [
+        { employeeId: scope.employeeId },
+        { employeeId: null, assignedToId: scope.userId },
+      ] },
+    ],
+  }
+}

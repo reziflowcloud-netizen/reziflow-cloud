@@ -12,8 +12,10 @@ import type { Lang } from '@/lib/translations'
 import styles from './CasesMobile.module.css'
 import StaffScopeControl from '@/components/StaffScopeControl'
 import type { StaffScopeValue } from '@/lib/staffScope'
+import { useLanguage } from '@/context/LanguageContext'
+import { formatFilingDate } from '@/lib/caseListColumns'
 
-export type CaseSortKey = 'client' | 'status' | 'service' | 'responsible' | 'value' | 'debt' | 'date'
+export type CaseSortKey = 'client' | 'status' | 'service' | 'responsible' | 'value' | 'debt' | 'date' | 'filingDate'
 export type CaseSortDir = 'asc' | 'desc'
 
 const ALL_FILTER = 'all'
@@ -114,6 +116,7 @@ function serviceList(record: any) {
 }
 
 export default function CasesMobile(props: CasesMobileProps) {
+  const { t } = useLanguage()
   const copy = COPY[props.lang] || COPY.ru
   const [selectionMode, setSelectionMode] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -350,6 +353,7 @@ export default function CasesMobile(props: CasesMobileProps) {
                 </div>
 
                 <div className={styles.created}>▦ {copy.created} {new Date(record.createdAt).toLocaleDateString(props.locale)}</div>
+                <div className={styles.created}>{t('filing_date')} {formatFilingDate(record.filingDate, props.locale)}</div>
               </article>
             )
           })}
@@ -391,6 +395,7 @@ export default function CasesMobile(props: CasesMobileProps) {
                   <option value="value">{copy.valueSort}</option>
                   <option value="debt">{copy.debtSort}</option>
                   <option value="date">{copy.dateSort}</option>
+                  <option value="filingDate">{t('filing_date')}</option>
                 </select>
               </label>
               <label>{copy.direction}

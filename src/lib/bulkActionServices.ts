@@ -6,7 +6,6 @@ import type { DataAccessScope } from '@/lib/apiScope'
 import {
   BulkRequestError,
   buildCaseSelectionWhere,
-  buildLeadSelectionWhere,
   type BulkAction,
   type BulkSelection,
 } from '@/lib/bulkActions'
@@ -14,6 +13,7 @@ import { shouldRetirePersonalAppearTask } from '@/lib/caseImportantDateTasks'
 import { resolveUserIdForEmployee } from '@/lib/employeeSync'
 import { leadAssignmentData } from '@/lib/leadAssignmentPolicy'
 import type { ResolvedStaffScope } from '@/lib/staffScope'
+import { resolveLeadBulkWhere } from '@/lib/leadBulkSelection'
 
 type BulkInput = {
   action: BulkAction
@@ -58,7 +58,7 @@ export async function executeLeadBulkAction(args: {
   staffScope?: ResolvedStaffScope
 }) {
   const { organizationId, scope, user, input, staffScope } = args
-  const where = buildLeadSelectionWhere(input.selection, scope, organizationId, staffScope)
+  const where = await resolveLeadBulkWhere(input.selection, scope, organizationId, user, staffScope)
 
   if (input.action === 'assign_employee' || input.action === 'unassign_employee') {
     const matched = await (prisma as any).lead.count({ where })

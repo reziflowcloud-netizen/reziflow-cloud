@@ -11,6 +11,8 @@ import { resolveUserIdForEmployee } from '@/lib/employeeSync'
 import { leadAssignmentData } from '@/lib/leadAssignmentPolicy'
 import { notifyAssignment } from '@/lib/notifications'
 import { applyEmployeeStaffScope, applyUserStaffScope, resolveStaffScope, StaffScopeError } from '@/lib/staffScope'
+import { latestLeadContactAt } from '@/lib/leadListFilters'
+import { latestLeadMessages } from '@/lib/leadListContacts'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,17 +26,6 @@ function parseTaskMeta(description?: string | null) {
 
 function leadName(lead: any) {
   return lead.fullName || `${lead.firstName || ''} ${lead.lastName || ''}`.trim() || lead.phone || 'Лид'
-}
-
-function latestDate(...values: unknown[]) {
-  let latest: Date | null = null
-  for (const value of values) {
-    if (!value) continue
-    const date = value instanceof Date ? value : new Date(String(value))
-    if (Number.isNaN(date.getTime())) continue
-    if (!latest || date.getTime() > latest.getTime()) latest = date
-  }
-  return latest
 }
 
 async function createNextContactTask(lead: any, organizationId: string, assignedToId?: number | null) {
@@ -132,16 +123,9 @@ export async function GET(request: NextRequest) {
 
   const current = await currentMetaUser(user)
   const unread = current ? await metaUnreadCounts(current, leads.map((lead: any) => lead.id)) : new Map<string, number>()
-  const leadIdList = leads.map((lead: any) => lead.id)
+  const leadIdList: string[] = leads.map((lead: any) => lead.id)
   const leadIds = new Set(leadIdList)
-  const latestMessages = leadIdList.length
-    ? await (prisma as any).leadMessage.groupBy({
-        by: ['leadId'],
-        where: { organizationId, leadId: { in: leadIdList } },
-        _max: { sentAt: true },
-      })
-    : []
-  const lastMessageByLead = new Map(latestMessages.map((item: any) => [item.leadId, item._max?.sentAt || null]))
+  const lastMessageByLead = await latestLeadMessages(organizationId, leadIdList)
   const tasks = await prisma.task.findMany({
     where: applyUserStaffScope(taskWhereForScope(scope, organizationId, {
       status: { not: 'done' },
@@ -176,7 +160,7 @@ export async function GET(request: NextRequest) {
       phones: phonesWithLegacy(lead),
       leadReminders: remindersByLead[lead.id] || [],
       lastMessageAt,
-      lastInteractionAt: latestDate(lead.lastContactAt, lastMessageAt),
+      lastInteractionAt: latestLeadContactAt({ lastContactAt: lead.lastContactAt, lastMessageAt }),
     }
   }))
 }

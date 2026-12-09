@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const staffScope = await resolveStaffScope(body.staffScope, user, organizationId, access)
     const input = {
       action: parseBulkAction(body.action),
-      selection: parseBulkSelection(body.selection),
+      selection: parseBulkSelection(body.selection, 'cases'),
       employeeId: body.employeeId,
       statusId: body.statusId,
     }

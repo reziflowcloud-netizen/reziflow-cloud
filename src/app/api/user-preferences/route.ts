@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getUser } from '@/lib/auth'
+import { cleanCaseColumns } from '@/lib/caseListColumns'
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -14,6 +15,7 @@ function cleanPreferences(value: any) {
   if (Array.isArray(value?.leadColumns)) {
     prefs.leadColumns = Array.from(new Set(value.leadColumns.filter((item: unknown) => typeof item === 'string')))
   }
+  if (Array.isArray(value?.caseColumns)) prefs.caseColumns = cleanCaseColumns(value.caseColumns)
   return prefs
 }
 
