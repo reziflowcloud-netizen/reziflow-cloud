@@ -64,6 +64,26 @@ included in this report.
   repeated by the existing final Apply checks; a later routine/trigger change
   cannot reuse that plan. This does not authorize an Apply.
 
+## M1: Portable column-option digest
+
+The structure proof now records the exact `server_version_num` and checks that
+it agrees with the supported major (17 or 18). The digest canonicalizes the
+column descriptor JSON, preserving user column option values and ordering.
+Only one exact `pg_attver=<positive decimal uint64>` can be omitted from that
+digest projection, and only on 17.12 through the 17.x series or 18.7 through
+the 18.x series. PostgreSQL regenerates this internal WAL-LSN attribute
+version during logical restore; it is not a user column option. Malformed,
+duplicate, case-variant or unknown internal options fail closed. The raw
+catalog proof, source database, archive bytes and dump/restore flags are not
+rewritten.
+
+The digest contract changed. Sealed plans and approvals produced by earlier
+checkouts are not reusable on this HEAD, even when the schema did not change.
+Do not edit or reseal them. Under the existing commit, fingerprint and approval
+guards, any later authorized operation needs a fresh preflight and seal from
+the exact approved checkout. M1 does not change pending-migration handling or
+explain a prior data fingerprint mismatch.
+
 ## Validation and release boundary
 
 `tests/local-maintenance/structure-proof-tests.ps1` runs targeted model negatives.
@@ -76,6 +96,11 @@ semantics are also rejected. The test uses its own ACL-protected roots and
 verified cleanup; it never reads a Production configuration.
 
 CI repeats models and real isolated PostgreSQL restoration on the new HEAD.
+The M1 workflow adds hash-pinned native 17.11, 17.12, 18.6 and 18.7
+same-version runs, plus 17.11→17.12, 17.11→18.6, 17.11→18.7, 17.12→18.7 and
+18.6→18.7 using target-version dump/restore tools. It also runs the existing
+Runner, lock-safety and one-pending/no-migration synthetic preflight suites.
+No downgrade path or Production preflight is implied.
 Independent security review and the final immutable SHA/CI evidence belong in
 the PR approval request. A restore test is not a full deployed-CRM HTTP smoke;
 the existing `PASS_SCHEMA_ONLY` limitation and public/no-owner/no-ACL backup
