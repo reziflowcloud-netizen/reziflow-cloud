@@ -21,11 +21,11 @@ test.after(() => db.$disconnect())
 const root = resolve(import.meta.dirname, '..', '..')
 const require = createRequire(import.meta.url)
 
-function requestAs(user) {
+function requestAs(user, database = db) {
   const cache = new Map()
   function load(path) {
     const key = posix.normalize(path).replace(/\.ts$/, '')
-    if (key === 'src/lib/prisma') return { prisma: db }
+    if (key === 'src/lib/prisma') return { prisma: database }
     if (key === 'src/lib/auth') return { getUser: async () => user, getOrganizationId: actor => actor.organizationId }
     if (cache.has(key)) return cache.get(key)
     const exports = {}
@@ -38,7 +38,9 @@ function requestAs(user) {
     return exports
   }
   return async (method, path, body, id) => {
-    const endpoint = id ? 'src/app/api/cases/[id]/mos-documents/submit/route' : 'src/app/api/mos-document-catalog/route'
+    const endpoint = id ? 'src/app/api/cases/[id]/mos-documents/submit/route'
+      : path === '/api/organization-settings' ? 'src/app/api/organization-settings/route'
+      : 'src/app/api/mos-document-catalog/route'
     const request = new NextRequest('http://127.0.0.1' + path, body === undefined ? { method } : {
       method, body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
     })
@@ -46,6 +48,59 @@ function requestAs(user) {
     return { status: response.status, body: await response.json() }
   }
 }
+
+test('real PostgreSQL: ordinary settings PATCH preserves a concurrent catalog edit', { timeout: 20_000 }, async () => {
+  const org = await db.organization.create({ data: {
+    name: 'Synthetic settings QA', slug: 'qa-' + randomUUID(), settings: { unrelated: { keep: true } },
+  } })
+  const admin = await db.user.create({ data: {
+    organizationId: org.id, name: 'Synthetic settings QA', role: 'admin',
+    email: randomUUID() + '@example.test', password: 'no-login',
+  } })
+  const beforeWrite = Promise.withResolvers()
+  const resumeWrite = Promise.withResolvers()
+  // Pause only the ordinary handler's write; both handlers still query real PostgreSQL.
+  const pause = async write => {
+    beforeWrite.resolve()
+    await resumeWrite.promise
+    return write()
+  }
+  const settingsDb = {
+    organization: {
+      findUnique: args => db.organization.findUnique(args),
+      update: args => pause(() => db.organization.update(args)),
+    },
+    $queryRaw: (...args) => pause(() => db.$queryRaw(...args)),
+  }
+  const catalog = requestAs(admin)
+  const ordinary = requestAs(admin, settingsDb)('PATCH', '/api/organization-settings', {
+    settings: { mosEmailFieldEnabled: true, unrelated: { keep: false } },
+  })
+  let saved
+  const path = '/api/mos-document-catalog?manage=1'
+  try {
+    await Promise.race([beforeWrite.promise, ordinary.then(() => assert.fail('Settings PATCH finished before its write'))])
+    const edit = await catalog('PATCH', path, {
+      action: 'edit', id: SYSTEM_MOS_CATALOG[0].id, revision: 0, hidden: true,
+      names: { ru: 'RU race QA', uk: 'UK race QA', pl: 'PL race QA' },
+    })
+    assert.equal(edit.status, 200)
+    assert.equal(edit.body.revision, 1)
+  } finally {
+    resumeWrite.resolve()
+    saved = await ordinary
+  }
+  assert.equal(saved.status, 200)
+  assert.equal(saved.body.settings.mosEmailFieldEnabled, true)
+  const after = await catalog('GET', path)
+  assert.equal(after.status, 200)
+  assert.equal(after.body.revision, 1)
+  assert.equal(after.body.entries[0].names.pl, 'PL race QA')
+  assert.equal(after.body.entries[0].hidden, true)
+  const stored = await db.organization.findUniqueOrThrow({ where: { id: org.id } })
+  assert.deepEqual(stored.settings.unrelated, { keep: true })
+  assert.equal(stored.settings.mosEmailFieldEnabled, true)
+})
 
 test('real PostgreSQL: current authority, isolation, JSON-only changes, and unchanged MOS identity', { timeout: 65_000 }, async t => {
   const makeOrg = () => db.organization.create({ data: {
