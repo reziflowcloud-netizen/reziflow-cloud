@@ -81,7 +81,7 @@ export default function MosCatalogSettings({ ownId, organizations, canManageAll 
       <p className="page-subtitle">{copy.intro}</p></div><Link className="btn btn-secondary" href="/settings">{t('back')}</Link></header>
     <div className={`page-body ${styles.body}`}>
       {canManageAll && <label className={styles.target}>{copy.org}
-        <select className="select" value={target} disabled={busy || Boolean(editor)} onChange={event => {
+        <select className="select" aria-label={copy.org} value={target} disabled={busy || Boolean(editor)} onChange={event => {
           setTarget(event.target.value); setCatalog(null); setError(''); setSearch('')
         }}>
           <option value="">{copy.chooseOrg}</option>
