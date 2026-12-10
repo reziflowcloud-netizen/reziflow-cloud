@@ -9,13 +9,6 @@ type OrganizationSettings = {
   quickStartEnabled: boolean
 }
 
-const defaultSettings: OrganizationSettings = {
-  mosAutoRemindersEnabled: true,
-  mosEmailFieldEnabled: false,
-  tutorialVideosEnabled: false,
-  quickStartEnabled: true,
-}
-
 function canManageSettings(user: any) {
   return user?.role === 'admin' || user?.role === 'owner'
 }
@@ -59,39 +52,22 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
   const incoming = toObject(body?.settings)
 
-  const organization = await prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { settings: true },
-  })
-  if (!organization) return NextResponse.json({ error: 'Organization not found' }, { status: 404 })
-
-  const current = normalizeSettings(organization.settings)
-  const rawCurrent = toObject(organization.settings)
-  const hasMosAutoReminders = Object.prototype.hasOwnProperty.call(incoming, 'mosAutoRemindersEnabled')
-  const hasMosEmailField = Object.prototype.hasOwnProperty.call(incoming, 'mosEmailFieldEnabled')
-  const hasTutorialVideos = Object.prototype.hasOwnProperty.call(incoming, 'tutorialVideosEnabled')
-  const hasQuickStart = Object.prototype.hasOwnProperty.call(incoming, 'quickStartEnabled')
-  const nextSettings = {
-    ...defaultSettings,
-    ...rawCurrent,
-    mosAutoRemindersEnabled: hasMosAutoReminders
-      ? incoming.mosAutoRemindersEnabled !== false
-      : current.mosAutoRemindersEnabled,
-    mosEmailFieldEnabled: hasMosEmailField
-      ? incoming.mosEmailFieldEnabled === true
-      : current.mosEmailFieldEnabled,
-    tutorialVideosEnabled: hasTutorialVideos
-      ? incoming.tutorialVideosEnabled === true
-      : current.tutorialVideosEnabled,
-    quickStartEnabled: hasQuickStart
-      ? incoming.quickStartEnabled !== false
-      : current.quickStartEnabled,
+  const patch: Partial<OrganizationSettings> = {}
+  const normalized = normalizeSettings(incoming)
+  for (const key of Object.keys(normalized) as (keyof OrganizationSettings)[]) {
+    if (Object.prototype.hasOwnProperty.call(incoming, key)) patch[key] = normalized[key]
   }
 
-  await prisma.organization.update({
-    where: { id: organizationId },
-    data: { settings: nextSettings },
-  })
+  // Merge against the current row, not a snapshot that could predate a catalog edit.
+  const [organization] = await prisma.$queryRaw<{ settings: unknown }[]>`
+    UPDATE "Organization"
+    SET settings = (CASE WHEN jsonb_typeof(settings) = 'object' THEN settings ELSE '{}'::jsonb END)
+      || ${JSON.stringify(patch)}::jsonb,
+      "updatedAt" = CURRENT_TIMESTAMP
+    WHERE id = ${organizationId}
+    RETURNING settings
+  `
+  if (!organization) return NextResponse.json({ error: 'Organization not found' }, { status: 404 })
 
-  return NextResponse.json({ settings: normalizeSettings(nextSettings) })
+  return NextResponse.json({ settings: normalizeSettings(organization.settings) })
 }

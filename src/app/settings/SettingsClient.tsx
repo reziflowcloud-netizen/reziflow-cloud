@@ -7,12 +7,16 @@ import { useMemo } from 'react'
 import { useNotificationFeature } from '@/context/NotificationFeatureContext'
 import { useLanguage } from '@/context/LanguageContext'
 import { notificationText } from '@/lib/notificationI18n'
+import { mosCatalogText } from '@/lib/mosCatalogI18n'
 
 export default function SettingsClient({ canManageAll, canManageBilling }: { canManageAll: boolean; canManageBilling: boolean }) {
   const { t, lang } = useLanguage()
   const notificationsAvailable = useNotificationFeature()
 
   const items = useMemo(() => [
+    ...(canManageAll || canManageBilling ? [{
+      href: '/settings/mos-documents', icon: '📄', title: mosCatalogText[lang].title, desc: mosCatalogText[lang].intro,
+    }] : []),
     ...(notificationsAvailable ? [{ href: '/settings/notifications', icon: <NotificationIcon size={32} />, title: notificationText[lang].center, desc: notificationText[lang].settings }] : []),
     {
       href: '/settings/statuses',

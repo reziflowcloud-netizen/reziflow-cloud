@@ -1,0 +1,21 @@
+.body { display: grid; gap: 12px; min-width: 0; }
+.target { display: grid; gap: 6px; max-width: 480px; min-width: 0; }
+.toolbar, .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.toolbar { flex-wrap: wrap; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.actions button { white-space: normal; }
+.list { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; min-width: 0; }
+.row { margin: 0; overflow-wrap: anywhere; }
+.row small { display: block; color: var(--muted); margin-top: 4px; }
+.row > .actions { justify-content: flex-end; flex-shrink: 0; }
+.editor { margin: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.editor label { display: grid; gap: 5px; }
+.editor .actions { grid-column: 1 / -1; }
+.alert { color: var(--danger, #dc2626); overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+  .row { align-items: flex-start; flex-direction: column; }
+  .row > .actions { justify-content: flex-start; }
+  .editor { grid-template-columns: minmax(0,1fr); }
+  .actions button { min-height: 44px; min-width: 44px; }
+  .editor input, .target select { font-size: 16px; min-height: 44px; }
+}

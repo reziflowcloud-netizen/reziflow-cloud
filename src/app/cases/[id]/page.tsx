@@ -23,6 +23,9 @@ import { useCaseMobileAccess } from '../CaseMobileAccessContext'
 import CaseDetailMobile from './CaseDetailMobile'
 import DocumentChecklist, { ChecklistServicePrompt } from '@/components/DocumentChecklist'
 import { useDocumentChecklist } from '@/hooks/useDocumentChecklist'
+import { useMosCatalog } from '@/hooks/useMosCatalog'
+import { effectiveMosCatalog, EMPTY_MOS_CATALOG, legacyMosChoices, mosByName, mosLabel } from '@/lib/mosCatalog'
+import { documentNameKey } from '@/lib/documentChecklistPolicy'
 
 const WORK_TYPE = 'Выконывание пацы (Работа)'
 const LOCALES = { ru: 'ru-RU', uk: 'uk-UA', pl: 'pl-PL' } as const
@@ -68,6 +71,7 @@ export default function CaseDetailPage() {
   const [services, setServices] = useState<any[]>([])
   const [employees, setEmployees] = useState<any[]>([])
   const [caseOptions, setCaseOptions] = useState<any[]>([])
+  const mosCatalog = useMosCatalog()
   const [customDates, setCustomDates] = useState<any[]>([])
   const [docUpdates, setDocUpdates] = useState<any[]>([])
   const [documents, setDocuments] = useState<any[]>([])
@@ -254,18 +258,6 @@ export default function CaseDetailPage() {
   function optionsByType(type: string) {
     const opts = caseOptions.filter((o: any) => o.type === type).sort((a: any, b: any) => a.order - b.order)
     return opts
-  }
-
-  function mosDocumentType(serviceId?: string | number | null) {
-    return serviceId ? `mosDocument:${serviceId}` : 'mosDocument'
-  }
-
-  function mosDocumentsForService(serviceId?: string | number | null) {
-    const serviceDocs = serviceId
-      ? caseOptions.filter((o: any) => o.type === mosDocumentType(serviceId)).sort((a: any, b: any) => a.order - b.order)
-      : []
-    if (serviceDocs.length > 0) return serviceDocs
-    return optionsByType('mosDocument')
   }
 
   function renderOptions(type: string, fallback: string[]) {
@@ -931,9 +923,16 @@ export default function CaseDetailPage() {
   const todayDate = new Date().toISOString().slice(0, 10)
   const cleanMosDocTitle = (title: string) => String(title || '').replace(/^MOS:\s*/, '').trim()
   const submittedMosDocuments = mosDocuments.filter((doc: any) => doc.status === 'done' || doc.sentAt)
-  const submittedMosDocNames = new Set(submittedMosDocuments.map((doc: any) => cleanMosDocTitle(doc.title)))
-  const mosDocumentOptions = mosDocumentsForService(form.serviceId)
-  const availableMosDocuments = mosDocumentOptions.filter((opt: any) => !submittedMosDocNames.has(opt.value))
+  const submittedMosDocNames = new Set(submittedMosDocuments.map((doc: any) => documentNameKey(cleanMosDocTitle(doc.title))))
+  const catalogEntries = mosCatalog.length ? mosCatalog : effectiveMosCatalog(EMPTY_MOS_CATALOG,
+    caseOptions.filter(option => option.type === 'mosDocument' || option.type.startsWith('mosDocument:')))
+  const catalogByName = mosByName(catalogEntries)
+  const mosDisplayName = (value: string) => {
+    const item = catalogByName.get(documentNameKey(value))
+    return item ? mosLabel(item, lang) : value
+  }
+  const mosDocumentOptions = legacyMosChoices(catalogEntries, caseOptions, c.serviceId || null)
+  const availableMosDocuments = mosDocumentOptions.filter(opt => !submittedMosDocNames.has(documentNameKey(opt.value)))
   const selectedMosDocNameSet = new Set(selectedMosDocNames)
   const allAvailableMosDocumentsSelected = availableMosDocuments.length > 0
     && availableMosDocuments.every((opt: any) => selectedMosDocNameSet.has(opt.value))
@@ -994,6 +993,8 @@ export default function CaseDetailPage() {
         mosEmailFieldEnabled={mosEmailFieldEnabled}
         submittedMosDocuments={submittedMosDocuments}
         availableMosDocuments={availableMosDocuments}
+        mosCatalog={catalogEntries}
+        mosDisplayName={mosDisplayName}
         selectedMosDocNames={selectedMosDocNames}
         newMosDocDueDate={newMosDocDueDate}
         setNewMosDocDueDate={setNewMosDocDueDate}
@@ -1293,7 +1294,7 @@ export default function CaseDetailPage() {
                   </div>
 
                   <div style={{ borderTop: '1px dashed var(--border)', paddingTop: 14, marginTop: 4 }}>
-                    {checklist.data?.initialized ? <DocumentChecklist controller={checklist} files={documents} mosOnly mosSentAt={form.mosSentAt} /> : <>
+                    {checklist.data?.initialized ? <DocumentChecklist controller={checklist} files={documents} mosOnly mosSentAt={form.mosSentAt} mosCatalog={catalogEntries} /> : <>
                     <div className="section-title" style={{ marginBottom: 10 }}>{t('mos_documents')}</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
                       <div style={{ border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg)', padding: 12, minHeight: 220 }}>
@@ -1307,7 +1308,7 @@ export default function CaseDetailPage() {
                             {submittedMosDocuments.map((doc: any) => (
                               <div key={doc.id} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'center', padding: 10, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--card)' }}>
                                 <div>
-                                  <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 3 }}>{cleanMosDocTitle(doc.title)}</div>
+                                  <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 3 }}>{mosDisplayName(cleanMosDocTitle(doc.title))}</div>
                                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                                     {t('submitted')}: {doc.sentAt ? new Date(doc.sentAt).toLocaleDateString(locale) : t('date_not_set')}
                                   </div>
@@ -1383,7 +1384,7 @@ export default function CaseDetailPage() {
                                   aria-hidden="true"
                                   style={{ width: 16, height: 16, flex: '0 0 auto', pointerEvents: 'none' }}
                                 />
-                                <span>{opt.value}</span>
+                                <span>{mosLabel(opt, lang)}</span>
                               </button>
                               )
                             })}
@@ -1840,7 +1841,7 @@ export default function CaseDetailPage() {
                   )}
                 </div>
               </div>
-              <div className="card" style={{ marginBottom: 16 }}><div><ChecklistServicePrompt controller={checklist} /><DocumentChecklist controller={checklist} files={documents} /></div></div>
+              <div className="card" style={{ marginBottom: 16 }}><div><ChecklistServicePrompt controller={checklist} /><DocumentChecklist controller={checklist} files={documents} mosCatalog={catalogEntries} /></div></div>
             </>
             )}
 

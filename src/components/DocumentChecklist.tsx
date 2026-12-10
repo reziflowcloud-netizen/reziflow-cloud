@@ -8,6 +8,9 @@ import { documentChecklistText } from '@/lib/documentChecklistI18n'
 import type { ChecklistController } from '@/hooks/useDocumentChecklist'
 import { registerScreenLeave } from '@/lib/screenLeave'
 import { MobileAccordion } from './mobile'
+import { mosByName, mosLabel, type MosEntry } from '@/lib/mosCatalog'
+import MosCatalogPicker from './MosCatalogPicker'
+import { documentNameKey } from '@/lib/documentChecklistPolicy'
 import styles from './DocumentChecklist.module.css'
 
 export function ChecklistSummary({ controller, onView }: { controller: ChecklistController; onView: () => void }) {
@@ -27,7 +30,9 @@ export function ChecklistServicePrompt({ controller }: { controller: ChecklistCo
     {controller.error > 0 && <p role="alert">{controller.error === 409 ? copy.conflict : copy.error}<button className="btn btn-secondary" onClick={() => void controller.reload()}>{copy.reload}</button></p>}
   </div>
 }
-export default function DocumentChecklist({ controller, files = [], mosOnly = false, mosSentAt = '' }: { controller: ChecklistController; files?: any[]; mosOnly?: boolean; mosSentAt?: string }) {
+export default function DocumentChecklist({ controller, files = [], mosOnly = false, mosSentAt = '', mosCatalog = [] }: {
+  controller: ChecklistController; files?: any[]; mosOnly?: boolean; mosSentAt?: string; mosCatalog?: readonly MosEntry[]
+}) {
   const { lang, t } = useLanguage(), copy = documentChecklistText[lang]
   const [filter, setFilter] = useState('all'), [selected, setSelected] = useState<string | null>(null), [adding, setAdding] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -40,6 +45,11 @@ export default function DocumentChecklist({ controller, files = [], mosOnly = fa
   const active = data.items.filter((item: any) => item.active && (!mosOnly || item.forMos))
   const eligible = active.filter((item: any) => item.forMos && item.status !== 'SUBMITTED_TO_MOS')
   const selection = eligible.filter((item: any) => bulkIds.includes(item.id)).map((item: any) => item.id)
+  const catalogByName = mosByName(mosCatalog)
+  function displayName(item: { nameKey: string; name: string; forMos: boolean }) {
+    const match = item.forMos ? catalogByName.get(item.nameKey) : undefined
+    return match ? mosLabel(match, lang) : item.name
+  }
   const today = new Date().toISOString().slice(0, 10)
   const startDate = () => setBulkDate(date => date || (mosSentAt && mosSentAt <= today ? mosSentAt : today))
   const clearSelection = () => { setBulkIds([]); setBulkDate(''); selectionAnchor.current = null }
@@ -64,10 +74,10 @@ export default function DocumentChecklist({ controller, files = [], mosOnly = fa
     const status = item.status === 'NEEDED' ? copy.statusNeeded : item.status === 'RECEIVED' ? copy.received : copy.submitted
     const selectable = mosOnly && item.status !== 'SUBMITTED_TO_MOS'
     return <div key={item.id} className={`${styles.row} ${selectable ? styles.selectableRow : ''}`}>
-      {selectable && <label className={styles.selectionTarget}><input type="checkbox" className={styles.selectionCheckbox} data-mos-select={item.name} aria-label={`${copy.selectForMos}: ${item.name}`} checked={selection.includes(item.id)} disabled={controller.busy} onChange={event => toggleSelection(item.id, eligible.findIndex((row: any) => row.id === item.id), (event.nativeEvent as MouseEvent).shiftKey)} /></label>}
-      <button type="button" className={`${styles.item} ${mosOnly ? styles.mosItem : ''}`} disabled={mosOnly && controller.busy} onClick={() => { setSaved(false); setSelected(item.id) }} data-checklist-item={item.name} aria-label={`${copy.edit}: ${item.name} · ${status}`}>
+      {selectable && <label className={styles.selectionTarget}><input type="checkbox" className={styles.selectionCheckbox} data-mos-select={item.name} aria-label={`${copy.selectForMos}: ${displayName(item)}`} checked={selection.includes(item.id)} disabled={controller.busy} onChange={event => toggleSelection(item.id, eligible.findIndex((row: any) => row.id === item.id), (event.nativeEvent as MouseEvent).shiftKey)} /></label>}
+      <button type="button" className={`${styles.item} ${mosOnly ? styles.mosItem : ''}`} disabled={mosOnly && controller.busy} onClick={() => { setSaved(false); setSelected(item.id) }} data-checklist-item={item.name} aria-label={`${copy.edit}: ${displayName(item)} · ${status}`}>
       <span className={styles.statusControl} data-checklist-status-control={item.status === 'NEEDED' ? 'unchecked' : 'checked'} aria-hidden="true">{item.status !== 'NEEDED' && '✓'}</span>
-      <span><strong>{item.name}</strong><span className={styles.muted}>{status}{(item.mosSubmittedAt || item.receivedAt) && ` · ${new Date(item.mosSubmittedAt || item.receivedAt).toLocaleDateString(lang === 'uk' ? 'uk-UA' : lang === 'pl' ? 'pl-PL' : 'ru-RU')}`}</span><span className={styles.badges}><span className={styles.badge}>{item.required ? copy.required : copy.optional}</span><span className={styles.badge}>{item.forMos ? 'MOS' : copy.notMos}</span><span className={styles.badge} data-checklist-file-state={item.files.length ? 'linked' : 'unlinked'}>{item.files.length ? `📎 ${copy.fileCount}: ${item.files.length}` : copy.noFiles}</span>{item.outsideTemplate && <span className={styles.badge}>{copy.outside}</span>}</span>{item.note && <span className={styles.muted}>{item.note}</span>}</span>
+      <span><strong>{displayName(item)}</strong><span className={styles.muted}>{status}{(item.mosSubmittedAt || item.receivedAt) && ` · ${new Date(item.mosSubmittedAt || item.receivedAt).toLocaleDateString(lang === 'uk' ? 'uk-UA' : lang === 'pl' ? 'pl-PL' : 'ru-RU')}`}</span><span className={styles.badges}><span className={styles.badge}>{item.required ? copy.required : copy.optional}</span><span className={styles.badge}>{item.forMos ? 'MOS' : copy.notMos}</span><span className={styles.badge} data-checklist-file-state={item.files.length ? 'linked' : 'unlinked'}>{item.files.length ? `📎 ${copy.fileCount}: ${item.files.length}` : copy.noFiles}</span>{item.outsideTemplate && <span className={styles.badge}>{copy.outside}</span>}</span>{item.note && <span className={styles.muted}>{item.note}</span>}</span>
     </button></div>
   })}</div>
   const body = <>
@@ -96,12 +106,13 @@ export default function DocumentChecklist({ controller, files = [], mosOnly = fa
       {body}
     </MobileAccordion>}
     {saved && <div className="case-save-status" data-state="saved" role="status" aria-live="polite">{appExperienceText[lang].saved}</div>}
-    {selected && data.items.find((item: any) => item.id === selected)?.active && <ChecklistItemEditor key={selected} item={data.items.find((item: any) => item.id === selected)} controller={controller} files={files} onClose={() => setSelected(null)} onSaved={() => { setSelected(null); setSaved(true) }} />}
-    {adding && <AddChecklistItem controller={controller} onClose={() => setAdding(false)} />}
+    {selected && data.items.find((item: any) => item.id === selected)?.active && <ChecklistItemEditor key={selected} item={data.items.find((item: any) => item.id === selected)} displayName={displayName(data.items.find((item: any) => item.id === selected))} controller={controller} files={files} onClose={() => setSelected(null)} onSaved={() => { setSelected(null); setSaved(true) }} />}
+    {adding && <AddChecklistItem controller={controller} onClose={() => setAdding(false)} catalog={mosCatalog}
+      usedNameKeys={new Set(data.items.map((item: any) => item.nameKey))} />}
   </section>
 }
 
-function ChecklistItemEditor({ item, controller, files, onClose, onSaved }: { item: any; controller: ChecklistController; files: any[]; onClose: () => void; onSaved: () => void }) {
+function ChecklistItemEditor({ item, displayName, controller, files, onClose, onSaved }: { item: any; displayName: string; controller: ChecklistController; files: any[]; onClose: () => void; onSaved: () => void }) {
   const { lang } = useLanguage(), copy = documentChecklistText[lang]
   const [operationError, setOperationError] = useState(0), [busy, setBusy] = useState(false), [fileId, setFileId] = useState('')
   const operation = useRef(false)
@@ -135,7 +146,7 @@ function ChecklistItemEditor({ item, controller, files, onClose, onSaved }: { it
   }
   const linkedIds = new Set(controller.data.items.filter((row: any) => row.id !== item.id).flatMap((row: any) => row.files.map((file: any) => file.id)))
   return <div className={styles.overlay} onClick={() => void close()}><div ref={dialogRef} className={styles.editor} role="dialog" aria-modal="true" aria-label={item.name} onClick={event => event.stopPropagation()}>
-    <div className={styles.header}><h3>{item.name}</h3><button className="btn btn-secondary" disabled={busy} onClick={() => void close()}>{copy.close}</button></div>
+    <div className={styles.header}><h3>{displayName}</h3><button className="btn btn-secondary" disabled={busy} onClick={() => void close()}>{copy.close}</button></div>
     <label>{copy.status}<select className="select" value={String(engine.values.status || item.status)} disabled={busy} onChange={event => { engine.change('status', event.target.value); engine.change('submittedAt', event.target.value === 'SUBMITTED_TO_MOS' ? new Date().toISOString().slice(0, 10) : '') }}><option value="NEEDED">{copy.statusNeeded}</option><option value="RECEIVED">{copy.received}</option>{item.forMos && <option value="SUBMITTED_TO_MOS">{copy.submitted}</option>}</select></label>
     {engine.values.status === 'SUBMITTED_TO_MOS' && <label>{copy.submittedDate}<input className="input" disabled={busy} type="date" max={new Date().toISOString().slice(0, 10)} value={String(engine.values.submittedAt || '')} onChange={event => engine.change('submittedAt', event.target.value)} /></label>}
     <label>{copy.note}<textarea className="input" disabled={busy} maxLength={2000} rows={3} value={String(engine.values.note || '')} onChange={event => engine.change('note', event.target.value)} /></label>
@@ -146,7 +157,9 @@ function ChecklistItemEditor({ item, controller, files, onClose, onSaved }: { it
     <div className={styles.actions} style={{ marginTop: 16 }}><button className="btn btn-primary" data-checklist-save disabled={busy || operationError > 0} onClick={() => void save()}>{busy ? appExperienceText[lang].saving : copy.save}</button><button className="btn btn-secondary" disabled={busy} onClick={() => { if (confirm(copy.archiveConfirm)) void explicit(async () => { await controller.write(`/${item.id}`, 'DELETE', { expectedVersion: Number(engine.version) }); onClose() }) }}>{copy.archive}</button></div>
   </div></div>
 }
-function AddChecklistItem({ controller, onClose }: { controller: ChecklistController; onClose: () => void }) {
+function AddChecklistItem({ controller, onClose, catalog, usedNameKeys }: {
+  controller: ChecklistController; onClose: () => void; catalog: readonly MosEntry[]; usedNameKeys: Set<string>
+}) {
   const { lang } = useLanguage(), copy = documentChecklistText[lang]
   const [name, setName] = useState(''), [required, setRequired] = useState(true), [forMos, setForMos] = useState(false)
   const dirty = useRef(false); dirty.current = !!name.trim()
@@ -154,6 +167,8 @@ function AddChecklistItem({ controller, onClose }: { controller: ChecklistContro
   const dialogRef = useDialogFocus(onClose)
   return <div className={styles.overlay}><div ref={dialogRef} className={styles.editor} role="dialog" aria-modal="true" aria-label={copy.add}>
     <h3>{copy.add}</h3><label>{copy.name}<input className="input" autoFocus maxLength={200} value={name} onChange={event => setName(event.target.value)} /></label><label className={styles.check}><input type="checkbox" checked={required} onChange={event => setRequired(event.target.checked)} />{copy.required}</label><label className={styles.check}><input type="checkbox" checked={forMos} onChange={event => setForMos(event.target.checked)} />{copy.mos}</label>
+    <MosCatalogPicker entries={catalog.filter(entry => !usedNameKeys.has(documentNameKey(entry.value)))}
+      disabled={controller.busy} onPick={value => { setName(value); setForMos(true) }} />
     {controller.error > 0 && <p role="alert">{controller.error === 409 ? copy.conflict : copy.error}<button className="btn btn-secondary" onClick={() => void controller.reload()}>{copy.reload}</button></p>}
     <div className={styles.actions}><button className="btn btn-secondary" onClick={onClose}>{copy.cancel}</button><button className="btn btn-primary" disabled={!name.trim() || controller.busy} onClick={() => void controller.action('add', { name, required, forMos }).then(ok => { if (ok) onClose() })}>{copy.add}</button></div>
   </div></div>

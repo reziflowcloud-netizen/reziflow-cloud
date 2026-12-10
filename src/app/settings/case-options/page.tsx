@@ -5,45 +5,14 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useLanguage } from '@/context/LanguageContext'
+import { useMosCatalog } from '@/hooks/useMosCatalog'
+import MosCatalogPicker from '@/components/MosCatalogPicker'
+import { mosByName, mosLabel } from '@/lib/mosCatalog'
+import { mosCatalogText } from '@/lib/mosCatalogI18n'
+import { documentNameKey } from '@/lib/documentChecklistPolicy'
 
 type OptionType = 'stayPurpose' | 'stayType' | 'contractType' | 'mosDocument'
 
-const MOS_DOCUMENT_SUGGESTIONS = [
-  'Действующий заграничный паспорт',
-  'Профиль зауфаны / Profil Zaufany',
-  'Цифровая фотография в формате JPG, 684×893 px',
-  'Квитанция об оплате гербового сбора: 440, 340 или 640 PLN',
-  'Квитанция об оплате за изготовление пластиковой карты: 100 PLN',
-  'Договор аренды жилья / Umowa najmu',
-  'Свидетельство о праве собственности на недвижимость',
-  'Справка о прописке / Meldunek',
-  'Трудовой договор / Umowa o pracę, Umowa zlecenie или Umowa o dzieło',
-  'Приложение №1 / Załącznik nr 1 — от работодателя',
-  'Приложение №5 / Załącznik nr 5 — от учебного заведения',
-  'Справка из ZUS о страховании и отсутствии задолженности / ZUS RCA, ZUS ZUA',
-  'Полис частного медицинского страхования',
-  'Договор страхования с NFZ / Narodowy Fundusz Zdrowia',
-  'Выписка из польского банковского счёта о наличии денежных средств',
-  'Справка о доходах / подтверждение регулярного стабильного дохода',
-  'Налоговая декларация за прошлый год / PIT-37, PIT-36 или PIT-11',
-  'Справка об отсутствии налоговой задолженности / Zaświadczenie o niezaleganiu w podatkach',
-  'Свидетельство о браке с присяжным переводом',
-  'Свидетельство о рождении ребёнка с присяжным переводом',
-  'Копия карты побыта или паспорта супруга / родителя',
-  'Свидетельство о зачислении в вуз или полицеальную школу',
-  'Справка о продолжении обучения и табель успеваемости',
-  'Квитанция об оплате семестра или года обучения в вузе',
-  'Выписка из судебного реестра компаний / KRS',
-  'Выписка из реестра индивидуальных предпринимателей / CEIDG',
-  'Устав компании / Umowa spółki',
-  'Финансовый баланс компании и отчёт о прибылях и убытках / декларация CIT-8',
-  'Справка о несудимости из страны происхождения с присяжным переводом',
-  'Справка о несудимости в Польше / KRK',
-  'Карта Поляка',
-  'Решение о предоставлении международной защиты или статуса беженца',
-  'Документы, подтверждающие польское происхождение, например архивные справки',
-  'Присяжный перевод / Tłumaczenie przysięgłe любого документа, составленного не на польском языке',
-]
 
 const OPTION_TYPES: OptionType[] = ['stayPurpose', 'stayType', 'contractType', 'mosDocument']
 
@@ -73,9 +42,7 @@ const DEFAULTS: Record<OptionType, string[]> = {
     'Умова о працу (Трудовой)',
     'Умова о дзело (Договор)',
   ],
-  mosDocument: [
-    ...MOS_DOCUMENT_SUGGESTIONS,
-  ],
+  mosDocument: [],
 }
 
 interface CaseOption {
@@ -169,6 +136,10 @@ const caseOptionText = {
 export default function CaseOptionsPage() {
   const { lang, t } = useLanguage()
   const text = caseOptionText[lang] || caseOptionText.ru
+  const catalog = useMosCatalog()
+  const catalogByName = mosByName(catalog)
+  const defaultsFor = (type: OptionType) => type === 'mosDocument'
+    ? catalog.filter(row => !row.hidden && !row.serviceOnly).map(row => row.value) : DEFAULTS[type]
   const searchParams = useSearchParams()
   const returnTo = searchParams.get('returnTo') || '/settings'
   const initialMosServiceId = searchParams.get('mosServiceId') || ''
@@ -215,6 +186,10 @@ export default function CaseOptionsPage() {
   async function add(type: OptionType) {
     const value = newValues[type].trim()
     if (!value) return
+    if (type === 'mosDocument' && optionsByType(type).some(row => documentNameKey(row.value) === documentNameKey(value))) {
+      setError(mosCatalogText[lang].duplicate)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -240,13 +215,13 @@ export default function CaseOptionsPage() {
   async function loadDefaults(type: OptionType) {
     setSeeding(type)
     setError(null)
-    const defaults = DEFAULTS[type]
+    const defaults = defaultsFor(type)
     const existing = optionsByType(type)
     try {
       for (let i = 0; i < defaults.length; i++) {
         const value = defaults[i]
         // Не дублировать если уже есть
-        if (existing.find(o => o.value === value)) continue
+        if (existing.find(o => documentNameKey(o.value) === documentNameKey(value))) continue
         const res = await fetch('/api/case-options', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -332,14 +307,10 @@ export default function CaseOptionsPage() {
           </div>
         )}
 
-        <datalist id="mos-document-suggestions">
-          {MOS_DOCUMENT_SUGGESTIONS.map(item => <option key={item} value={item} />)}
-        </datalist>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 20 }}>
           {OPTION_TYPES.map(type => {
             const items = optionsByType(type)
-            const hasMissingDefaults = DEFAULTS[type].some(value => !items.some(item => item.value === value))
+            const hasMissingDefaults = defaultsFor(type).some(value => !items.some(item => documentNameKey(item.value) === documentNameKey(value)))
             return (
               <div key={type} className="card">
                 {/* Заголовок */}
@@ -352,7 +323,7 @@ export default function CaseOptionsPage() {
                     </div>
                   </div>
                   {/* Кнопка загрузки стандартных */}
-                  {(items.length === 0 || (type === 'mosDocument' && hasMissingDefaults)) && (
+                  {hasMissingDefaults && (items.length === 0 || type === 'mosDocument') && (
                     <button
                       onClick={() => loadDefaults(type)}
                       disabled={seeding === type}
@@ -365,6 +336,8 @@ export default function CaseOptionsPage() {
 
                 {type === 'mosDocument' && (
                   <div className="form-group" style={{ marginBottom: 14 }}>
+                    <p className="page-subtitle">{mosCatalogText[lang].templateNote}</p>
+                    <Link href="/settings/mos-documents">{mosCatalogText[lang].title}</Link>
                     <label className="label">{text.service}</label>
                     <select
                       className="select"
@@ -415,7 +388,10 @@ export default function CaseOptionsPage() {
                         </>
                       ) : (
                         <>
-                          <span style={{ flex: 1, fontSize: 13, color: 'var(--text)' }}>{opt.value}</span>
+                          <span style={{ flex: 1, fontSize: 13, color: 'var(--text)', overflowWrap: 'anywhere' }}>{
+                            type === 'mosDocument' && catalogByName.has(documentNameKey(opt.value))
+                              ? mosLabel(catalogByName.get(documentNameKey(opt.value))!, lang) : opt.value
+                          }</span>
                           <button onClick={() => startEdit(opt)}
                             style={{ background: 'var(--border)', border: 'none', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontSize: 12, color: 'var(--text)' }}>
                             ✏️
@@ -431,10 +407,11 @@ export default function CaseOptionsPage() {
                 </div>
 
                 {/* Форма добавления */}
+                {type === 'mosDocument' && <div style={{ marginBottom: 8 }}><MosCatalogPicker entries={catalog}
+                  onPick={value => setNewValues(previous => ({ ...previous, mosDocument: value }))} /></div>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <input
                     className="input"
-                    list={type === 'mosDocument' ? 'mos-document-suggestions' : undefined}
                     value={newValues[type]}
                     onChange={e => setNewValues(prev => ({ ...prev, [type]: e.target.value }))}
                     onKeyDown={e => { if (e.key === 'Enter') add(type) }}
