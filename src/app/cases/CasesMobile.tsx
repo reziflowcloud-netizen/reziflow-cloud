@@ -5,6 +5,7 @@ import MobileHeaderActions from '@/components/mobile/MobileHeaderActions'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import Link from 'next/link'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
+import type { BulkSnapshot } from '@/lib/bulkSnapshot'
 import MobileEntityIcon from '@/components/mobile/MobileEntityIcon'
 import TutorialVideoButton from '@/components/TutorialVideoButton'
 import { caseStatusLabel } from '@/lib/caseI18n'
@@ -12,8 +13,10 @@ import type { Lang } from '@/lib/translations'
 import styles from './CasesMobile.module.css'
 import StaffScopeControl from '@/components/StaffScopeControl'
 import type { StaffScopeValue } from '@/lib/staffScope'
+import { useLanguage } from '@/context/LanguageContext'
+import { formatFilingDate } from '@/lib/caseListColumns'
 
-export type CaseSortKey = 'client' | 'status' | 'service' | 'responsible' | 'value' | 'debt' | 'date'
+export type CaseSortKey = 'client' | 'status' | 'service' | 'responsible' | 'value' | 'debt' | 'date' | 'filingDate'
 export type CaseSortDir = 'asc' | 'desc'
 
 const ALL_FILTER = 'all'
@@ -91,7 +94,8 @@ type CasesMobileProps = {
   clearSelection: () => void
   selectionDescription: string
   employees: any[]
-  onBulkApply: (payload: BulkActionPayload) => Promise<{ updated: number }>
+  onBulkSnapshot: () => BulkSnapshot
+  onBulkApply: (payload: BulkActionPayload, snapshot: BulkSnapshot) => Promise<{ updated: number }>
   onOpenCase: (id: string) => void
   onQuickChangeStatus: (caseId: string, status: string, event: MouseEvent) => Promise<void>
   currentPage: number
@@ -114,6 +118,7 @@ function serviceList(record: any) {
 }
 
 export default function CasesMobile(props: CasesMobileProps) {
+  const { t } = useLanguage()
   const copy = COPY[props.lang] || COPY.ru
   const [selectionMode, setSelectionMode] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -155,8 +160,8 @@ export default function CasesMobile(props: CasesMobileProps) {
     else props.onOpenCase(record.id)
   }
 
-  async function applyBulk(payload: BulkActionPayload) {
-    const result = await props.onBulkApply(payload)
+  async function applyBulk(payload: BulkActionPayload, snapshot: BulkSnapshot) {
+    const result = await props.onBulkApply(payload, snapshot)
     setSelectionMode(false)
     return result
   }
@@ -241,7 +246,7 @@ export default function CasesMobile(props: CasesMobileProps) {
         </div>
       )}
 
-      {selectionMode && props.selectedCount > 0 && (
+      {selectionMode && (
         <div className={styles.bulkWrap}>
           <BulkActionsBar
             entity="cases"
@@ -258,6 +263,7 @@ export default function CasesMobile(props: CasesMobileProps) {
             allowedActions={props.restrictedAccess ? ['change_status'] : undefined}
             onSelectAllFiltered={props.selectAllFiltered}
             onClear={cancelSelection}
+            onSnapshot={props.onBulkSnapshot}
             onApply={applyBulk}
           />
         </div>
@@ -350,6 +356,7 @@ export default function CasesMobile(props: CasesMobileProps) {
                 </div>
 
                 <div className={styles.created}>▦ {copy.created} {new Date(record.createdAt).toLocaleDateString(props.locale)}</div>
+                <div className={styles.created}>{t('filing_date')} {formatFilingDate(record.filingDate, props.locale)}</div>
               </article>
             )
           })}
@@ -391,6 +398,7 @@ export default function CasesMobile(props: CasesMobileProps) {
                   <option value="value">{copy.valueSort}</option>
                   <option value="debt">{copy.debtSort}</option>
                   <option value="date">{copy.dateSort}</option>
+                  <option value="filingDate">{t('filing_date')}</option>
                 </select>
               </label>
               <label>{copy.direction}

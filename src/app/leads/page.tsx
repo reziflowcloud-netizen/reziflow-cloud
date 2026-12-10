@@ -5,6 +5,7 @@ import NotificationBell from '@/components/NotificationBell'
 import { warsawDateTimeLocal } from '@/lib/warsawDateTime'
 import { useScreenRefresh, markScreenFetched } from '@/hooks/useScreenRefresh'
 import { freshJson } from '@/lib/screenRefresh'
+import { appExperienceText } from '@/lib/appExperienceI18n'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -15,12 +16,18 @@ import { LEAD_LOCALES, LEAD_WEEKDAYS, leadSourceLabel, leadSourceOptionLabel, le
 import { normalizeLang } from '@/lib/translations'
 import TutorialVideoButton from '@/components/TutorialVideoButton'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
+import { makeBulkSnapshot, type BulkSnapshot } from '@/lib/bulkSnapshot'
 import LeadsMobile from './LeadsMobile'
 import { useLeadMobileAccess } from './LeadMobileAccessContext'
 import StaffScopeControl from '@/components/StaffScopeControl'
 import type { StaffScopeValue } from '@/lib/staffScope'
 import { parseLeadScope, writeLeadScopeQuery, type LeadScopeQuery } from '@/lib/leadScopePersistence'
 import { useLeadScopePersistence } from '@/hooks/useLeadScopePersistence'
+import {
+  isConvertedLead, latestLeadContactAt, leadStatusForList, LEAD_DATE_FIELDS, LEAD_DATE_PRESETS,
+  LEAD_QUICK_FILTERS, matchingLeadListRows, parseLeadDateInput,
+  type LeadDateField, type LeadDatePreset as DatePreset, type LeadListFilters, type LeadQuickFilter as QuickFilter,
+} from '@/lib/leadListFilters'
 
 const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   'Новый': { bg: '#eff6ff', color: '#1d4ed8' },
@@ -32,11 +39,9 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   'Переведён в клиента': { bg: '#f3f4f6', color: '#374151' },
 }
 
-type QuickFilter = 'all' | 'today' | 'overdue' | 'unassigned' | 'no_next_contact' | 'unread'
 type SortKey = 'lead' | 'status' | 'source' | 'interest' | 'createdAt' | 'lastContact' | 'nextContact' | 'responsible'
 type SortDirection = 'asc' | 'desc'
 type ViewMode = 'table' | 'board'
-type DatePreset = 'all' | 'today' | 'last7' | 'last30' | 'this_month' | 'last_month' | 'custom'
 type LeadColumnKey = 'lead' | 'status' | 'reason' | 'source' | 'interest' | 'createdAt' | 'lastContact' | 'nextContact' | 'responsible'
 type LeadListState = {
   staffScope: StaffScopeValue
@@ -47,19 +52,19 @@ type LeadListState = {
   source: string
   interest: string
   temperature: string
+  dateField: LeadDateField
   datePreset: DatePreset
   createdFrom: string
   createdTo: string
   quickFilter: QuickFilter
   viewMode: ViewMode
+  page: number
   sortConfig: { key: SortKey; direction: SortDirection }
 }
 
-const QUICK_FILTER_VALUES: QuickFilter[] = ['all', 'today', 'overdue', 'unassigned', 'no_next_contact', 'unread']
 const SORT_KEY_VALUES: SortKey[] = ['lead', 'status', 'source', 'interest', 'createdAt', 'lastContact', 'nextContact', 'responsible']
 const SORT_DIRECTION_VALUES: SortDirection[] = ['asc', 'desc']
 const VIEW_MODE_VALUES: ViewMode[] = ['table', 'board']
-const DATE_PRESET_VALUES: DatePreset[] = ['all', 'today', 'last7', 'last30', 'this_month', 'last_month', 'custom']
 const ALL_LEAD_COLUMNS: Array<{ key: LeadColumnKey; labelKey: string; always?: boolean; requiresStatusReasons?: boolean }> = [
   { key: 'lead', labelKey: 'lead', always: true },
   { key: 'status', labelKey: 'status' },
@@ -95,25 +100,23 @@ const DEFAULT_LEAD_LIST_STATE: LeadListState = {
   source: '',
   interest: '',
   temperature: '',
+  dateField: 'createdAt',
   datePreset: 'all',
   createdFrom: '',
   createdTo: '',
   quickFilter: 'all',
   viewMode: 'table',
+  page: 1,
   sortConfig: { key: 'status', direction: 'asc' },
 }
 
-function parseQueryOption<T extends string>(value: string | null, allowed: T[], fallback: T) {
+function parseQueryOption<T extends string>(value: string | null, allowed: readonly T[], fallback: T) {
   return value && allowed.includes(value as T) ? value as T : fallback
 }
 
-function parseDateInput(value: string | null) {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return ''
-  const date = new Date(`${value}T00:00:00`)
-  return !Number.isNaN(date.getTime()) && dateKey(date) === value ? value : ''
-}
-
 function parseLeadListState(params: URLSearchParams): LeadListState {
+  const rawPage = params.get('page') || ''
+  const page = /^\d+$/.test(rawPage) ? Number(rawPage) : 1
   return {
     staffScope: parseLeadScope(params.get('staffScope')) || 'all',
     staffScopeOwner: params.get('staffScopeOwner') || '',
@@ -123,11 +126,13 @@ function parseLeadListState(params: URLSearchParams): LeadListState {
     source: params.get('source') || DEFAULT_LEAD_LIST_STATE.source,
     interest: params.get('interest') || DEFAULT_LEAD_LIST_STATE.interest,
     temperature: params.get('temperature') || DEFAULT_LEAD_LIST_STATE.temperature,
-    datePreset: parseQueryOption(params.get('period'), DATE_PRESET_VALUES, DEFAULT_LEAD_LIST_STATE.datePreset),
-    createdFrom: parseDateInput(params.get('from')),
-    createdTo: parseDateInput(params.get('to')),
-    quickFilter: parseQueryOption(params.get('quick'), QUICK_FILTER_VALUES, DEFAULT_LEAD_LIST_STATE.quickFilter),
+    dateField: parseQueryOption(params.get('dateField'), LEAD_DATE_FIELDS, DEFAULT_LEAD_LIST_STATE.dateField),
+    datePreset: parseQueryOption(params.get('period'), LEAD_DATE_PRESETS, DEFAULT_LEAD_LIST_STATE.datePreset),
+    createdFrom: parseLeadDateInput(params.get('from')),
+    createdTo: parseLeadDateInput(params.get('to')),
+    quickFilter: parseQueryOption(params.get('quick'), LEAD_QUICK_FILTERS, DEFAULT_LEAD_LIST_STATE.quickFilter),
     viewMode: parseQueryOption(params.get('view'), VIEW_MODE_VALUES, DEFAULT_LEAD_LIST_STATE.viewMode),
+    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
     sortConfig: {
       key: parseQueryOption(params.get('sort'), SORT_KEY_VALUES, DEFAULT_LEAD_LIST_STATE.sortConfig.key),
       direction: parseQueryOption(params.get('dir'), SORT_DIRECTION_VALUES, DEFAULT_LEAD_LIST_STATE.sortConfig.direction),
@@ -149,11 +154,13 @@ function buildLeadListQuery(state: LeadListState, unvalidatedScopeQuery?: LeadSc
   if (state.source) params.set('source', state.source)
   if (state.interest) params.set('interest', state.interest)
   if (state.temperature) params.set('temperature', state.temperature)
+  if (state.dateField !== DEFAULT_LEAD_LIST_STATE.dateField) params.set('dateField', state.dateField)
   if (state.datePreset !== DEFAULT_LEAD_LIST_STATE.datePreset) params.set('period', state.datePreset)
   if (state.datePreset === 'custom' && state.createdFrom) params.set('from', state.createdFrom)
   if (state.datePreset === 'custom' && state.createdTo) params.set('to', state.createdTo)
   if (state.quickFilter !== DEFAULT_LEAD_LIST_STATE.quickFilter) params.set('quick', state.quickFilter)
   if (state.viewMode !== DEFAULT_LEAD_LIST_STATE.viewMode) params.set('view', state.viewMode)
+  if (state.page > 1) params.set('page', String(state.page))
   if (
     state.sortConfig.key !== DEFAULT_LEAD_LIST_STATE.sortConfig.key ||
     state.sortConfig.direction !== DEFAULT_LEAD_LIST_STATE.sortConfig.direction
@@ -190,48 +197,6 @@ function dateKey(value: Date | string) {
   return `${year}-${month}-${day}`
 }
 
-function createdAtRange(
-  preset: DatePreset,
-  customFrom: string,
-  customTo: string,
-  now = new Date()
-) {
-  if (preset === 'all') return null
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  let start: Date | null = null
-  let end: Date | null = null
-
-  if (preset === 'today') {
-    start = today
-    end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
-  } else if (preset === 'last7' || preset === 'last30') {
-    const days = preset === 'last7' ? 7 : 30
-    start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days + 1)
-    end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
-  } else if (preset === 'this_month') {
-    start = new Date(today.getFullYear(), today.getMonth(), 1)
-    end = new Date(today.getFullYear(), today.getMonth() + 1, 1)
-  } else if (preset === 'last_month') {
-    start = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-    end = new Date(today.getFullYear(), today.getMonth(), 1)
-  } else {
-    const from = customFrom ? new Date(`${customFrom}T00:00:00`) : null
-    const to = customTo ? new Date(`${customTo}T00:00:00`) : null
-    if (from && to && from.getTime() > to.getTime()) {
-      start = to
-      end = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1)
-    } else {
-      start = from
-      end = to ? new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1) : null
-    }
-  }
-
-  return {
-    start: start?.getTime() ?? Number.NEGATIVE_INFINITY,
-    end: end?.getTime() ?? Number.POSITIVE_INFINITY,
-  }
-}
-
 function formatLeadDateTime(value: string, locale: string) {
   return new Date(value).toLocaleString(locale, {
     day: '2-digit',
@@ -241,29 +206,15 @@ function formatLeadDateTime(value: string, locale: string) {
   })
 }
 
-function formatLeadCreatedAt(value: string, locale: string) {
+function formatLeadCreatedAt(value: string | Date, locale: string) {
   return new Date(value).toLocaleString(locale, {
+    timeZone: 'Europe/Warsaw',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   })
-}
-
-function latestLeadContactAt(lead: any) {
-  const candidates = [lead.lastInteractionAt, lead.lastMessageAt, lead.lastContactAt]
-  let latest = ''
-  let latestTime = Number.NEGATIVE_INFINITY
-  for (const value of candidates) {
-    if (!value) continue
-    const time = new Date(value).getTime()
-    if (!Number.isNaN(time) && time > latestTime) {
-      latestTime = time
-      latest = value
-    }
-  }
-  return latest
 }
 
 function statusColors(status: any) {
@@ -279,13 +230,8 @@ function parseReasonList(value: string) {
   return Array.from(new Set(value.split(/\r?\n|,/).map(item => item.trim()).filter(Boolean)))
 }
 
-function isConvertedLead(lead: any) {
-  const value = String(lead.status || '').toLowerCase()
-  return Boolean(lead.convertedClientId) || value.includes('клиент') || value.includes('\u043a\u043b\u0456\u0454\u043d\u0442') || value.includes('client') || value.includes('klient')
-}
-
 function isToday(value?: string) {
-  return Boolean(value) && dateKey(value as string) === dateKey(new Date())
+  return Boolean(value) && warsawDateTimeLocal(value).slice(0, 10) === warsawDateTimeLocal(new Date()).slice(0, 10)
 }
 
 function isOverdue(value?: string) {
@@ -309,6 +255,7 @@ export default function LeadsPage() {
   const [source, setSource] = useState(DEFAULT_LEAD_LIST_STATE.source)
   const [interest, setInterest] = useState(DEFAULT_LEAD_LIST_STATE.interest)
   const [temperature, setTemperature] = useState(DEFAULT_LEAD_LIST_STATE.temperature)
+  const [dateField, setDateField] = useState<LeadDateField>(DEFAULT_LEAD_LIST_STATE.dateField)
   const [datePreset, setDatePreset] = useState<DatePreset>(DEFAULT_LEAD_LIST_STATE.datePreset)
   const [createdFrom, setCreatedFrom] = useState(DEFAULT_LEAD_LIST_STATE.createdFrom)
   const [createdTo, setCreatedTo] = useState(DEFAULT_LEAD_LIST_STATE.createdTo)
@@ -320,7 +267,7 @@ export default function LeadsPage() {
   const [allFilteredSelected, setAllFilteredSelected] = useState(false)
   const [excludedLeadIds, setExcludedLeadIds] = useState<string[]>([])
   const [currentPage, setCurrentPage] = useState(1)
-  const [bulkSaving, setBulkSaving] = useState(false)
+  const previousPageFilter = useRef<string | null>(null)
   const [leadStatuses, setLeadStatuses] = useState<any[]>([])
   const [leadStatusesReady, setLeadStatusesReady] = useState(false)
   const [leadSources, setLeadSources] = useState<LeadSourceOption[]>(LEAD_SOURCES.map((item, index) => ({ ...item, order: index, system: true })))
@@ -378,11 +325,7 @@ export default function LeadsPage() {
     )).sort((a, b) => a.localeCompare(b, locale)),
     [leads, locale],
   )
-  const normalizedStatus = (value?: string) => {
-    const raw = String(value || '').trim()
-    if (!raw) return defaultStatusName
-    return statusByName[raw] ? raw : defaultStatusName
-  }
+  const normalizedStatus = (value?: string) => leadStatusForList(value, statusNames, defaultStatusName)
   const selectedStatusConfig = status ? statusByName[status] : null
   const selectedStatusReasons = statusReasons(selectedStatusConfig)
   const showStatusReasons = Boolean(status && selectedStatusConfig?.requireReason && selectedStatusReasons.length > 0)
@@ -403,17 +346,20 @@ export default function LeadsPage() {
   const isColumnVisible = (key: LeadColumnKey) => visibleLeadColumns.includes(key)
 
   function applyLeadListState(nextState: LeadListState) {
+    previousPageFilter.current = null
     setSearch(nextState.search)
     setStatus(nextState.status)
     setStatusReasonFilter(nextState.statusReasonFilter)
     setSource(nextState.source)
     setInterest(nextState.interest)
     setTemperature(nextState.temperature)
+    setDateField(nextState.dateField)
     setDatePreset(nextState.datePreset)
     setCreatedFrom(nextState.createdFrom)
     setCreatedTo(nextState.createdTo)
     setQuickFilter(nextState.quickFilter)
     setViewMode(nextState.viewMode)
+    setCurrentPage(nextState.page)
     setSortConfig(nextState.sortConfig)
   }
 
@@ -484,15 +430,22 @@ export default function LeadsPage() {
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
+  const listFilters = useMemo<LeadListFilters>(() => ({
+    search, status, statusReason: showStatusReasons ? statusReasonFilter : '', source, interest, temperature,
+    quickFilter, dateField, datePreset, from: createdFrom, to: createdTo,
+  }), [search, status, showStatusReasons, statusReasonFilter, source, interest, temperature, quickFilter, dateField, datePreset, createdFrom, createdTo])
+  const filterSnapshot = useMemo(() => {
+    const now = new Date()
+    return { now, rows: matchingLeadListRows(leads, listFilters, statusNames, now) }
+  }, [leads, listFilters, statusNames.join('|')])
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const range = createdAtRange(datePreset, createdFrom, createdTo)
     const rank = (lead: any) => {
       const index = statusNames.indexOf(normalizedStatus(lead.status))
       return index === -1 ? 999 : index
     }
     const compareText = (a: unknown, b: unknown) => String(a || '').localeCompare(String(b || ''), locale)
-    const compareDate = (a?: string, b?: string) => {
+    const compareDate = (a?: string | Date | null, b?: string | Date | null) => {
       const aTime = a ? new Date(a).getTime() : Number.POSITIVE_INFINITY
       const bTime = b ? new Date(b).getTime() : Number.POSITIVE_INFINITY
       return aTime - bTime
@@ -510,41 +463,8 @@ export default function LeadsPage() {
       if (sortConfig.direction === 'desc') result *= -1
       return result || rank(a) - rank(b) || new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
     }
-    const byFilters = leads.filter(lead => {
-      const leadStatus = normalizedStatus(lead.status)
-      if (status && leadStatus !== status) return false
-      if (showStatusReasons && statusReasonFilter && lead.statusReason !== statusReasonFilter) return false
-      if (source && lead.source !== source) return false
-      if (interest && String(lead.serviceInterest || '').trim() !== interest) return false
-      if (temperature && lead.urgency !== temperature) return false
-      if (range) {
-        const createdAt = new Date(lead.createdAt).getTime()
-        if (Number.isNaN(createdAt) || createdAt < range.start || createdAt >= range.end) return false
-      }
-      if (quickFilter === 'unread') return lead.metaUnreadCount > 0
-      if (quickFilter === 'today') return isToday(lead.nextContactAt) && !isConvertedLead(lead)
-      if (quickFilter === 'overdue') return isOverdue(lead.nextContactAt) && !isConvertedLead(lead)
-      if (quickFilter === 'unassigned') return !leadResponsibleName(lead) && !isConvertedLead(lead)
-      if (quickFilter === 'no_next_contact') return !lead.nextContactAt && !isConvertedLead(lead)
-      return true
-    })
-    const searched = q ? byFilters.filter(lead => [
-      leadDisplayName(lead),
-      lead.firstName,
-      lead.lastName,
-      lead.phone,
-      lead.email,
-      lead.instagram,
-      lead.facebook,
-      lead.serviceInterest,
-      lead.nextContactNote,
-      lead.city,
-      lead.voivodeship,
-      lead.notes,
-      leadResponsibleName(lead),
-    ].some(value => String(value || '').toLowerCase().includes(q))) : byFilters
-    return [...searched].sort(compareLeads)
-  }, [leads, search, status, statusReasonFilter, source, interest, temperature, datePreset, createdFrom, createdTo, quickFilter, showStatusReasons, statusNames.join('|'), sortConfig, lang])
+    return [...filterSnapshot.rows].sort(compareLeads)
+  }, [filterSnapshot, statusNames.join('|'), sortConfig, lang, sourceByValue])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / LEAD_PAGE_SIZE))
   const safeCurrentPage = Math.min(currentPage, totalPages)
@@ -554,9 +474,11 @@ export default function LeadsPage() {
   )
   const currentPageLeadIds = useMemo(() => pagedLeads.map(lead => lead.id), [pagedLeads])
   const filteredLeadIdSet = useMemo(() => new Set(filtered.map(lead => lead.id)), [filtered])
+  const selectedLeadIdSet = useMemo(() => new Set(selectedLeadIds), [selectedLeadIds])
+  const excludedLeadIdSet = useMemo(() => new Set(excludedLeadIds), [excludedLeadIds])
   const isLeadSelected = (id: string) => allFilteredSelected
-    ? filteredLeadIdSet.has(id) && !excludedLeadIds.includes(id)
-    : selectedLeadIds.includes(id)
+    ? filteredLeadIdSet.has(id) && !excludedLeadIdSet.has(id)
+    : selectedLeadIdSet.has(id)
   const selectedLeadCount = allFilteredSelected
     ? Math.max(0, filtered.length - excludedLeadIds.filter(id => filteredLeadIdSet.has(id)).length)
     : selectedLeadIds.length
@@ -595,19 +517,24 @@ export default function LeadsPage() {
 
   const bulkFilterKey = useMemo(() => JSON.stringify({
     search: search.trim(), status, statusReasonFilter, source, interest, temperature,
-    datePreset, createdFrom, createdTo, quickFilter,
-  }), [search, status, statusReasonFilter, source, interest, temperature, datePreset, createdFrom, createdTo, quickFilter])
+    dateField, datePreset, createdFrom, createdTo, quickFilter, staffScope,
+  }), [search, status, statusReasonFilter, source, interest, temperature, dateField, datePreset, createdFrom, createdTo, quickFilter, staffScope])
 
   useEffect(() => {
-    setCurrentPage(1)
     setSelectedLeadIds([])
     setAllFilteredSelected(false)
     setExcludedLeadIds([])
   }, [bulkFilterKey])
 
   useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages)
-  }, [currentPage, totalPages])
+    if (!urlStateReady || !staffScopeReady) return
+    if (previousPageFilter.current !== null && previousPageFilter.current !== bulkFilterKey) setCurrentPage(1)
+    previousPageFilter.current = bulkFilterKey
+  }, [urlStateReady, staffScopeReady, bulkFilterKey])
+
+  useEffect(() => {
+    if (!loading && leadStatusesReady && currentPage > totalPages) setCurrentPage(totalPages)
+  }, [loading, leadStatusesReady, currentPage, totalPages])
 
   useEffect(() => {
     if (!statusReasonFilter) return
@@ -685,13 +612,15 @@ export default function LeadsPage() {
     source,
     interest,
     temperature,
+    dateField,
     datePreset,
     createdFrom,
     createdTo,
     quickFilter,
     viewMode,
+    page: currentPage,
     sortConfig,
-  }), [staffScope, staffScopeOwner, search, status, statusReasonFilter, source, interest, temperature, datePreset, createdFrom, createdTo, quickFilter, viewMode, sortConfig])
+  }), [staffScope, staffScopeOwner, search, status, statusReasonFilter, source, interest, temperature, dateField, datePreset, createdFrom, createdTo, quickFilter, viewMode, currentPage, sortConfig])
 
   const leadListHref = useMemo(() => buildLeadListHref(leadListState, staffScopeMetadata ? undefined : unvalidatedScopeQuery), [leadListState, staffScopeMetadata, unvalidatedScopeQuery])
 
@@ -892,61 +821,41 @@ export default function LeadsPage() {
     setAllFilteredSelected(true)
   }
 
-  function leadBulkFilters() {
-    const createdRange = createdAtRange(datePreset, createdFrom, createdTo)
-    const today = new Date()
-    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-    const todayEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
-    return {
-      search: search.trim(),
-      status,
-      statusReason: statusReasonFilter,
-      source,
-      interest,
-      temperature,
-      quickFilter,
-      createdStart: createdRange && Number.isFinite(createdRange.start) ? new Date(createdRange.start).toISOString() : null,
-      createdEnd: createdRange && Number.isFinite(createdRange.end) ? new Date(createdRange.end).toISOString() : null,
-      nextContactStart: todayStart.toISOString(),
-      nextContactEnd: todayEnd.toISOString(),
-      nextContactBefore: new Date().toISOString(),
-    }
-  }
-
   function leadSelectionDescription() {
     const parts: string[] = []
     if (quickFilter !== 'all') parts.push(lt(`quick_${quickFilter}`))
     if (status) parts.push(leadStatusLabel(lang, status))
     if (source) parts.push(sourceLabel(source))
     if (interest) parts.push(interest)
+    if (datePreset !== 'all') parts.push(`${lt(dateField === 'lastContact' ? 'date_field_last_contact' : 'date_field_created')} · ${lt(`period_${datePreset}`)}`)
     if (search.trim()) parts.push(`“${search.trim()}”`)
     const prefix = lang === 'uk' ? 'Фільтр' : lang === 'pl' ? 'Filtr' : 'Фильтр'
     return parts.length ? `${prefix}: ${parts.join(' · ')}` : ''
   }
 
-  async function applyLeadBulkAction(payload: BulkActionPayload) {
-    if (selectedLeadCount === 0) return { updated: 0 }
-    setBulkSaving(true)
-    try {
-      const response = await fetch('/api/leads/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          staffScope,
-          selection: allFilteredSelected
-            ? { mode: 'filtered', filters: leadBulkFilters(), excludedIds: excludedLeadIds }
-            : { mode: 'ids', ids: selectedLeadIds },
-        }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Bulk update failed')
+  function snapshotLeadSelection() {
+    return makeBulkSnapshot(
+      (allFilteredSelected ? filtered : leads).filter(lead => isLeadSelected(lead.id)),
+      staffScope,
+      allFilteredSelected ? { ...listFilters, asOf: filterSnapshot.now.toISOString() } : undefined,
+    )
+  }
+
+  async function applyLeadBulkAction(payload: BulkActionPayload, snapshot: BulkSnapshot) {
+    const response = await fetch('/api/leads/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, ...snapshot }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (response.status === 409) {
       await loadLeads()
       clearBulkSelection()
-      return { updated: Number(data.updated) || selectedLeadCount }
-    } finally {
-      setBulkSaving(false)
     }
+    if (!response.ok) throw new Error(response.status === 409 ? appExperienceText[lang].conflict : data.error || appExperienceText[lang].error)
+    await loadLeads()
+    clearBulkSelection()
+    return { updated: Number(data.updated ?? 0) }
   }
 
   function leadPageLabel() {
@@ -1686,6 +1595,8 @@ export default function LeadsPage() {
         setInterest={setInterest}
         temperature={temperature}
         setTemperature={setTemperature}
+        dateField={dateField}
+        setDateField={setDateField}
         datePreset={datePreset}
         setDatePreset={setDatePreset}
         createdFrom={createdFrom}
@@ -1720,6 +1631,7 @@ export default function LeadsPage() {
         clearSelection={clearBulkSelection}
         selectionDescription={leadSelectionDescription()}
         employees={employees}
+        onBulkSnapshot={snapshotLeadSelection}
         onBulkApply={applyLeadBulkAction}
         onOpenLead={openLeadCard}
         currentPage={safeCurrentPage}
@@ -1957,8 +1869,12 @@ export default function LeadsPage() {
             borderRadius: 10,
           }}
         >
-          <strong style={{ fontSize: 13, whiteSpace: 'nowrap' }}>📅 {lt('created_period')}</strong>
-          <select className="select" value={datePreset} onChange={e => setDatePreset(e.target.value as DatePreset)} style={{ width: 210 }}>
+          <strong style={{ fontSize: 13, whiteSpace: 'nowrap' }}>📅 {lt('date_period')}</strong>
+          <select className="select" aria-label={lt('date_field')} value={dateField} onChange={e => setDateField(e.target.value as LeadDateField)} style={{ width: 'auto', maxWidth: '100%' }}>
+            <option value="createdAt">{lt('date_field_created')}</option>
+            <option value="lastContact">{lt('date_field_last_contact')}</option>
+          </select>
+          <select className="select" aria-label={lt('date_period')} value={datePreset} onChange={e => setDatePreset(e.target.value as DatePreset)} style={{ width: 210 }}>
             <option value="all">{lt('period_all')}</option>
             <option value="today">{lt('period_today')}</option>
             <option value="last7">{lt('period_last7')}</option>
@@ -2008,6 +1924,8 @@ export default function LeadsPage() {
           statusLabel={name => leadStatusLabel(lang, name)}
           onSelectAllFiltered={selectAllFilteredLeads}
           onClear={clearBulkSelection}
+          allowedActions={restrictedAccess ? ['change_status'] : undefined}
+          onSnapshot={snapshotLeadSelection}
           onApply={applyLeadBulkAction}
         />
 

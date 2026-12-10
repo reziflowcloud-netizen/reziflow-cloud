@@ -7,18 +7,17 @@ import MobileHeaderActions from '@/components/mobile/MobileHeaderActions'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
+import type { BulkSnapshot } from '@/lib/bulkSnapshot'
 import MobileEntityIcon from '@/components/mobile/MobileEntityIcon'
 import { LEAD_TEMPERATURES, leadDisplayName, type LeadSourceOption } from '@/lib/leads'
-import { leadStatusLabel, leadTemperatureLabel } from '@/lib/leadI18n'
+import { leadStatusLabel, leadTemperatureLabel, leadText } from '@/lib/leadI18n'
+import type { LeadDateField, LeadDatePreset as DatePreset, LeadQuickFilter as QuickFilter } from '@/lib/leadListFilters'
 import type { Lang } from '@/lib/translations'
 import styles from './LeadsMobile.module.css'
 import StaffScopeControl from '@/components/StaffScopeControl'
 import LeadContactSubtitle from '@/components/mobile/LeadContactSubtitle'
 import type { StaffScopeValue } from '@/lib/staffScope'
 import type { LeadScopeMetadata } from '@/lib/leadScopePersistence'
-
-type QuickFilter = 'all' | 'today' | 'overdue' | 'unassigned' | 'no_next_contact' | 'unread'
-type DatePreset = 'all' | 'today' | 'last7' | 'last30' | 'this_month' | 'last_month' | 'custom'
 
 const COPY = {
   ru: {
@@ -28,7 +27,7 @@ const COPY = {
     noValue: 'Не указано', noContact: 'Нет следующего контакта', notAssigned: 'Не назначен',
     selected: 'Выбрано', selectPage: 'Выбрать текущую страницу', clearPage: 'Снять выбор со страницы',
     dashboard: 'Dashboard', calendar: 'Календарь лидов', apply: 'Показать', reset: 'Сбросить',
-    status: 'Статус', temperature: 'Температура', period: 'Период создания', allStatuses: 'Все статусы',
+    status: 'Статус', temperature: 'Температура', allStatuses: 'Все статусы',
     allSources: 'Все источники', allInterests: 'Все интересы', allTemperatures: 'Все температуры',
     allPeriod: 'За всё время', todayPeriod: 'Сегодня', last7: 'Последние 7 дней', last30: 'Последние 30 дней',
     thisMonth: 'Этот месяц', lastMonth: 'Прошлый месяц', custom: 'Свой период', from: 'От', to: 'До',
@@ -43,7 +42,7 @@ const COPY = {
     noValue: 'Не вказано', noContact: 'Немає наступного контакту', notAssigned: 'Не призначено',
     selected: 'Вибрано', selectPage: 'Вибрати поточну сторінку', clearPage: 'Зняти вибір зі сторінки',
     dashboard: 'Пульт', calendar: 'Календар лідів', apply: 'Показати', reset: 'Скинути',
-    status: 'Статус', temperature: 'Температура', period: 'Період створення', allStatuses: 'Усі статуси',
+    status: 'Статус', temperature: 'Температура', allStatuses: 'Усі статуси',
     allSources: 'Усі джерела', allInterests: 'Усі інтереси', allTemperatures: 'Усі температури',
     allPeriod: 'За весь час', todayPeriod: 'Сьогодні', last7: 'Останні 7 днів', last30: 'Останні 30 днів',
     thisMonth: 'Цей місяць', lastMonth: 'Минулий місяць', custom: 'Свій період', from: 'Від', to: 'До',
@@ -58,7 +57,7 @@ const COPY = {
     noValue: 'Nie podano', noContact: 'Brak następnego kontaktu', notAssigned: 'Nie przypisano',
     selected: 'Wybrano', selectPage: 'Wybierz bieżącą stronę', clearPage: 'Odznacz bieżącą stronę',
     dashboard: 'Pulpit', calendar: 'Kalendarz leadów', apply: 'Pokaż', reset: 'Wyczyść',
-    status: 'Status', temperature: 'Temperatura', period: 'Okres utworzenia', allStatuses: 'Wszystkie statusy',
+    status: 'Status', temperature: 'Temperatura', allStatuses: 'Wszystkie statusy',
     allSources: 'Wszystkie źródła', allInterests: 'Wszystkie zainteresowania', allTemperatures: 'Wszystkie temperatury',
     allPeriod: 'Cały okres', todayPeriod: 'Dzisiaj', last7: 'Ostatnie 7 dni', last30: 'Ostatnie 30 dni',
     thisMonth: 'Ten miesiąc', lastMonth: 'Poprzedni miesiąc', custom: 'Własny okres', from: 'Od', to: 'Do',
@@ -111,6 +110,8 @@ export type LeadsMobileProps = {
   setInterest: Dispatch<SetStateAction<string>>
   temperature: string
   setTemperature: Dispatch<SetStateAction<string>>
+  dateField: LeadDateField
+  setDateField: Dispatch<SetStateAction<LeadDateField>>
   datePreset: DatePreset
   setDatePreset: Dispatch<SetStateAction<DatePreset>>
   createdFrom: string
@@ -145,7 +146,8 @@ export type LeadsMobileProps = {
   clearSelection: () => void
   selectionDescription: string
   employees: any[]
-  onBulkApply: (payload: BulkActionPayload) => Promise<{ updated: number }>
+  onBulkSnapshot: () => BulkSnapshot
+  onBulkApply: (payload: BulkActionPayload, snapshot: BulkSnapshot) => Promise<{ updated: number }>
   onOpenLead: (id: string) => void
   currentPage: number
   totalPages: number
@@ -183,6 +185,7 @@ export default function LeadsMobile(props: LeadsMobileProps) {
   }
 
   function resetFilters() {
+    props.setDateField('createdAt')
     props.setStatus('')
     props.setStatusReasonFilter('')
     props.setSource('')
@@ -198,8 +201,8 @@ export default function LeadsMobile(props: LeadsMobileProps) {
     else props.onOpenLead(lead.id)
   }
 
-  async function applyBulk(payload: BulkActionPayload) {
-    const result = await props.onBulkApply(payload)
+  async function applyBulk(payload: BulkActionPayload, snapshot: BulkSnapshot) {
+    const result = await props.onBulkApply(payload, snapshot)
     setSelectionMode(false)
     return result
   }
@@ -286,7 +289,7 @@ export default function LeadsMobile(props: LeadsMobileProps) {
         </div>
       )}
 
-      {selectionMode && props.selectedCount > 0 && (
+      {selectionMode && (
         <div className={styles.bulkWrap}>
           <BulkActionsBar
             entity="leads"
@@ -302,6 +305,8 @@ export default function LeadsMobile(props: LeadsMobileProps) {
             statusLabel={name => leadStatusLabel(props.lang, name)}
             onSelectAllFiltered={props.selectAllFiltered}
             onClear={cancelSelection}
+            allowedActions={props.restrictedAccess ? ['change_status'] : undefined}
+            onSnapshot={props.onBulkSnapshot}
             onApply={applyBulk}
           />
         </div>
@@ -448,8 +453,14 @@ export default function LeadsMobile(props: LeadsMobileProps) {
                   {LEAD_TEMPERATURES.map(item => <option key={item.value} value={item.value}>{leadTemperatureLabel(props.lang, item.value)}</option>)}
                 </select>
               </label>
-              <label>{copy.period}
-                <select className="select" value={props.datePreset} onChange={event => props.setDatePreset(event.target.value as DatePreset)}>
+              <label>{leadText(props.lang, 'date_field')}
+                <select className="select" aria-label={leadText(props.lang, 'date_field')} value={props.dateField} onChange={event => props.setDateField(event.target.value as LeadDateField)}>
+                  <option value="createdAt">{leadText(props.lang, 'date_field_created')}</option>
+                  <option value="lastContact">{leadText(props.lang, 'date_field_last_contact')}</option>
+                </select>
+              </label>
+              <label>{leadText(props.lang, 'date_period')}
+                <select className="select" aria-label={leadText(props.lang, 'date_period')} value={props.datePreset} onChange={event => props.setDatePreset(event.target.value as DatePreset)}>
                   <option value="all">{copy.allPeriod}</option>
                   <option value="today">{copy.todayPeriod}</option>
                   <option value="last7">{copy.last7}</option>

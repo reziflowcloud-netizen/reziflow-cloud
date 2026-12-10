@@ -93,9 +93,15 @@ jobs:
       - run: node --test tests/meta-lead-ads.test.mjs tests/meta-lead-ads-release.test.mjs tests/staff-routing-scope.test.mjs tests/lead-responsible-visibility.test.mjs tests/notifications-policy.test.mjs
       - name: Manual Lead assignment security (mocked route boundaries)
         run: node --test tests/manual-lead-assignment.test.mjs
+      - name: Case columns, Warsaw dates and bulk request boundaries
+        run: node --test tests/cases-leads-list.test.mjs
       - name: Lead conversion and assignment security (disposable PostgreSQL)
         env:
           LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
         run: node tests/lead-assignment-qa/run.mjs
+      - name: Lead and Case bulk atomicity, access, and bounded load (disposable PostgreSQL)
+        env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+        run: node --test tests/cases-leads-qa/postgres.mjs
       - run: node --test tests/local-maintenance/migration-diagnostics.test.cjs
       - run: npm run build

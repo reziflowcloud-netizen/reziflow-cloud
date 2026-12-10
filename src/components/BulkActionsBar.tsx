@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Lang } from '@/lib/translations'
+import { BULK_MAX_RECORDS, type BulkSnapshot } from '@/lib/bulkSnapshot'
 
 export type BulkActionPayload =
   | { action: 'assign_employee'; employeeId: number }
@@ -25,7 +26,8 @@ type Props = {
   allowedActions?: BulkActionPayload['action'][]
   onSelectAllFiltered: () => void
   onClear: () => void
-  onApply: (payload: BulkActionPayload) => Promise<{ updated: number }>
+  onSnapshot: () => BulkSnapshot
+  onApply: (payload: BulkActionPayload, snapshot: BulkSnapshot) => Promise<{ updated: number }>
 }
 
 const COPY = {
@@ -38,7 +40,8 @@ const COPY = {
     assignConfirm: (name: string, count: number, entity: BulkEntity) => `Назначить ${name} ответственным для ${count} ${entity === 'leads' ? 'лидов' : 'дел'}?`,
     unassignConfirm: (count: number, entity: BulkEntity) => `Снять ответственного для ${count} ${entity === 'leads' ? 'лидов' : 'дел'}?`,
     statusConfirm: (count: number, name: string, entity: BulkEntity) => `Изменить статус ${count} ${entity === 'leads' ? 'лидов' : 'дел'} на «${name}»?`,
-    large: (count: number) => `Действие будет применено ко всем ${count} записям текущего фильтра.`,
+    large: (count: number) => `Будут обработаны только ${count} записей из этого подтверждения.`,
+    limit: (max: number) => `Не более ${max} записей за раз. Уточните фильтр или уменьшите выбор.`,
     updating: (count: number, entity: BulkEntity) => `Обновление ${count} ${entity === 'leads' ? 'лидов' : 'дел'}...`,
     responsibleDone: (count: number, entity: BulkEntity) => `Ответственный изменён для ${count} ${entity === 'leads' ? 'лидов' : 'дел'}`,
     statusDone: (count: number, entity: BulkEntity) => `Статус изменён для ${count} ${entity === 'leads' ? 'лидов' : 'дел'}`,
@@ -52,7 +55,8 @@ const COPY = {
     assignConfirm: (name: string, count: number, entity: BulkEntity) => `Призначити ${name} відповідальним для ${count} ${entity === 'leads' ? 'лідів' : 'справ'}?`,
     unassignConfirm: (count: number, entity: BulkEntity) => `Зняти відповідального для ${count} ${entity === 'leads' ? 'лідів' : 'справ'}?`,
     statusConfirm: (count: number, name: string, entity: BulkEntity) => `Змінити статус ${count} ${entity === 'leads' ? 'лідів' : 'справ'} на «${name}»?`,
-    large: (count: number) => `Дію буде застосовано до всіх ${count} записів, що відповідають поточному фільтру.`,
+    large: (count: number) => `Дію буде застосовано лише до ${count} записів із цього підтвердження.`,
+    limit: (max: number) => `Не більше ${max} записів за раз. Уточніть фільтр або зменште вибір.`,
     updating: (count: number, entity: BulkEntity) => `Оновлення ${count} ${entity === 'leads' ? 'лідів' : 'справ'}...`,
     responsibleDone: (count: number, entity: BulkEntity) => `Відповідального змінено для ${count} ${entity === 'leads' ? 'лідів' : 'справ'}`,
     statusDone: (count: number, entity: BulkEntity) => `Статус змінено для ${count} ${entity === 'leads' ? 'лідів' : 'справ'}`,
@@ -66,7 +70,8 @@ const COPY = {
     assignConfirm: (name: string, count: number, entity: BulkEntity) => `Przypisać ${name} jako odpowiedzialnego dla ${count} ${entity === 'leads' ? 'leadów' : 'spraw'}?`,
     unassignConfirm: (count: number, entity: BulkEntity) => `Usunąć odpowiedzialnego dla ${count} ${entity === 'leads' ? 'leadów' : 'spraw'}?`,
     statusConfirm: (count: number, name: string, entity: BulkEntity) => `Zmienić status ${count} ${entity === 'leads' ? 'leadów' : 'spraw'} na „${name}”?`,
-    large: (count: number) => `Działanie zostanie zastosowane do wszystkich ${count} rekordów bieżącego filtra.`,
+    large: (count: number) => `Działanie obejmie tylko ${count} rekordów z tego potwierdzenia.`,
+    limit: (max: number) => `Maksymalnie ${max} rekordów naraz. Zawęź filtr lub zmniejsz wybór.`,
     updating: (count: number, entity: BulkEntity) => `Aktualizacja ${count} ${entity === 'leads' ? 'leadów' : 'spraw'}...`,
     responsibleDone: (count: number, entity: BulkEntity) => `Zmieniono odpowiedzialnego dla ${count} ${entity === 'leads' ? 'leadów' : 'spraw'}`,
     statusDone: (count: number, entity: BulkEntity) => `Zmieniono status dla ${count} ${entity === 'leads' ? 'leadów' : 'spraw'}`,
@@ -78,6 +83,7 @@ export default function BulkActionsBar(props: Props) {
   const allowedActions = props.allowedActions || ['assign_employee', 'change_status', 'unassign_employee']
   const [menuOpen, setMenuOpen] = useState(false)
   const [modalAction, setModalAction] = useState<BulkActionPayload['action'] | null>(null)
+  const [snapshot, setSnapshot] = useState<BulkSnapshot | null>(null)
   const [employeeQuery, setEmployeeQuery] = useState('')
   const [employeeId, setEmployeeId] = useState<number | null>(null)
   const [statusId, setStatusId] = useState<number | null>(null)
@@ -87,6 +93,9 @@ export default function BulkActionsBar(props: Props) {
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
   const menuRef = useRef<HTMLDivElement>(null)
+  const inFlight = useRef(false)
+  const snapshotCount = snapshot?.selection.records.length ?? 0
+  const overLimit = props.selectedCount > BULK_MAX_RECORDS
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
@@ -113,7 +122,11 @@ export default function BulkActionsBar(props: Props) {
     : []
 
   function openAction(action: BulkActionPayload['action']) {
+    if (overLimit || inFlight.current) return
+    const frozen = props.onSnapshot()
+    if (!frozen.selection.records.length || frozen.selection.records.length > BULK_MAX_RECORDS) return
     setMenuOpen(false)
+    setSnapshot(frozen)
     setModalAction(action)
     setEmployeeQuery('')
     setEmployeeId(null)
@@ -126,15 +139,16 @@ export default function BulkActionsBar(props: Props) {
   function closeModal() {
     if (saving) return
     setModalAction(null)
+    setSnapshot(null)
     setError('')
   }
 
   const confirmation = modalAction === 'assign_employee' && selectedEmployee
-    ? copy.assignConfirm(selectedEmployee.name, props.selectedCount, props.entity)
+    ? copy.assignConfirm(selectedEmployee.name, snapshotCount, props.entity)
     : modalAction === 'unassign_employee'
-      ? copy.unassignConfirm(props.selectedCount, props.entity)
+      ? copy.unassignConfirm(snapshotCount, props.entity)
       : modalAction === 'change_status' && selectedStatus
-        ? copy.statusConfirm(props.selectedCount, props.statusLabel(selectedStatus.name), props.entity)
+        ? copy.statusConfirm(snapshotCount, props.statusLabel(selectedStatus.name), props.entity)
         : ''
 
   const canConfirm = modalAction === 'unassign_employee'
@@ -142,24 +156,27 @@ export default function BulkActionsBar(props: Props) {
     || (modalAction === 'change_status' && Boolean(statusId) && (!selectedStatus?.requireReason || Boolean(statusReason)))
 
   async function apply() {
-    if (!modalAction || !canConfirm) return
+    if (!modalAction || !canConfirm || !snapshot || inFlight.current) return
     const payload: BulkActionPayload = modalAction === 'assign_employee'
       ? { action: modalAction, employeeId: employeeId as number }
       : modalAction === 'change_status'
         ? { action: modalAction, statusId: statusId as number, statusReason, statusReasonComment }
         : { action: modalAction }
+    inFlight.current = true
     setSaving(true)
     setError('')
     try {
-      const result = await props.onApply(payload)
+      const result = await props.onApply(payload, snapshot)
       const count = result.updated
       setToast(modalAction === 'change_status'
         ? copy.statusDone(count, props.entity)
         : copy.responsibleDone(count, props.entity))
       setModalAction(null)
+      setSnapshot(null)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Bulk update failed')
     } finally {
+      inFlight.current = false
       setSaving(false)
     }
   }
@@ -176,7 +193,7 @@ export default function BulkActionsBar(props: Props) {
           <div className="bulk-actions-row">
             <strong className="bulk-actions-count">{props.selectedCount} {copy.selected}</strong>
             <div ref={menuRef} className="bulk-actions-menu-wrap">
-              <button type="button" className="btn btn-primary bulk-actions-trigger" disabled={saving} onClick={() => setMenuOpen(value => !value)}>
+              <button type="button" className="btn btn-primary bulk-actions-trigger" disabled={saving || overLimit} onClick={() => setMenuOpen(value => !value)}>
                 {copy.actions} <span aria-hidden="true">▾</span>
               </button>
               {menuOpen && (
@@ -193,8 +210,9 @@ export default function BulkActionsBar(props: Props) {
               )}
             </div>
             <button type="button" className="btn btn-secondary bulk-actions-clear" disabled={saving} onClick={props.onClear}>× {copy.clear}</button>
-            {saving && <span className="bulk-actions-progress">{copy.updating(props.selectedCount, props.entity)}</span>}
+            {saving && <span className="bulk-actions-progress">{copy.updating(snapshotCount, props.entity)}</span>}
           </div>
+          {overLimit && <div role="status" className="bulk-large-warning">{copy.limit(BULK_MAX_RECORDS)}</div>}
           {selectAllPrompt && (
             <div className="bulk-select-all-prompt">
               <span>{copy.pageSelected(props.currentPageCount)}</span>
@@ -267,8 +285,8 @@ export default function BulkActionsBar(props: Props) {
             )}
 
             {confirmation && <div className="bulk-confirmation"><strong>{confirmation}</strong></div>}
-            {props.selectedCount >= 100 && <div className="bulk-large-warning">⚠ {copy.large(props.selectedCount)}</div>}
-            {error && <div className="bulk-error">{error}</div>}
+            {snapshotCount >= 100 && <div className="bulk-large-warning">⚠ {copy.large(snapshotCount)}</div>}
+            {error && <div className="bulk-error" role="alert">{error}</div>}
             <div className="bulk-modal-actions">
               <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeModal}>{copy.cancel}</button>
               <button type="button" className="btn btn-primary" disabled={saving || !canConfirm} onClick={apply}>

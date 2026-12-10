@@ -404,7 +404,7 @@ export const T: Record<Lang, Record<string, string>> = {
     documents_to_deliver: 'Документи, які потрібно донести', additional_reminder: 'Додаткове нагадування',
     predicted_decision_date: 'Przewidywana data wydania decyzji', decision_received: 'Децизія отримана', fingerprints_date: 'Прийти на відбитки пальців', client_cabinet_access: 'Доступ до кабінету клієнта', mos_email_address: 'Адреса E-mail MOS',
     cabinet_login: 'Логін', cabinet_password: 'Пароль',
-    important_dates: 'Важливі дати', filing_date: 'Дата подачі', documentation_update: 'Актуалізація документації',
+    important_dates: 'Важливі дати', filing_date: 'Дата подання', documentation_update: 'Актуалізація документації',
     add_payment_section: 'Додати оплату', payment_plan: 'План платежів', planned_payments: 'Заплановані платежі',
     received_payments: 'Отримані оплати',
     stages_title: 'Етапи', stages_sub: 'Клієнти по вертикалі, статуси справ по горизонталі',
