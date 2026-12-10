@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
+      "codex/case-comment-editing-20261210": false,
       "codex/cases-leads-ux-assignment-20261209": false,
       "codex/lead-assignment-tenant-20261209": false,
       "codex/maintenance-m1-structure-restore-20261209": false,

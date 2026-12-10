@@ -12,6 +12,7 @@ import { resolveUserIdForEmployee } from '@/lib/employeeSync'
 import { shouldRetirePersonalAppearTask } from '@/lib/caseImportantDateTasks'
 import { serializeDocumentForBrowser } from '@/lib/documentSecurity'
 import { syncCaseDateReminders } from '@/lib/caseDateReminders'
+import { caseCommentsForDetail, caseCommentView } from '@/lib/caseCommentView'
 
 function taskBelongsToCase(
   task: { title: string | null; description: string | null },
@@ -172,15 +173,18 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
   const scope = await getDataAccessScope(user, organizationId)
+  const commentActor = scope.userId ? await prisma.user.findFirst({
+    where: { id: scope.userId, organizationId }, select: { id: true, role: true },
+  }) : null
   try {
     const c = await prisma.$transaction(async tx => {
-    const record = await (tx as any).case.findFirst({
+    const record = await tx.case.findFirst({
       where: caseWhereForScope(scope, organizationId, { id: params.id }),
       include: {
         client: true, service: true,
         assignedTo: { select: { id: true, name: true, email: true } },
         payments: { orderBy: { date: 'desc' } },
-        comments: { orderBy: { createdAt: 'desc' } },
+        comments: caseCommentsForDetail,
         statusHistory: { orderBy: { changedAt: 'desc' } },
         customDates: { orderBy: { date: 'asc' } },
         docUpdates: { orderBy: { date: 'desc' } },
@@ -195,6 +199,7 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
     if (!c) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     return NextResponse.json({
       ...c,
+      comments: c.comments.map(comment => caseCommentView(comment, commentActor)),
       caseDocuments: Array.isArray(c.caseDocuments) ? c.caseDocuments.map(serializeDocumentForBrowser) : [],
     })
   } catch (e: any) {
@@ -204,12 +209,13 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
         client: true, service: true,
         assignedTo: { select: { id: true, name: true, email: true } },
         payments: { orderBy: { date: 'desc' } },
-        comments: { orderBy: { createdAt: 'desc' } },
+        comments: caseCommentsForDetail,
         statusHistory: { orderBy: { changedAt: 'desc' } },
       }
     })
     if (!c) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    return NextResponse.json({ ...c, customDates: [], docUpdates: [], caseDocuments: [] })
+    return NextResponse.json({ ...c, comments: c.comments.map(comment => caseCommentView(comment, commentActor)),
+      customDates: [], docUpdates: [], caseDocuments: [] })
   }
 }
 
