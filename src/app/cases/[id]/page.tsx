@@ -21,6 +21,8 @@ import { caseStatusLabel, isArchiveCaseStatus } from '@/lib/caseI18n'
 import { VOIVODESHIP_OFFICE_GROUPS } from '@/lib/voivodeshipOffices'
 import { useCaseMobileAccess } from '../CaseMobileAccessContext'
 import CaseDetailMobile from './CaseDetailMobile'
+import CaseCommentCard, { type CommentEditor, type CommentEditActions, type CommentRow } from './CaseCommentCard'
+import { CASE_COMMENT_MAX_LENGTH } from '@/lib/caseCommentView'
 import DocumentChecklist, { ChecklistServicePrompt } from '@/components/DocumentChecklist'
 import { useDocumentChecklist } from '@/hooks/useDocumentChecklist'
 import { useMosCatalog } from '@/hooks/useMosCatalog'
@@ -105,6 +107,9 @@ export default function CaseDetailPage() {
   const [mosAutoRemindersEnabled, setMosAutoRemindersEnabled] = useState(true)
   const [mosEmailFieldEnabled, setMosEmailFieldEnabled] = useState(false)
   const [comment, setComment] = useState('')
+  const [commentEditor, setCommentEditor] = useState<CommentEditor | null>(null)
+  const [commentSaving, setCommentSaving] = useState(false)
+  const commentSaveBusy = useRef(false)
   const [form, setForm] = useState<any>({})
   const [uploading, setUploading] = useState(false)
   const [generatingTemplate, setGeneratingTemplate] = useState<number | null>(null)
@@ -117,7 +122,8 @@ export default function CaseDetailPage() {
   const [customDirty, setCustomDirty] = useState(false)
   const otherInputDirty = useRef(false)
   const hasOtherDrafts = () => Boolean(saving || customDirty || otherInputDirty.current || customSectionsRef.current?.isDirty() || mosId.trim() !== initialMosId.trim()
-    || payAmount || payNote || editingPayment || taskTitle || taskDueDate || comment || newDateLabel || newDateValue
+    || payAmount || payNote || editingPayment || taskTitle || taskDueDate || comment || commentSaving
+    || (commentEditor && commentEditor.text !== commentEditor.originalText) || newDateLabel || newDateValue
     || newDocDate || newDocDesc || newMosDocName || newMosDocDueDate || customReminderTitle || customReminderDate
     || paymentPlan.some(row => row.amount || row.dueDate))
   const autosave = useCaseAutosave(async (patch, version) => {
@@ -784,7 +790,71 @@ export default function CaseDetailPage() {
       alert(`${t('comment_save_failed')}: ${err.error || res.status}`)
       return
     }
-    await refreshCase(); setComment('')
+    const added = await res.json() as CommentRow
+    setC((previous: any) => previous?.id === id
+      ? { ...previous, comments: [added, ...(previous.comments || [])] } : previous)
+    setComment('')
+  }
+
+  function applyCommentRow(updated: CommentRow) {
+    setC((previous: any) => previous?.id === id ? {
+      ...previous,
+      comments: (previous.comments || []).map((item: CommentRow) =>
+        item.id === updated.id && item.version <= updated.version ? updated : item),
+    } : previous)
+  }
+
+  async function saveCommentEdit() {
+    const edit = commentEditor
+    const text = edit?.text.trim()
+    if (!edit || !text || text === edit.originalText || edit.error === 'conflict' || edit.error === 'forbidden' || commentSaveBusy.current) return
+    commentSaveBusy.current = true
+    setCommentSaving(true)
+    try {
+      const response = await fetch(`/api/cases/${id}/comments/${edit.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, version: edit.version }),
+      })
+      if (response.ok) {
+        applyCommentRow(await response.json() as CommentRow)
+        setCommentEditor(null)
+        return
+      }
+      if (response.status === 409) {
+        const latest = (await response.json()).comment as CommentRow | undefined
+        if (latest) {
+          applyCommentRow(latest)
+          setCommentEditor(previous => previous && { ...previous, error: 'conflict', latest })
+          return
+        }
+      }
+      setCommentEditor(previous => previous && { ...previous,
+        error: [401, 403, 404].includes(response.status) ? 'forbidden' : 'failed' })
+    } catch {
+      setCommentEditor(previous => previous && { ...previous, error: 'failed' })
+    } finally {
+      commentSaveBusy.current = false
+      setCommentSaving(false)
+    }
+  }
+
+  const commentEditActions: CommentEditActions = {
+    editor: commentEditor,
+    saving: commentSaving,
+    start(item) {
+      if (!commentEditor && item.canEdit) setCommentEditor({
+        id: item.id, version: item.version, text: item.text, originalText: item.text,
+      })
+    },
+    change(text) { setCommentEditor(previous => previous && { ...previous, text }) },
+    cancel() { if (!commentSaveBusy.current) setCommentEditor(null) },
+    save() { void saveCommentEdit() },
+    reviewLatest() {
+      setCommentEditor(previous => previous?.latest?.canEdit ? {
+        ...previous, version: previous.latest.version, originalText: previous.latest.text, error: undefined, latest: undefined,
+      } : previous)
+    },
   }
 
   async function addCustomDate() {
@@ -1049,6 +1119,7 @@ export default function CaseDetailPage() {
         comment={comment}
         setComment={setComment}
         onAddComment={addComment}
+        commentEditActions={commentEditActions}
         uploading={uploading}
         onUploadFile={uploadFile}
         generatingTemplate={generatingTemplate}
@@ -1730,21 +1801,17 @@ export default function CaseDetailPage() {
               <div>
                 <div className="card" style={{ borderRadius: '0 0 10px 10px', marginBottom: 16 }}>
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <input className="input" placeholder={t('write_comment')} value={comment} onChange={e => setComment(e.target.value)} onKeyDown={e => e.key === 'Enter' && addComment()} />
+                    <input className="input" placeholder={t('write_comment')} value={comment} maxLength={CASE_COMMENT_MAX_LENGTH}
+                      onChange={e => setComment(e.target.value)} onKeyDown={e => e.key === 'Enter' && addComment()} />
                     <button onClick={addComment} className="btn btn-primary">{t('send')}</button>
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {(c.comments||[]).length === 0 ? (
                     <div className="card" style={{ textAlign: 'center', color: 'var(--muted)' }}>{t('no_comments')}</div>
-                  ) : (c.comments||[]).map((cm: any) => (
-                    <div key={cm.id} className="card">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <span style={{ fontWeight: 600, fontSize: 13 }}>{cm.author}</span>
-                        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{new Date(cm.createdAt).toLocaleString(locale)}</span>
-                      </div>
-                      <div style={{ fontSize: 14 }}>{cm.text}</div>
-                    </div>
+                  ) : (c.comments||[]).map((cm: CommentRow) => (
+                    <CaseCommentCard key={cm.id} item={cm} actions={commentEditActions} lang={lang}
+                      locale={locale} active={!isMobilePresentation} />
                   ))}
                 </div>
               </div>

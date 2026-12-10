@@ -1,0 +1,19 @@
+.card { min-width: 0; margin: 0; }
+.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.metadata { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; min-width: 0; padding-block: 4px; overflow-wrap: anywhere; }
+.metadata strong { color: var(--text); font-size: 13px; }
+.metadata time, .edited { color: var(--muted); font-size: 12px; }
+.edited { flex-basis: 100%; }
+.pencil { display: inline-grid; place-items: center; flex: 0 0 36px; width: 36px; min-height: 36px; padding: 0; }
+.text { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
+.form { display: grid; gap: 9px; margin-top: 8px; min-width: 0; }
+.form textarea { width: 100%; min-width: 0; resize: vertical; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.error { color: var(--danger, #dc2626); font-size: 13px; overflow-wrap: anywhere; }
+.latest { min-width: 0; padding: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+.latest button { margin-top: 8px; max-width: 100%; white-space: normal; }
+@media (max-width: 768px) {
+  .pencil { flex-basis: 44px; width: 44px; min-height: 44px; }
+  .form button { min-height: 44px; }
+  .form textarea { font-size: 16px; }
+}

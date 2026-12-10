@@ -240,10 +240,6 @@
   .commentForm { display: grid; gap: 8px; }
   .commentForm textarea { min-height: 86px; resize: vertical; }
   .commentList article { min-width: 0; padding: 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
-  .commentList header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  .commentList header strong { min-width: 0; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
-  .commentList time { flex: 0 0 auto; color: var(--muted); font-size: 10px; }
-  .commentList p { margin: 8px 0 0; color: var(--text); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 
   .templateList { display: flex; flex-wrap: wrap; gap: 7px; }
   .templateList button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

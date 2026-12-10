@@ -103,6 +103,10 @@ jobs:
         env:
           LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
         run: node --test tests/cases-leads-qa/postgres.mjs
+      - name: Case comment edit permissions, history, and concurrent writers
+        env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+        run: node --test tests/case-comments/postgres.mjs
       - name: MOS catalog identity and organization isolation
         env:
           LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
