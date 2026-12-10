@@ -35,6 +35,13 @@ committed checkout:
 pwsh -NoProfile -File tests/local-maintenance/full-preflight.ps1 -PendingMigration 20261210090000_case_comment_revisions
 ```
 
+For old/new application compatibility, set `COMMENT_COMPAT_OLD_CHECKOUT`
+to a checkout matching the released main tree, with its own generated
+Prisma client. Then run `pwsh -NoProfile -File tests/case-comments/compatibility.ps1`.
+This seeds a historical comment before the migration, calls the existing
+Runner's disposable migration function, and verifies the old read/create
+path and new Case handlers against the migrated database.
+
 Future release (separate authorization required):
 
 1. Review the exact draft HEAD and migration checksum; verify the expected

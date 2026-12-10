@@ -9,12 +9,17 @@ import { NextRequest } from 'next/server.js'
 import ts from 'typescript'
 
 // Reuse the guarded, empty, local PostgreSQL service initialized by the Lead QA harness.
-const url = new URL(process.env.LEAD_ASSIGNMENT_QA_URL ?? 'about:blank')
+const compatibility = process.argv.includes('--runner-migrated-fixture')
+const url = new URL((compatibility ? process.env.COMMENT_COMPAT_QA_URL : process.env.LEAD_ASSIGNMENT_QA_URL) ?? 'about:blank')
 assert.equal(url.protocol, 'postgresql:')
 assert.equal(url.hostname, '127.0.0.1')
 assert.ok(url.port && url.port !== '5432')
-assert.equal(url.pathname, '/lead_assignment_qa')
-assert.equal(url.search + url.hash, '')
+if (compatibility) assert.match(url.pathname + url.search, /^\/legalhub_runner_commentcompat[a-z0-9]*\?schema=public$/)
+else {
+  assert.equal(url.pathname, '/lead_assignment_qa')
+  assert.equal(url.search, '')
+}
+assert.equal(url.hash, '')
 const db = new PrismaClient({ datasourceUrl: url.href })
 test.after(() => db.$disconnect())
 const root = resolve(import.meta.dirname, '..', '..')
@@ -122,8 +127,8 @@ test('real PostgreSQL comment edit: authorship, tenant permissions, history, and
     const before = (await asAdmin('GET', record.id)).body.comments.find(item => item.id === legacy.id)
     assert.equal(before.text, 'Legacy')
     assert.equal(before.createdAt, legacy.createdAt.toISOString())
-    assert.equal((await edit(asAuthor, record, legacy, 'Do not infer ownership')).status, 403)
-    assert.equal((await edit(asAdmin, record, legacy, 'Legacy edited')).status, 200)
+    assert.equal((await edit(asAuthor, record, legacy, 'Do not infer ownership', before.version)).status, 403)
+    assert.equal((await edit(asAdmin, record, legacy, 'Legacy edited', before.version)).status, 200)
     const asRestricted = requestAs(restricted)
     const added = await create(asRestricted, own)
     assert.equal(added.status, 200)
