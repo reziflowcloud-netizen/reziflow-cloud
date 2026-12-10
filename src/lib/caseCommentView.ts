@@ -4,11 +4,12 @@ import { isOrganizationAdmin } from '@/lib/security'
 export const CASE_COMMENT_MAX_LENGTH = 10_000
 
 export const caseCommentSelect = {
-  id: true, text: true, author: true, authorId: true, createdAt: true, version: true,
+  id: true, text: true, author: true, createdAt: true,
+  authorship: { select: { authorId: true } },
   revisions: {
     orderBy: { version: 'desc' },
     take: 1,
-    select: { editedAt: true, editorName: true },
+    select: { version: true, editedAt: true, editorName: true },
   },
 } satisfies Prisma.CommentSelect
 
@@ -31,9 +32,9 @@ export function caseCommentView(comment: CommentWithLatest, actor: CommentActor 
     text: comment.text,
     author: comment.author,
     createdAt: comment.createdAt,
-    version: comment.version,
+    version: edit?.version ?? 0,
     editedAt: edit?.editedAt ?? null,
     editedBy: edit?.editorName ?? null,
-    canEdit: canEditCaseComment(actor, comment.authorId),
+    canEdit: canEditCaseComment(actor, comment.authorship?.authorId ?? null),
   }
 }

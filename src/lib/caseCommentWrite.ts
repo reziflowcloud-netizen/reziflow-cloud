@@ -35,7 +35,7 @@ async function commentTransaction<T>(scope: Scope, run: (tx: Prisma.TransactionC
 
 export function createCaseComment(scope: Scope, text: string) {
   return commentTransaction(scope, async (tx, actor) => caseCommentView(await tx.comment.create({
-    data: { caseId: scope.caseId, text, author: actor.name || 'User', authorId: actor.id },
+    data: { caseId: scope.caseId, text, author: actor.name || 'User', authorship: { create: { authorId: actor.id } } },
     select: caseCommentSelect,
   }), actor))
 }
@@ -51,13 +51,13 @@ export function editCaseComment(scope: Scope, commentId: string, text: string, v
     if (!locked.length) throw new CaseCommentError(404, 'not_found')
     const current = await tx.comment.findFirst({ where, select: caseCommentSelect })
     if (!current) throw new CaseCommentError(404, 'not_found')
-    if (!canEditCaseComment(actor, current.authorId)) throw new CaseCommentError(403, 'forbidden')
-    if (version !== current.version) return { conflict: true, comment: caseCommentView(current, actor) }
+    if (!canEditCaseComment(actor, current.authorship?.authorId ?? null)) throw new CaseCommentError(403, 'forbidden')
+    if (version !== (current.revisions[0]?.version ?? 0)) return { conflict: true, comment: caseCommentView(current, actor) }
     if (current.text === text) return { conflict: false, comment: caseCommentView(current, actor) }
 
     // The second editor reads the winner's version after waiting on the lock.
     // Only a successful update writes one revision in this transaction.
-    const updated = await tx.comment.updateMany({ where: { ...where, version }, data: { text, version: { increment: 1 } } })
+    const updated = await tx.comment.updateMany({ where, data: { text } })
     if (updated.count !== 1) {
       throw new CaseCommentError(409, 'conflict')
     }

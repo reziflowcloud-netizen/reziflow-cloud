@@ -34,7 +34,7 @@ model User {
   notifications Notification[]
   notificationPreference NotificationPreference?
   pushSubscriptions PushSubscription[]
-  caseComments       Comment[]
+  caseCommentAuthors CommentAuthor[]
 
   @@unique([id, organizationId])
 }
@@ -681,11 +681,16 @@ model Comment {
   case      Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
   text      String
   author    String
-  authorId  Int?
-  authorUser User?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
   createdAt DateTime          @default(now())
-  version   Int               @default(0)
+  authorship CommentAuthor?
   revisions CommentRevision[]
+}
+
+model CommentAuthor {
+  commentId String @id
+  comment   Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  authorId  Int?
+  author    User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([authorId])
 }

@@ -47,32 +47,6 @@ function requestAs(user) {
   }
 }
 
-test('additive migration preserves legacy comments and supports the old INSERT shape', async () => {
-  const sql = readFileSync(resolve(root, 'prisma/migrations/20261210090000_case_comment_revisions/migration.sql'), 'utf8')
-  await db.$transaction(async tx => {
-    await tx.$executeRaw`CREATE SCHEMA case_comment_migration_qa`
-    await tx.$executeRaw`SET LOCAL search_path TO case_comment_migration_qa`
-    await tx.$executeRaw`CREATE TABLE "User" (id INTEGER PRIMARY KEY)`
-    await tx.$executeRaw`CREATE TABLE "Comment" (
-      id TEXT PRIMARY KEY, "caseId" TEXT NOT NULL, text TEXT NOT NULL, author TEXT NOT NULL,
-      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )`
-    await tx.$executeRaw`INSERT INTO "Comment" VALUES ('legacy','case','original','Display Name','2000-01-02T03:04:05')`
-    const statements = sql.split(';').map(part => part.trim()).filter(Boolean)
-    assert.equal(statements.shift(), 'BEGIN')
-    assert.equal(statements.pop(), 'COMMIT')
-    // The test transaction provides the migration's outer BEGIN / COMMIT.
-    for (const statement of statements) await tx.$executeRawUnsafe(statement)
-    const [legacy] = await tx.$queryRaw`SELECT * FROM "Comment" WHERE id='legacy'`
-    assert.deepEqual(legacy, { id: 'legacy', caseId: 'case', text: 'original', author: 'Display Name',
-      createdAt: new Date('2000-01-02T03:04:05Z'), version: 0, authorId: null })
-    await tx.$executeRaw`INSERT INTO "Comment"(id,"caseId",text,author) VALUES ('old-app','case','original','Legacy writer')`
-    const [old] = await tx.$queryRaw`SELECT "authorId",version FROM "Comment" WHERE id='old-app'`
-    assert.deepEqual(old, { authorId: null, version: 0 })
-    await tx.$executeRaw`DROP SCHEMA case_comment_migration_qa CASCADE`
-  })
-})
-
 test('real PostgreSQL comment edit: authorship, tenant permissions, history, and stale writers', { timeout: 45_000 }, async t => {
   const makeOrg = () => db.organization.create({ data: { name: 'Comment QA', slug: 'qa-' + randomUUID() } })
   const [a, b] = await Promise.all([makeOrg(), makeOrg()])
@@ -100,7 +74,7 @@ test('real PostgreSQL comment edit: authorship, tenant permissions, history, and
     assert.equal(added.body.author, author.name)
     assert.equal(added.body.version, 0)
     assert.equal(added.body.canEdit, true)
-    assert.equal((await db.comment.findUniqueOrThrow({ where: { id: added.body.id } })).authorId, author.id)
+    assert.equal((await db.commentAuthor.findUniqueOrThrow({ where: { commentId: added.body.id } })).authorId, author.id)
     for (const [request, expected] of [[requestAs(null), 401], [requestAs(peer), 403], [requestAs(foreign), 404], [requestAs(restricted), 404]]) {
       assert.equal((await edit(request, record, added.body, 'No write')).status, expected)
     }
@@ -142,7 +116,12 @@ test('real PostgreSQL comment edit: authorship, tenant permissions, history, and
   })
 
   await t.test('legacy display name is not proof; a restricted author loses access when the Case is reassigned', async () => {
+    // Exactly the write shape of the previous release; no relation side-effects.
     const legacy = await db.comment.create({ data: { caseId: record.id, text: 'Legacy', author: author.name } })
+    assert.equal(await db.commentAuthor.count({ where: { commentId: legacy.id } }), 0)
+    const before = (await asAdmin('GET', record.id)).body.comments.find(item => item.id === legacy.id)
+    assert.equal(before.text, 'Legacy')
+    assert.equal(before.createdAt, legacy.createdAt.toISOString())
     assert.equal((await edit(asAuthor, record, legacy, 'Do not infer ownership')).status, 403)
     assert.equal((await edit(asAdmin, record, legacy, 'Legacy edited')).status, 200)
     const asRestricted = requestAs(restricted)
@@ -168,6 +147,7 @@ test('real PostgreSQL comment edit: authorship, tenant permissions, history, and
     assert.equal((await db.comment.findUniqueOrThrow({ where: { id: initial.id } })).text, winner.text)
     await db.comment.delete({ where: { id: initial.id } })
     assert.equal(await db.commentRevision.count({ where: { commentId: initial.id } }), 0)
+    assert.equal(await db.commentAuthor.count({ where: { commentId: initial.id } }), 0)
   })
 
   await t.test('failed revision write rolls the text and version back together', async () => {
@@ -180,7 +160,7 @@ test('real PostgreSQL comment edit: authorship, tenant permissions, history, and
       assert.deepEqual(failed, { status: 500, body: { error: 'comment_save_failed' } })
       const current = await db.comment.findUniqueOrThrow({ where: { id: initial.id } })
       assert.equal(current.text, initial.text)
-      assert.equal(current.version, initial.version)
+      assert.equal((await asAuthor('GET', record.id)).body.comments.find(item => item.id === initial.id).version, initial.version)
       assert.equal(await db.commentRevision.count({ where: { commentId: initial.id } }), 0)
     } finally {
       await db.$executeRaw`ALTER TABLE "CommentRevision" DROP CONSTRAINT "qa_revision_refusal"`

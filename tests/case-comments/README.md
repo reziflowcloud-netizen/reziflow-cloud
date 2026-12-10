@@ -5,8 +5,10 @@ comments have no trustworthy user ID, so only a same-organization owner or
 admin with Case access can edit them. Do not infer identity or backfill by
 display name. New comments record the authenticated User ID.
 
-The additive migration must be applied through a separately authorized
-release before serving the new application. It needs no data backfill.
+The additive migration creates only `CommentAuthor`, `CommentRevision`, and
+an index on the new table. It does not alter historical `Comment` rows or
+require a backfill. The latest revision number is the edit version; the
+parent Comment row serializes all revision writes.
 Previous text and editor attribution are stored in the same commit as the
 edit and cascade with comment deletion. The Case response includes only the
 latest edit's display metadata, not internal IDs or historical text.
@@ -21,9 +23,30 @@ node tests/lead-assignment-qa/run.mjs
 node --test tests/case-comments/postgres.mjs
 ```
 
-The first harness materializes the current schema in the disposable
-database. The second runs the actual migration DDL separately over an old
-comment fixture, then uses real PostgreSQL and the Case routes to test
-permission boundaries, revision history, conflicts and rollback. It only
-substitutes the authenticated session; the app, Vercel, and Production
-databases are not involved.
+The first harness materializes the current schema in the disposable database.
+The second uses real PostgreSQL and the Case routes to test authorization,
+revision history, conflicts, rollback and old-shape records. It substitutes
+only the authenticated session.
+
+Run the unchanged Windows Maintenance Runner rehearsal from a clean,
+committed checkout:
+
+```powershell
+pwsh -NoProfile -File tests/local-maintenance/full-preflight.ps1 -PendingMigration 20261210090000_case_comment_revisions
+```
+
+Future release (separate authorization required):
+
+1. Review the exact draft HEAD and migration checksum; verify the expected
+   main, CI, restore evidence and rollback deployment. Resolve any
+   `RESTORED_DATA_MISMATCH`; never reuse a sealed plan from another checkout.
+2. From the approved checkout run the existing Production PREFLIGHT, then
+   separately approve the plan for the single migration. Use only the Runner
+   for APPLY. Stop on any guard failure or uncertain result; do not retry an
+   attempted plan or apply SQL manually.
+3. Before merging, verify the ledger and schema changes and confirm the old
+   application still reads and writes comments. If verification fails, stop.
+4. Merge the reviewed HEAD only after authorization. Wait for automatic Vercel
+   Production deployment, check the deployed SHA and smoke-test comments.
+   The preceding application deployment is the rollback candidate; do not
+   drop the additive tables or rerun the migration as part of app rollback.
