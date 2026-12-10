@@ -1,6 +1,9 @@
+import { WORD_FORM_TYPES } from './wordForms'
+
 export const DOCUMENT_TEMPLATE_TYPES = [
   { type: 'client_contract', label: 'Договор с клиентом' },
   { type: 'power_of_attorney', label: 'Доверенность' },
+  ...WORD_FORM_TYPES,
 ] as const
 
 export type DocumentTemplateType = typeof DOCUMENT_TEMPLATE_TYPES[number]['type']

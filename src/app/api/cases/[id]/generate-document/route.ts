@@ -5,6 +5,9 @@ import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
 import { buildDocumentTemplateData, getTemplateLabel, safeGeneratedFileName } from '@/lib/documentTemplates'
 import { caseWhereForScope, getDataAccessScope } from '@/lib/apiScope'
+import { BodyLimitError, readBoundedBody } from '@/lib/boundedBody'
+import { buildWordFormData, getWordFormFields } from '@/lib/wordForms'
+import { openWordFormTemplate } from '@/lib/wordFormTemplate'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -60,12 +63,16 @@ async function loadPlannedPayments(caseRecord: any, organizationId: string) {
     .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')) || Number(a.index) - Number(b.index))
 }
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+async function generate(request: NextRequest, { params }: { params: { id: string } }) {
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
   const scope = await getDataAccessScope(user, organizationId)
-  const templateId = Number(request.nextUrl.searchParams.get('templateId') || 0)
+  const rawId = request.nextUrl.searchParams.get('templateId')
+  const templateId = rawId === null ? 0 : Number(rawId)
+  if (rawId !== null && (!Number.isInteger(templateId) || templateId < 1 || templateId > 2_147_483_647)) {
+    return NextResponse.json({ error: 'Invalid template id' }, { status: 400 })
+  }
   const type = request.nextUrl.searchParams.get('type') || ''
 
   const caseRecord = await (prisma as any).case.findFirst({
@@ -83,11 +90,22 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     : { organizationId, type }
   const template = await (prisma as any).documentTemplate.findFirst({ where })
   if (!template) return NextResponse.json({ error: 'Template not found' }, { status: 404 })
+  const wordForm = Boolean(getWordFormFields(template.type))
+  if (wordForm && request.method !== 'POST') return NextResponse.json({ error: 'word_form_input_required' }, { status: 422 })
+  if (!wordForm && request.method !== 'GET') return NextResponse.json({ error: 'Unsupported generation mode' }, { status: 405 })
+  let form: Record<string, string> | null = null
+  if (wordForm) {
+    try {
+      const bytes = await readBoundedBody(request.body, 16 * 1024, request.headers.get('content-length'))
+      form = buildWordFormData(template.type, JSON.parse(new TextDecoder().decode(bytes)))
+    } catch (error) {
+      return NextResponse.json({ error: 'invalid_word_form' }, { status: error instanceof BodyLimitError ? 413 : 400 })
+    }
+    if (!form) return NextResponse.json({ error: 'invalid_word_form' }, { status: 422 })
+  }
 
   try {
-    const plannedPayments = await loadPlannedPayments(caseRecord, organizationId)
-    const zip = new PizZip(Buffer.from(template.content))
-    const doc = new Docxtemplater(zip, {
+    const doc = wordForm ? openWordFormTemplate(template.type, Buffer.from(template.content)) : new Docxtemplater(new PizZip(Buffer.from(template.content)), {
       paragraphLoop: true,
       linebreaks: true,
       delimiters: { start: '{{', end: '}}' },
@@ -95,7 +113,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       nullGetter: () => '',
     } as any)
 
-    doc.render(buildDocumentTemplateData(caseRecord, plannedPayments))
+    doc.render(wordForm ? { form } : buildDocumentTemplateData(caseRecord, await loadPlannedPayments(caseRecord, organizationId)))
     const generated = doc.getZip().generate({
       type: 'nodebuffer',
       compression: 'DEFLATE',
@@ -111,13 +129,18 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const body = new Uint8Array(generated).buffer as ArrayBuffer
     return new NextResponse(body, {
       headers: {
+        'Cache-Control': 'private, no-store',
         'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
       },
     })
   } catch (error: any) {
+    if (wordForm) return NextResponse.json({ error: 'invalid_word_form_template' }, { status: 422 })
     console.error('Document generation error:', error)
     const message = error?.properties?.errors?.[0]?.properties?.explanation || error?.message || 'Could not generate document'
     return NextResponse.json({ error: message }, { status: 422 })
   }
 }
+
+export const GET = generate
+export const POST = generate
