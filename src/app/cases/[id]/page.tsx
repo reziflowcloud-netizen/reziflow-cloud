@@ -23,6 +23,8 @@ import { useCaseMobileAccess } from '../CaseMobileAccessContext'
 import CaseDetailMobile from './CaseDetailMobile'
 import DocumentChecklist, { ChecklistServicePrompt } from '@/components/DocumentChecklist'
 import { useDocumentChecklist } from '@/hooks/useDocumentChecklist'
+import WordFormDialog from '@/components/WordFormDialog'
+import { getWordFormFields } from '@/lib/wordForms'
 
 const WORK_TYPE = 'Выконывание пацы (Работа)'
 const LOCALES = { ru: 'ru-RU', uk: 'uk-UA', pl: 'pl-PL' } as const
@@ -72,6 +74,7 @@ export default function CaseDetailPage() {
   const [docUpdates, setDocUpdates] = useState<any[]>([])
   const [documents, setDocuments] = useState<any[]>([])
   const [documentTemplates, setDocumentTemplates] = useState<any[]>([])
+  const [wordForm, setWordForm] = useState<{ id: number; type: string; name: string } | null>(null)
   const [mosDocuments, setMosDocuments] = useState<any[]>([])
   const [caseTasks, setCaseTasks] = useState<any[]>([])
   const [tab, setTab] = useState('details')
@@ -871,14 +874,22 @@ export default function CaseDetailPage() {
     router.push('/cases')
   }
 
-  async function generateDocument(template: any) {
+  function generateDocument(template: { id: number; type: string; name: string }) {
+    if (getWordFormFields(template.type)) setWordForm(template)
+    else void downloadDocument(template)
+  }
+
+  async function downloadDocument(template: { id: number; name: string }, values?: Record<string, string>) {
     setGeneratingTemplate(template.id)
     try {
-      const res = await fetch(`/api/cases/${id}/generate-document?templateId=${template.id}`)
+      const res = await fetch(`/api/cases/${id}/generate-document?templateId=${template.id}`, values ? {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
+      } : undefined)
       if (!res.ok) {
+        if (values) return false
         const data = await res.json().catch(() => ({}))
-      alert(data.error || t('document_generate_failed'))
-        return
+        alert(data.error || t('document_generate_failed'))
+        return false
       }
       const blob = await res.blob()
       const disposition = res.headers.get('content-disposition') || ''
@@ -892,6 +903,7 @@ export default function CaseDetailPage() {
       a.click()
       document.body.removeChild(a)
       window.URL.revokeObjectURL(blobUrl)
+      return true
     } finally {
       setGeneratingTemplate(null)
     }
@@ -940,6 +952,8 @@ export default function CaseDetailPage() {
 
   return (
     <>
+      {wordForm && <WordFormDialog key={`${id}:${wordForm.id}`} type={wordForm.type} name={wordForm.name}
+        client={c.client} lang={lang} close={() => setWordForm(null)} download={values => downloadDocument(wordForm, values)} />}
       <CaseDetailMobile
         checklist={checklist}
         id={String(id)}

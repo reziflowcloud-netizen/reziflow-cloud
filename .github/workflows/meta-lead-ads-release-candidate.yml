@@ -90,6 +90,8 @@ jobs:
       - run: npx prisma generate
       - run: npx prisma validate
       - run: npx tsc --noEmit
+      - name: Word forms (synthetic cases, isolated templates and real DOCX rendering)
+        run: node --test tests/word-forms.test.mjs
       - run: node --test tests/meta-lead-ads.test.mjs tests/meta-lead-ads-release.test.mjs tests/staff-routing-scope.test.mjs tests/lead-responsible-visibility.test.mjs tests/notifications-policy.test.mjs
       - name: Manual Lead assignment security (mocked route boundaries)
         run: node --test tests/manual-lead-assignment.test.mjs

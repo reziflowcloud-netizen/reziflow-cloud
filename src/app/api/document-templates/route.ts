@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
 import { DOCUMENT_TEMPLATE_TYPES } from '@/lib/documentTemplates'
+import { getWordFormFields } from '@/lib/wordForms'
+import { openWordFormTemplate } from '@/lib/wordFormTemplate'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -67,6 +69,11 @@ export async function POST(request: NextRequest) {
   const bytes = Buffer.from(await file.arrayBuffer())
   if (bytes.length > 8 * 1024 * 1024) {
     return NextResponse.json({ error: 'Template is too large. Maximum size is 8 MB.' }, { status: 413 })
+  }
+  if (getWordFormFields(type)) {
+    try { openWordFormTemplate(type, bytes) } catch {
+      return NextResponse.json({ error: 'invalid_word_form_template' }, { status: 422 })
+    }
   }
 
   const template = await (prisma as any).documentTemplate.create({
