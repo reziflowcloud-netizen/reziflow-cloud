@@ -107,5 +107,9 @@ jobs:
         env:
           LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
         run: node --test tests/case-comments/postgres.mjs
+      - name: MOS catalog identity and organization isolation
+        env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+        run: node --test tests/mos-catalog/model.mjs tests/mos-catalog/postgres.mjs tests/document-checklist-policy.test.mjs tests/document-checklist-legacy-mapping.test.mjs
       - run: node --test tests/local-maintenance/migration-diagnostics.test.cjs
       - run: npm run build

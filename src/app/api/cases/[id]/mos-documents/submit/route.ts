@@ -3,8 +3,10 @@ import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
 import { caseWhereForScope, getDataAccessScope } from '@/lib/apiScope'
 import { withCaseChecklist } from '@/lib/checklistApi'
-import { ChecklistError, checklistDate } from '@/lib/documentChecklistPolicy'
+import { ChecklistError, checklistDate, documentNameKey } from '@/lib/documentChecklistPolicy'
 import { updateChecklistReadiness } from '@/lib/documentChecklist'
+import { effectiveMosCatalog, legacyMosChoices, readMosCatalog } from '@/lib/mosCatalog'
+import { Prisma } from '@prisma/client'
 
 const MAX_BATCH_SIZE = 100
 
@@ -61,53 +63,38 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     return { created: pending.length, skipped: items.length - pending.length }
   })
 
-  const requestedServiceId = Number.parseInt(String(body.serviceId || ''), 10)
-  const serviceOptionType = Number.isInteger(requestedServiceId)
-    ? `mosDocument:${requestedServiceId}`
-    : caseRecord.serviceId
-      ? `mosDocument:${caseRecord.serviceId}`
-      : null
-  const serviceOptions = serviceOptionType
-    ? await prisma.caseOption.findMany({
-        where: { organizationId, type: serviceOptionType },
-        select: { value: true },
-      })
-    : []
-  const configuredOptions = serviceOptions.length > 0
-    ? serviceOptions
-    : await prisma.caseOption.findMany({
-        where: { organizationId, type: 'mosDocument' },
-        select: { value: true },
-      })
-  const allowedNames = new Set(configuredOptions.map(option => option.value.trim()).filter(Boolean))
-
-  if (names.some(name => !allowedNames.has(name))) {
-    return NextResponse.json({ error: 'One or more documents are not configured for this case' }, { status: 400 })
-  }
-
-  const existingTasks = await prisma.task.findMany({
-    where: {
-      organizationId,
-      title: { in: names.map(name => `MOS: ${name}`) },
-      description: { contains: `"caseId":"${caseRecord.id}"` },
-    },
-    select: { title: true, status: true, description: true },
-  })
-  const submittedNames = new Set(
-    existingTasks
-      .filter(task => {
-        const meta = parseTaskDescription(task.description)
-        return meta.mosDocument?.caseId === caseRecord.id && (task.status === 'done' || meta.mosDocument?.sentAt)
-      })
-      .map(task => task.title.replace(/^MOS:\s*/, '').trim())
-  )
-  const namesToCreate = names.filter(name => !submittedNames.has(name))
-
-  if (namesToCreate.length > 0) {
+  const result = await prisma.$transaction(async tx => {
+    const [organization] = await tx.$queryRaw<{ settings: unknown }[]>`
+      SELECT settings FROM "Organization" WHERE id = ${organizationId} FOR SHARE
+    `
+    const owner = scope.restricted ? Prisma.sql`AND "assignedToId" = ${scope.userId}` : Prisma.empty
+    const [locked] = await tx.$queryRaw<{ serviceId: number | null; checklistInitializedAt: Date | null }[]>(Prisma.sql`
+      SELECT "serviceId", "checklistInitializedAt" FROM "Case"
+      WHERE id = ${caseRecord.id} AND "organizationId" = ${organizationId} ${owner} FOR UPDATE
+    `)
+    if (!locked) return { status: 404, error: 'Not found' }
+    if (locked.checklistInitializedAt) return { status: 409, error: 'Reload case documents' }
+    const options = await tx.caseOption.findMany({
+      where: { organizationId, OR: [{ type: 'mosDocument' }, { type: { startsWith: 'mosDocument:' } }] },
+      select: { id: true, type: true, value: true, order: true },
+    })
+    const entries = effectiveMosCatalog(readMosCatalog(organization?.settings), options)
+    const allowed = new Map(legacyMosChoices(entries, options, locked.serviceId).map(row => [documentNameKey(row.value), row.value]))
+    const requested = Array.from(new Set(names.map(documentNameKey)))
+    if (requested.some(name => !allowed.has(name))) return { status: 400, error: 'One or more documents are not configured for this case' }
+    const tasks = await tx.task.findMany({
+      where: { organizationId, title: { startsWith: 'MOS:' }, description: { contains: `"caseId":"${caseRecord.id}"` } },
+      select: { title: true, status: true, description: true },
+    })
+    const submitted = new Set(tasks.filter(task => {
+      const meta = parseTaskDescription(task.description)
+      return meta.mosDocument?.caseId === caseRecord.id && (task.status === 'done' || meta.mosDocument?.sentAt)
+    }).map(task => documentNameKey(task.title.replace(/^MOS:\s*/, ''))))
+    const namesToCreate = requested.filter(key => !submitted.has(key)).map(key => allowed.get(key)!)
     const clientName = `${caseRecord.client.firstName || ''} ${caseRecord.client.lastName || ''}`.trim()
     const reminderNote = String(body.reminderNote || '').trim().slice(0, 500)
 
-    await prisma.task.createMany({
+    if (namesToCreate.length) await tx.task.createMany({
       data: namesToCreate.map(name => ({
         organizationId,
         title: `MOS: ${name}`,
@@ -127,10 +114,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         assignedToId: scope.restricted && scope.userId ? scope.userId : null,
       })),
     })
-  }
-
-  return NextResponse.json({
-    created: namesToCreate.length,
-    skipped: names.length - namesToCreate.length,
+    return { status: 200, created: namesToCreate.length, skipped: requested.length - namesToCreate.length }
   })
+  const { status, ...payload } = result
+  return NextResponse.json(payload, { status })
 }
