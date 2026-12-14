@@ -10,7 +10,7 @@
 - Пять множественных фильтров; OR внутри, AND между ними. Плитки/чекбоксы синхронизированы; счётчик выбора и сброс; старые одиночные URL и повторяющиеся query keys; таблица/борд, карточка/возврат; причины и отсутствие причины; существующие даты сохранены.
 - Ответственный фильтруется по Employee поверх разрешённого набора. User-владение доступа, tenant scope и restricted scope сохраняются. Безопасный bulk snapshot и лимит 1000 не изменены.
 - Локально: 36/36 профильных тестов; TypeScript/build PASS. Chromium + синтетическая PostgreSQL 18.6: 54/54 сочетания RU/UA/PL, Light/Dark/Slate, 769/1024/1440/390/414/430, реальные взаимодействия и restricted UI/API; runtime errors/5xx/page overflow — 0.
-- CI exact HEAD: ожидается завершение; статус будет обновлён перед итоговой передачей.
+- CI exact HEAD **PASS**: [run 49343353095](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/49343353095), все три jobs — release-checks, ACL, structure/lock — success. В release-checks реально выполнены новые model tests и browser matrix **54/54**; checkout SHA и строки выполнения проверены по raw log. Существующие PostgreSQL security/bulk/concurrency gates также сохранены и прошли.
 - Скриншоты: [desktop/dark/PL](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/de2b99dc3058b016e6c3725bc9c8e1e67370496a/docs/qa/lead-multiselect/desktop-dark-pl.png), [mobile/light/PL](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/de2b99dc3058b016e6c3725bc9c8e1e67370496a/docs/qa/lead-multiselect/mobile-light-pl.png).
 - [Подробности QA и воспроизводимый browser harness](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/de2b99dc3058b016e6c3725bc9c8e1e67370496a/docs/lead-multiselect-qa.md).
 

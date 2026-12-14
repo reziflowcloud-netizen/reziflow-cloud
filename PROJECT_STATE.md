@@ -10,7 +10,8 @@ historical Production rollout details below.
   HEAD `de2b99dc3058b016e6c3725bc9c8e1e67370496a`; five categories, checkbox/card
   synchronization, repeated URL keys, existing access/bulk/date semantics.
   Local model/route tests 36/36, TypeScript/build PASS, browser matrix 54/54.
-  Exact-HEAD CI status is recorded in the final report after completion.
+  Exact-HEAD CI run49343353095: all three jobs PASS, including the actual
+  54-combination browser step and existing PostgreSQL security/bulk gates.
 - Notification baseline A/B: [Draft PR #31](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/31),
   HEAD `116a878479b3f0c28b1d2cab267d99acf6d65472`; scoped native PostgreSQL
   timestamp boundary and corrected subscription transaction fixture. Two
