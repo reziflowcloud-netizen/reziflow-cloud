@@ -1,0 +1,36 @@
+name: Notification regressions (synthetic PostgreSQL)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['src/lib/notification*', 'src/lib/push*', 'src/app/api/notifications/**', 'tests/*notification*', 'tests/push*', '.github/workflows/notification-regressions.yml']
+permissions:
+  contents: read
+jobs:
+  notifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: notifications_qa
+        ports: ['5432/tcp']
+        options: --health-cmd "pg_isready -U synthetic -d notifications_qa" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
+      NOTIFICATIONS_TEST_DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run test:notifications
