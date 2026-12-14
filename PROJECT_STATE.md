@@ -1,39 +1,47 @@
 # Project State
 
-## Current development — 2026-12-14 (Draft only)
+## Current release and development — 2026-12-14
 
-Source baseline: origin/main `57549f8b32a09cdcb2c7d66a3a480f9706eb5599`.
-This is a development/preparation update; it does not reverify or change the
-historical Production rollout details below.
+Released main: `1f0582d68b26b79753fcd56450b341fb36361889`.
 
-- Lead multiselect: [Draft PR #32](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/32),
-  HEAD `de2b99dc3058b016e6c3725bc9c8e1e67370496a`; five categories, checkbox/card
-  synchronization, repeated URL keys, existing access/bulk/date semantics.
-  Local model/route tests 36/36, TypeScript/build PASS, browser matrix 54/54.
-  Exact-HEAD CI run49343353095: all three jobs PASS, including the actual
-  54-combination browser step and existing PostgreSQL security/bulk gates.
-- Notification baseline A/B: [Draft PR #31](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/31),
-  HEAD `116a878479b3f0c28b1d2cab267d99acf6d65472`; scoped native PostgreSQL
-  timestamp boundary and corrected subscription transaction fixture. Two
-  exact-HEAD workflows PASS, including 75 notification tests with no skips.
-- [Security preparation](docs/security-preparation-20261214.md): SSL Enforcement
-  observed OFF in the matched project's Dashboard; unchanged. Authorized
-  aggregate assignment audit blocked before SQL by approved Direct endpoint
-  DNS failure; counts UNKNOWN. No data repair, backup or connection fallback.
-  Administrative/application role separation is a plan only; no role/grant/
-  credential/environment changes.
-- **AI decision A only:** own ChatGPT/Claude accounts connect through one
-  Analytics API and MCP. No CRM AI chat/analyst UI, no OpenAI/Anthropic key
-  settings or CRM model API calls, including the future scope. Directory
-  publication for both providers is a later reviewed milestone. No provider
-  was connected and no CRM data was sent. See the
-  [canonical architecture](docs/legalhub-ai-analytics-architecture.md).
-- [Consolidated report and blockers](docs/development-report-20261214.md).
-  Keep each PR Draft. No merge/deploy, Production migration, PREFLIGHT/APPLY,
-  Production infrastructure/integration/environment or Maintenance Runner changes. PR #30 stays
-  unreleased. RESTORED_DATA_MISMATCH remains separately deferred without a new
-  Production backup. Do not retry the historical audit through an unapproved
-  endpoint or weaken TLS. Infrastructure blockers do not stop feature review.
+- **PR #31 released:** approved HEAD
+  `116a878479b3f0c28b1d2cab267d99acf6d65472` merged with expected-SHA check;
+  automatic Production deployment `dpl_DCSJhJSQpfJkRYn7eqhy2SjsZrbT` READY,
+  domain assignment and public read-only health verified. No migrations or
+  automatic rollback. Previous READY deployment remains the recorded rollback
+  candidate. Baseline non-UTC push-delivery findings stay in backlog.
+- **[Draft PR #32](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/32)**:
+  `7455a491dc31f3d0f0d339d7adc7f6367d80fc8e`, released main integrated.
+  Bulk regression corrected: bounded arrays/legacy strings, employeeId hydration,
+  all five predicates checked inside the scoped/versioned transaction. Real
+  PostgreSQL and HTTP browser select-all-found/exclusion status + assignment
+  regressions PASS. Exact-HEAD CI run49349695454 all three jobs PASS. **Do not release
+  this new HEAD without separate approval.**
+- **[Draft PR #34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34)**:
+  `6809ce62443d92112eee08d161727197498b9073`, internal Analytics MVP from
+  released main. Nine metrics, strict closed-month catalog/query service,
+  current owner/admin authorization, tenant-scoped read-only SQL, Warsaw/DST,
+  atomic-cell/complement privacy and separate durable immutable monthly ledger.
+  Synthetic tests only; no public endpoint, OAuth/provider connection, real-data
+  transfer or Production provisioning. Latest CI status and synthetic examples
+  are in the consolidated report.
+- **[Security readiness](docs/security-preparation-20261214.md):** SSL Enforcement
+  observed OFF and untouched. Concrete Prisma5.22/Node24/Pooler/client TLS
+  acceptance matrix prepared; actual runtime trust/URL compatibility still
+  unverified, so no switch authorization inferred. One newly authorized audit
+  attempt failed libpq DNS before SQL despite local DNS returning addresses;
+  counts UNKNOWN. WARP Disconnected/Manual Disconnection, unchanged. No further
+  attempt without new permission. Restricted role candidate tested against 52
+  application tables only in disposable PostgreSQL; no Production roles/grants.
+- **Decision A remains exclusive:** own ChatGPT/Claude accounts through unified
+  Analytics API/MCP. No embedded AI chat/analyst UI or OpenAI/Anthropic API-key
+  settings/calls, including future scope. Public auth/MCP/directory work remains
+  a future reviewed phase; [architecture](docs/legalhub-ai-analytics-architecture.md).
+- **[Final report, exact heads, CI, evidence and blockers](docs/development-report-20261214.md).**
+  Only PR #31 was authorized for Production. #32/#33/#34 remain Draft. PR #30
+  stays unreleased. No Supabase/Vercel settings, Meta/Stripe/RAM/SL, WARP or
+  Maintenance Runner changes. No Production migration/PREFLIGHT/APPLY or new
+  Production backup. RESTORED_DATA_MISMATCH remains separately deferred.
 
 ## Historical production rollout notes
 

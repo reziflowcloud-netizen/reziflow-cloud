@@ -1,0 +1,39 @@
+name: Restricted role preparation (synthetic only)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['tests/restricted-role-qa.mjs', '.github/workflows/restricted-role-qa.yml']
+permissions:
+  contents: read
+jobs:
+  role-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: role_qa
+        ports: ['5432/tcp']
+        options: --health-cmd "pg_isready -U synthetic -d role_qa" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/role_qa
+      - run: node --test tests/restricted-role-qa.mjs
+        env:
+          ROLE_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/role_qa

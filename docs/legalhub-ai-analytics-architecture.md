@@ -1,6 +1,6 @@
 # LegalHub AI Analytics — decision A
 
-Status: architecture proposal only, 2026-12-14. User decision overrides the earlier task's mention of a future CRM AI interface. No provider connection, customer-data transfer, OAuth registration or implementation is part of this preparation.
+Status: accepted decision A, 2026-12-14. [Draft PR #34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34) now implements the internal Analytics MVP subset from released main. Its catalog/strict closed-month schemas, read-only CRM SQL and separate immutable-release ledger are exercised only with artificial data/disposable PostgreSQL. There is still no public Analytics/MCP endpoint, provider/account connection, OAuth registration, customer-data transfer or Production provisioning. The public API/OAuth/directory sections below remain a future implementation plan. User decision excludes any future embedded CRM AI chat/analyst UI or provider-key settings.
 
 ## Product boundary
 
