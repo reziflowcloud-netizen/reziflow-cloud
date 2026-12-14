@@ -21,8 +21,6 @@ jobs:
     env:
       DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
       NEXT_TELEMETRY_DISABLED: '1'
-      ANALYTICS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/analytics_qa
-      ANALYTICS_LEDGER_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/analytics_release_qa
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -35,6 +33,13 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx prisma generate
       - run: npx tsc --noEmit
+      - name: Configure explicit disposable database targets
+        env:
+          ANALYTICS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/analytics_qa
+          ANALYTICS_LEDGER_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/analytics_release_qa
+        run: |
+          echo "ANALYTICS_QA_URL=$ANALYTICS_QA_URL" >> "$GITHUB_ENV"
+          echo "ANALYTICS_LEDGER_QA_URL=$ANALYTICS_LEDGER_QA_URL" >> "$GITHUB_ENV"
       - run: node tests/setup-analytics.mjs
       - run: node --test tests/analytics-mvp.mjs
       - run: node tests/setup-mcp.mjs
