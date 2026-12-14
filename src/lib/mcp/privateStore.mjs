@@ -1,6 +1,7 @@
 import { createHash, createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { AnalyticsError } from '../analytics/policy.ts'
+import { errors as oauthErrors } from 'oidc-provider'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
 export class McpPrivateStore {
@@ -27,7 +28,7 @@ export class McpPrivateStore {
       find(id){return this.lookup('key',id)}
       findByUid(uid){return this.lookup('uid',uid)}
       findByUserCode(code){return this.lookup('user_code',code)}
-      async consume(id){const n=await store.db.$executeRaw`UPDATE mcp_private."Artifact" SET consumed=extract(epoch FROM statement_timestamp())::bigint WHERE model=${this.model} AND key=${hash(id)} AND consumed IS NULL AND expires>statement_timestamp()`;if(n!==1)throw new AnalyticsError(401,'INVALID_TOKEN')}
+      async consume(id){const n=await store.db.$executeRaw`UPDATE mcp_private."Artifact" SET consumed=extract(epoch FROM statement_timestamp())::bigint WHERE model=${this.model} AND key=${hash(id)} AND consumed IS NULL AND expires>statement_timestamp()`;if(n!==1)throw new oauthErrors.InvalidGrant('Artifact already consumed or expired')}
       async destroy(id){await store.db.$executeRaw`DELETE FROM mcp_private."Artifact" WHERE model=${this.model} AND key=${hash(id)}`}
       async revokeByGrantId(id){await store.db.$executeRaw`DELETE FROM mcp_private."Artifact" WHERE grant_key=${hash(id)}`}
     }
