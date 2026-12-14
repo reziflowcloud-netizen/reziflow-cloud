@@ -94,7 +94,7 @@ jobs:
       - name: Manual Lead assignment security (mocked route boundaries)
         run: node --test tests/manual-lead-assignment.test.mjs
       - name: Case columns, Warsaw dates and bulk request boundaries
-        run: node --test tests/cases-leads-list.test.mjs
+        run: node --test tests/cases-leads-list.test.mjs tests/lead-multiselect.test.mjs
       - name: Lead conversion and assignment security (disposable PostgreSQL)
         env:
           LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
@@ -113,3 +113,19 @@ jobs:
         run: node --test tests/mos-catalog/model.mjs tests/mos-catalog/postgres.mjs tests/document-checklist-policy.test.mjs tests/document-checklist-legacy-mapping.test.mjs
       - run: node --test tests/local-maintenance/migration-diagnostics.test.cjs
       - run: npm run build
+      - name: Lead multiselect browser matrix (synthetic only)
+        env:
+          DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+          LEAD_FILTER_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+          JWT_SECRET: synthetic-filters-local-only
+        run: |
+          npx playwright install --with-deps chromium
+          mkdir -p .qa
+          node node_modules/next/dist/bin/next start -p 3118 > .qa/filter-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3118/login > /dev/null; then break; fi
+            sleep 1
+          done
+          node tests/lead-multiselect-browser.mjs

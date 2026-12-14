@@ -1,0 +1,11 @@
+.root { position: relative; min-width: 0; color: var(--text); }
+.trigger { width: 100%; display: flex; justify-content: space-between; gap: 8px; align-items: center; text-align: left; cursor: pointer; }
+.trigger span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { flex-shrink: 0; margin-left: auto; }
+.panel { position: absolute; top: calc(100% + 4px); left: 0; width: max(100%, 220px); max-width: min(320px, calc(100vw - 48px)); z-index: 70; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; box-shadow: 0 8px 24px #0002; }
+.options { max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.option { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; padding: 9px 5px; cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.option input { flex: 0 0 16px; width: 16px !important; min-width: 16px !important; height: 16px !important; min-height: 16px !important; accent-color: var(--brand, #2563eb); }
+.reset { border: 0; background: transparent; color: inherit; text-decoration: underline; padding: 6px; cursor: pointer; }
+.reset:disabled { opacity: .45; cursor: default; }
+@media (max-width: 768px) { .panel { position: static; width: 100%; max-width: 100%; margin-top: 4px; box-shadow: none; } }

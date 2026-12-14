@@ -1,4 +1,6 @@
 'use client'
+import MultiSelectFilter from '@/components/MultiSelectFilter'
+import { toggleLeadSelection } from '@/lib/leadFilterSelection'
 import MetaUnreadBadge from '@/components/MetaUnreadBadge'
 import { metaMessageText } from '@/lib/metaMessageI18n'
 import NotificationBell from '@/components/NotificationBell'
@@ -100,16 +102,18 @@ export type LeadsMobileProps = {
   quickFilter: QuickFilter
   setQuickFilter: Dispatch<SetStateAction<QuickFilter>>
   quickCounts: Record<QuickFilter, number>
-  status: string
-  setStatus: Dispatch<SetStateAction<string>>
+  status: string[]
+  setStatus: Dispatch<SetStateAction<string[]>>
   statusReasonFilter: string
   setStatusReasonFilter: Dispatch<SetStateAction<string>>
-  source: string
-  setSource: Dispatch<SetStateAction<string>>
-  interest: string
-  setInterest: Dispatch<SetStateAction<string>>
-  temperature: string
-  setTemperature: Dispatch<SetStateAction<string>>
+  source: string[]
+  setSource: Dispatch<SetStateAction<string[]>>
+  interest: string[]
+  setInterest: Dispatch<SetStateAction<string[]>>
+  responsible: string[]
+  setResponsible: Dispatch<SetStateAction<string[]>>
+  temperature: string[]
+  setTemperature: Dispatch<SetStateAction<string[]>>
   dateField: LeadDateField
   setDateField: Dispatch<SetStateAction<LeadDateField>>
   datePreset: DatePreset
@@ -177,7 +181,7 @@ export default function LeadsMobile(props: LeadsMobileProps) {
     return () => { document.body.style.overflow = previous }
   }, [filtersOpen])
 
-  const activeFilterCount = [props.status, props.statusReasonFilter, props.source, props.interest, props.temperature, props.datePreset !== 'all' ? props.datePreset : '', props.staffScope !== (props.restrictedAccess ? 'mine' : 'all') ? props.staffScope : ''].filter(Boolean).length
+  const activeFilterCount = [props.status.length, props.statusReasonFilter, props.source.length, props.interest.length, props.temperature.length, props.responsible.length, props.datePreset !== 'all' ? props.datePreset : '', props.staffScope !== (props.restrictedAccess ? 'mine' : 'all') ? props.staffScope : ''].filter(Boolean).length
 
   function cancelSelection() {
     props.clearSelection()
@@ -186,11 +190,12 @@ export default function LeadsMobile(props: LeadsMobileProps) {
 
   function resetFilters() {
     props.setDateField('createdAt')
-    props.setStatus('')
+    props.setStatus([])
     props.setStatusReasonFilter('')
-    props.setSource('')
-    props.setInterest('')
-    props.setTemperature('')
+    props.setSource([])
+    props.setInterest([])
+    props.setTemperature([])
+    props.setResponsible([])
     props.setDatePreset('all')
     props.setCreatedFrom('')
     props.setCreatedTo('')
@@ -243,7 +248,7 @@ export default function LeadsMobile(props: LeadsMobileProps) {
         ))}
         {props.statuses.map(item => {
           const colors = props.statusColors(item)
-          const selected = props.status === item.name
+          const selected = props.status.includes(item.name)
           const statusChipStyle = { '--mobile-status-color': colors.color } as CSSProperties
           return (
             <button
@@ -252,14 +257,14 @@ export default function LeadsMobile(props: LeadsMobileProps) {
               className={`${styles.chip} ${styles.statusChip} ${selected ? styles.statusChipActive : ''}`}
               style={statusChipStyle}
               aria-pressed={selected}
-              onClick={() => props.setStatus(current => current === item.name ? '' : item.name)}
+              onClick={() => props.setStatus(current => toggleLeadSelection(current, item.name))}
             >
               {leadStatusLabel(props.lang, item.name)} <span className={styles.chipCount}>{props.statusCounts[item.name] || 0}</span>
             </button>
           )
         })}
         {LEAD_TEMPERATURES.map(item => (
-          <button key={item.value} type="button" className={`${styles.chip} ${props.temperature === item.value ? styles.chipActive : ''}`} onClick={() => props.setTemperature(current => current === item.value ? '' : item.value)}>
+          <button key={item.value} type="button" className={`${styles.chip} ${props.temperature.includes(item.value) ? styles.chipActive : ''}`} onClick={() => props.setTemperature(current => toggleLeadSelection(current, item.value))}>
             <span className={styles.tempDot} style={{ background: item.color }} />
             {leadTemperatureLabel(props.lang, item.value)} <span className={styles.chipCount}>{props.temperatureCounts[item.value] || 0}</span>
           </button>
@@ -422,12 +427,7 @@ export default function LeadsMobile(props: LeadsMobileProps) {
             </div>
             <div className={styles.filterFields}>
               <StaffScopeControl metadata={props.staffScopeMetadata} value={props.staffScope} onChange={props.setStaffScope} employees={props.employees} restricted={props.restrictedAccess} lang={props.lang} compact />
-              <label>{copy.status}
-                <select className="select" value={props.status} onChange={event => props.setStatus(event.target.value)}>
-                  <option value="">{copy.allStatuses}</option>
-                  {props.statuses.map(item => <option key={item.id || item.name} value={item.name}>{leadStatusLabel(props.lang, item.name)}</option>)}
-                </select>
-              </label>
+              <MultiSelectFilter label={copy.allStatuses} options={props.statuses.map(item => ({ value: item.name, label: leadStatusLabel(props.lang, item.name) }))} value={props.status} onChange={props.setStatus} lang={props.lang} />
               {props.showStatusReasons && props.statusReasons.length > 0 && (
                 <div className={styles.reasonRail}>
                   {props.statusReasons.map(reason => (
@@ -435,24 +435,10 @@ export default function LeadsMobile(props: LeadsMobileProps) {
                   ))}
                 </div>
               )}
-              <label>{copy.source}
-                <select className="select" value={props.source} onChange={event => props.setSource(event.target.value)}>
-                  <option value="">{copy.allSources}</option>
-                  {props.sources.map(item => <option key={item.value} value={item.value}>{props.sourceLabel(item.value)}</option>)}
-                </select>
-              </label>
-              <label>{copy.interest}
-                <select className="select" value={props.interest} onChange={event => props.setInterest(event.target.value)}>
-                  <option value="">{copy.allInterests}</option>
-                  {props.interests.map(item => <option key={item} value={item}>{item}</option>)}
-                </select>
-              </label>
-              <label>{copy.temperature}
-                <select className="select" value={props.temperature} onChange={event => props.setTemperature(event.target.value)}>
-                  <option value="">{copy.allTemperatures}</option>
-                  {LEAD_TEMPERATURES.map(item => <option key={item.value} value={item.value}>{leadTemperatureLabel(props.lang, item.value)}</option>)}
-                </select>
-              </label>
+              <MultiSelectFilter label={copy.allSources} options={props.sources.map(item => ({ value: item.value, label: props.sourceLabel(item.value) }))} value={props.source} onChange={props.setSource} lang={props.lang} />
+              <MultiSelectFilter label={copy.allInterests} options={props.interests.map(item => ({ value: item, label: item }))} value={props.interest} onChange={props.setInterest} lang={props.lang} />
+              <MultiSelectFilter label={copy.allTemperatures} options={LEAD_TEMPERATURES.map(item => ({ value: item.value, label: leadTemperatureLabel(props.lang, item.value) }))} value={props.temperature} onChange={props.setTemperature} lang={props.lang} />
+              <MultiSelectFilter label={copy.responsible} options={props.employees.map(item => ({ value: String(item.id), label: item.name }))} value={props.responsible} onChange={props.setResponsible} lang={props.lang} />
               <label>{leadText(props.lang, 'date_field')}
                 <select className="select" aria-label={leadText(props.lang, 'date_field')} value={props.dateField} onChange={event => props.setDateField(event.target.value as LeadDateField)}>
                   <option value="createdAt">{leadText(props.lang, 'date_field_created')}</option>

@@ -1,5 +1,6 @@
 import { leadDisplayName } from './leads.ts'
 import { warsawDateTimeLocal, warsawTimestamp } from './warsawDateTime.ts'
+import { matchesLeadSelection, type LeadFilterSelection } from './leadFilterSelection.ts'
 
 export const LEAD_DATE_FIELDS = ['createdAt', 'lastContact'] as const
 export type LeadDateField = typeof LEAD_DATE_FIELDS[number]
@@ -11,11 +12,12 @@ type DateValue = string | Date | null
 
 export type LeadListFilters = {
   search: string
-  status: string
+  status: LeadFilterSelection
   statusReason: string
-  source: string
-  interest: string
-  temperature: string
+  source: LeadFilterSelection
+  interest: LeadFilterSelection
+  temperature: LeadFilterSelection
+  responsible?: LeadFilterSelection
   quickFilter: LeadQuickFilter
   dateField: LeadDateField
   datePreset: LeadDatePreset
@@ -100,6 +102,7 @@ export function matchingLeadListRows<T extends {
   fullName?: string | null
   metaUnreadCount?: number
   employee?: { name: string } | null
+  employeeId?: number | null
   firstName?: string | null
   lastName?: string | null
   phone?: string | null
@@ -116,11 +119,12 @@ export function matchingLeadListRows<T extends {
   const search = filters.search.trim().toLowerCase()
 
   return leads.filter(lead => {
-    if (filters.status && leadStatusForList(lead.status, statuses, statuses[0]) !== filters.status) return false
+    if (!matchesLeadSelection(filters.status, leadStatusForList(lead.status, statuses, statuses[0]))) return false
     if (filters.statusReason && lead.statusReason !== filters.statusReason) return false
-    if (filters.source && lead.source !== filters.source) return false
-    if (filters.interest && lead.serviceInterest?.trim() !== filters.interest) return false
-    if (filters.temperature && lead.urgency !== filters.temperature) return false
+    if (!matchesLeadSelection(filters.source, lead.source)) return false
+    if (!matchesLeadSelection(filters.interest, lead.serviceInterest?.trim())) return false
+    if (!matchesLeadSelection(filters.temperature, lead.urgency)) return false
+    if (!matchesLeadSelection(filters.responsible || [], lead.employeeId == null ? '' : String(lead.employeeId))) return false
     if (range) {
       const date = filters.dateField === 'lastContact' ? latestLeadContactAt(lead) : lead.createdAt
       if (!date) return false
