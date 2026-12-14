@@ -5,7 +5,7 @@ import type { AnalyticsReleaseStore, AnalyticsSnapshot } from './releaseStore.ts
 
 export type AnalyticsPrincipal={id:number;organizationId:string;sessionVersion:number}
 export function createAnalyticsService(db:PrismaClient,releases:AnalyticsReleaseStore,clock:()=>Date=()=>new Date()) {
-  async function authorize(principal:AnalyticsPrincipal,client?:Pick<PrismaClient,'user'>){
+  async function authorize(principal:AnalyticsPrincipal,client?:Pick<PrismaClient,'user'>):Promise<void>{
     if(!principal||!Number.isInteger(principal.id)||principal.id<=0||typeof principal.organizationId!=='string'||!principal.organizationId||principal.organizationId.length>80||!Number.isInteger(principal.sessionVersion))throw new AnalyticsError(403,'FORBIDDEN')
     if(!client){
       try{return await db.$transaction(async tx=>{
