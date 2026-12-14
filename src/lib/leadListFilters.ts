@@ -8,6 +8,7 @@ export const LEAD_DATE_PRESETS = ['all', 'today', 'last7', 'last30', 'this_month
 export type LeadDatePreset = typeof LEAD_DATE_PRESETS[number]
 export const LEAD_QUICK_FILTERS = ['all', 'today', 'overdue', 'unassigned', 'no_next_contact', 'unread'] as const
 export type LeadQuickFilter = typeof LEAD_QUICK_FILTERS[number]
+export const LEAD_NO_REASON = '__legalhub_no_reason__'
 type DateValue = string | Date | null
 
 export type LeadListFilters = {
@@ -120,7 +121,7 @@ export function matchingLeadListRows<T extends {
 
   return leads.filter(lead => {
     if (!matchesLeadSelection(filters.status, leadStatusForList(lead.status, statuses, statuses[0]))) return false
-    if (filters.statusReason && lead.statusReason !== filters.statusReason) return false
+    if (filters.statusReason === LEAD_NO_REASON ? Boolean(lead.statusReason) : filters.statusReason && lead.statusReason !== filters.statusReason) return false
     if (!matchesLeadSelection(filters.source, lead.source)) return false
     if (!matchesLeadSelection(filters.interest, lead.serviceInterest?.trim())) return false
     if (!matchesLeadSelection(filters.temperature, lead.urgency)) return false

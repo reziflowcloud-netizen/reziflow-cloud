@@ -27,7 +27,7 @@ import { parseLeadScope, writeLeadScopeQuery, type LeadScopeQuery } from '@/lib/
 import { useLeadScopePersistence } from '@/hooks/useLeadScopePersistence'
 import {
   isConvertedLead, latestLeadContactAt, leadStatusForList, LEAD_DATE_FIELDS, LEAD_DATE_PRESETS,
-  LEAD_QUICK_FILTERS, matchingLeadListRows, parseLeadDateInput,
+  LEAD_QUICK_FILTERS, LEAD_NO_REASON, matchingLeadListRows, parseLeadDateInput,
   type LeadDateField, type LeadDatePreset as DatePreset, type LeadListFilters, type LeadQuickFilter as QuickFilter,
 } from '@/lib/leadListFilters'
 
@@ -334,7 +334,8 @@ export default function LeadsPage() {
   )
   const normalizedStatus = (value?: string) => leadStatusForList(value, statusNames, defaultStatusName)
   const selectedStatusConfigs = status.map(name => statusByName[name]).filter(Boolean)
-  const selectedStatusReasons = Array.from(new Set(selectedStatusConfigs.filter(item => item.requireReason).flatMap(statusReasons)))
+  const configuredStatusReasons = Array.from(new Set(selectedStatusConfigs.filter(item => item.requireReason).flatMap(statusReasons)))
+  const selectedStatusReasons = configuredStatusReasons.length ? [...configuredStatusReasons, LEAD_NO_REASON] : []
   const showStatusReasons = selectedStatusReasons.length > 0
   const availableLeadColumns = useMemo(
     () => ALL_LEAD_COLUMNS.filter(col => !col.requiresStatusReasons || showStatusReasons),
@@ -566,7 +567,7 @@ export default function LeadsPage() {
     if (!status.length) return counts
     for (const lead of leads) {
       if (!status.includes(normalizedStatus(lead.status))) continue
-      const reason = lead.statusReason || lt('without_reason')
+      const reason = lead.statusReason || LEAD_NO_REASON
       counts[reason] = (counts[reason] || 0) + 1
     }
     return counts
@@ -1791,7 +1792,7 @@ export default function LeadsPage() {
                   onClick={() => setStatusReasonFilter(current => current === reason ? '' : reason)}
                   style={{ padding: '6px 10px' }}
                 >
-                  {reason} <span style={{ opacity: 0.78 }}>({statusReasonCounts[reason] || 0})</span>
+                  {reason === LEAD_NO_REASON ? lt('without_reason') : reason} <span style={{ opacity: 0.78 }}>({statusReasonCounts[reason] || 0})</span>
                 </button>
               ))}
             </div>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readLeadSelection, writeLeadSelection, toggleLeadSelection } from '../src/lib/leadFilterSelection.ts'
-import { matchingLeadListRows } from '../src/lib/leadListFilters.ts'
+import { matchingLeadListRows, LEAD_NO_REASON } from '../src/lib/leadListFilters.ts'
 
 const now = new Date('2026-12-14T12:00Z')
 const empty = { search: '', status: [], statusReason: '', source: [], interest: [], temperature: [], responsible: [], quickFilter: 'all', dateField: 'createdAt', datePreset: 'all', from: '', to: '' }
@@ -20,6 +20,7 @@ test('OR within each of five selections, AND across selections, empty means unre
   assert.deepEqual(ids({ responsible: ['2'] }), ['b','d'])
   assert.deepEqual(ids({ responsible: ['999'] }), [])
   assert.deepEqual(ids({ status: ['Open','Won'], statusReason: 'Qualified' }), ['a'])
+  assert.deepEqual(ids({ status: ['Open','Won'], statusReason: LEAD_NO_REASON }), ['b','d'])
   assert.deepEqual(ids({ status: ['Open','Won'], datePreset: 'custom', from: '2026-12-15' }), [])
   assert.deepEqual(ids({ status: ['Open','Won'], datePreset: 'custom', dateField: 'lastContact', from: '2026-12-14' }), [])
 })

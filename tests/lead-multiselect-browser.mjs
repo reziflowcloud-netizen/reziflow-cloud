@@ -58,6 +58,11 @@ try {
   assert.equal(await statusControl.locator('input:checked').count(),0)
   await statusControl.getByLabel('QA Open',{exact:true}).check()
   await statusControl.getByLabel('QA Won',{exact:true}).check(); await statusControl.press('Escape')
+  await page.getByRole('button',{name:/^Без причины/}).filter({visible:true}).click()
+  await page.getByText('QA Lead 1',{exact:true}).filter({visible:true}).waitFor()
+  assert.equal(await page.getByText('QA Lead 0',{exact:true}).filter({visible:true}).count(),0)
+  await page.getByRole('button',{name:/^Без причины/}).filter({visible:true}).click()
+  await page.getByText('QA Lead 0',{exact:true}).filter({visible:true}).waitFor()
   for (const [key,labels] of [['source',['Вручную','Сайт']],['interest',['QA Service A','QA Service B']],['responsible',['QA Staff A','QA Staff B']]]) {
     const control=page.locator(`.lead-filter-${key}`); await control.getByRole('button').first().click()
     // Source labels come from the actual localized options, including fallback sources.

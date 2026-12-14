@@ -14,6 +14,7 @@ import MobileEntityIcon from '@/components/mobile/MobileEntityIcon'
 import { LEAD_TEMPERATURES, leadDisplayName, type LeadSourceOption } from '@/lib/leads'
 import { leadStatusLabel, leadTemperatureLabel, leadText } from '@/lib/leadI18n'
 import type { LeadDateField, LeadDatePreset as DatePreset, LeadQuickFilter as QuickFilter } from '@/lib/leadListFilters'
+import { LEAD_NO_REASON } from '@/lib/leadListFilters'
 import type { Lang } from '@/lib/translations'
 import styles from './LeadsMobile.module.css'
 import StaffScopeControl from '@/components/StaffScopeControl'
@@ -431,7 +432,7 @@ export default function LeadsMobile(props: LeadsMobileProps) {
               {props.showStatusReasons && props.statusReasons.length > 0 && (
                 <div className={styles.reasonRail}>
                   {props.statusReasons.map(reason => (
-                    <button key={reason} type="button" className={`${styles.chip} ${props.statusReasonFilter === reason ? styles.chipActive : ''}`} onClick={() => props.setStatusReasonFilter(current => current === reason ? '' : reason)}>{reason}</button>
+                    <button key={reason} type="button" className={`${styles.chip} ${props.statusReasonFilter === reason ? styles.chipActive : ''}`} onClick={() => props.setStatusReasonFilter(current => current === reason ? '' : reason)}>{reason === LEAD_NO_REASON ? leadText(props.lang, 'without_reason') : reason}</button>
                   ))}
                 </div>
               )}
