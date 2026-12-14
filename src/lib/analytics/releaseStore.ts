@@ -13,9 +13,15 @@ export class PostgresAnalyticsReleaseStore implements AnalyticsReleaseStore {
   private readonly ledger:PrismaClient
   constructor(ledger:PrismaClient) {this.ledger=ledger}
   async assertSeparateFrom(crm:PrismaClient) {
-    const identity=(client:PrismaClient)=>client.$queryRaw<{name:string;host:string;port:number}[]>`SELECT current_database() AS name,inet_server_addr()::text AS host,inet_server_port() AS port`
-    const [a,b]=await Promise.all([identity(crm),identity(this.ledger)])
-    if(!a[0]||!b[0]||JSON.stringify(a[0])===JSON.stringify(b[0]))throw new AnalyticsError(503,'SEPARATE_LEDGER_REQUIRED')
+    const identity=(client:PrismaClient)=>client.$transaction(async tx=>{
+      await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY')
+      await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '1000ms'")
+      return tx.$queryRaw<{name:string;host:string;port:number}[]>`SELECT current_database() AS name,inet_server_addr()::text AS host,inet_server_port() AS port`
+    },{timeout:2000,maxWait:500})
+    try{
+      const [a,b]=await Promise.all([identity(crm),identity(this.ledger)])
+      if(!a[0]||!b[0]||JSON.stringify(a[0])===JSON.stringify(b[0]))throw new AnalyticsError(503,'SEPARATE_LEDGER_REQUIRED')
+    }catch(error){if(error instanceof AnalyticsError)throw error;throw new AnalyticsError(503,'ANALYTICS_UNAVAILABLE')}
   }
   async getOrCreate(org:string,user:number,month:string,create:()=>Promise<AnalyticsSnapshot>) {
     try {return await this.ledger.$transaction(async tx=>{
@@ -35,7 +41,7 @@ export class PostgresAnalyticsReleaseStore implements AnalyticsReleaseStore {
       const snapshot=await create()
       await tx.$executeRaw`INSERT INTO analytics_private."Release" (organization,month,payload) VALUES (${org},${month},${JSON.stringify(snapshot)}::jsonb)`
       return snapshot
-    },{timeout:10000})}catch(error){
+    },{timeout:10000,maxWait:500})}catch(error){
       if(error instanceof AnalyticsError)throw error
       throw new AnalyticsError(503,'ANALYTICS_UNAVAILABLE')
     }
