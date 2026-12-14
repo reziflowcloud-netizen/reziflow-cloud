@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { PrismaClient } from '@prisma/client'
 const url=new URL(process.env.ANALYTICS_QA_URL||'about:blank'),other=new URL(process.env.ANALYTICS_LEDGER_QA_URL||'about:blank')
 assert.equal(url.hostname,'127.0.0.1');assert.ok(url.port&&url.port!=='5432');assert.equal(url.pathname,'/analytics_qa')
-assert.equal(other.origin,url.origin);assert.equal(other.pathname,'/analytics_release_qa');assert.equal(url.search+other.search+url.hash+other.hash,'')
+assert.equal(other.hostname,url.hostname);assert.equal(other.port,url.port);assert.equal(other.username,url.username);assert.equal(other.pathname,'/analytics_release_qa');assert.equal(url.search+other.search+url.hash+other.hash,'')
 const db=new PrismaClient({datasourceUrl:url.href})
 try{
   const [row]=await db.$queryRaw`SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'`
