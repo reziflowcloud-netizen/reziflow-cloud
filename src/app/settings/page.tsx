@@ -7,5 +7,5 @@ import SettingsClient from './SettingsClient'
 export default async function SettingsPage() {
   const user = await getUser()
   if (!user) redirect('/')
-  return <SettingsClient canManageAll={!isConferenceDemoSession(user) && isSystemAdmin(user)} canManageBilling={user.role === 'admin' || user.role === 'owner'} />
+  return <SettingsClient canManageMcp={process.env.MCP_ENABLED==='true'&&process.env.MCP_DATA_MODE==='synthetic'&&!isConferenceDemoSession(user)&&['owner','admin'].includes(String(user.role))} canManageAll={!isConferenceDemoSession(user) && isSystemAdmin(user)} canManageBilling={user.role === 'admin' || user.role === 'owner'} />
 }
