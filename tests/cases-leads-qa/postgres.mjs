@@ -99,6 +99,50 @@ test('real PostgreSQL: access, immutable selection, stale filters and transactio
   })
   const statusOf = id => db.lead.findUniqueOrThrow({ where: { id }, select: { status: true } }).then(row => row.status)
 
+  await t.test('multiselect snapshot bulk: status/assignment, empty/legacy, responsible recheck and atomic refusals', async () => {
+    const multi = { ...filter, dateField:'createdAt', datePreset:'all', from:'', to:'', search:'',
+      status:['Open','Closed'],source:['manual','website'],interest:['QA service','Other'],
+      temperature:['hot','warm'],responsible:[String(employee.id),String(otherEmployee.id)] }
+    const rows = await Promise.all([
+      makeLead({employeeId:employee.id,assignedToId:restricted.id,urgency:'hot'}),
+      makeLead({employeeId:otherEmployee.id,assignedToId:peer.id,source:'website',urgency:'warm',serviceInterest:'Other'}),
+      makeLead({employeeId:employee.id,assignedToId:restricted.id,urgency:'hot'}),
+    ])
+    // The excluded third row and a later match are never discovered by bulk.
+    const confirmed=rows.slice(0,2)
+    assert.equal((await leadBulk(asAdmin,confirmed,{selection:snap(confirmed,multi)})).status,200)
+    assert.equal(await statusOf(rows[2].id),'Open')
+    const refreshed=await db.lead.findMany({where:{id:{in:confirmed.map(row=>row.id)}}})
+    const assigned=await leadBulk(asAdmin,refreshed,{action:'assign_employee',employeeId:employee.id,selection:snap(refreshed,multi)})
+    assert.equal(assigned.status,200)
+    assert.equal((await db.lead.findUnique({where:{id:confirmed[1].id}})).employeeId,employee.id)
+    assert.equal((await db.lead.findUnique({where:{id:rows[2].id}})).status,'Open')
+    const one=await makeLead({employeeId:employee.id,assignedToId:restricted.id,urgency:'hot'})
+    const two=await makeLead({employeeId:employee.id,assignedToId:restricted.id,urgency:'hot'})
+    const base=await db.lead.findMany({where:{id:{in:[one.id,two.id]}}})
+    const reject=async filters=>{
+      const response=await leadBulk(asAdmin,base,{selection:snap(base,filters)})
+      assert.ok([400,409].includes(response.status),JSON.stringify(response))
+      assert.equal(await statusOf(one.id),'Open'); assert.equal(await statusOf(two.id),'Open')
+      assert.equal(await db.leadContactHistory.count({where:{leadId:{in:[one.id,two.id]}}}),0)
+    }
+    for(const filters of [
+      {...multi,responsible:[String(otherEmployee.id)]}, {...multi,source:['website']},
+      {...multi,status:[{}]}, {...multi,temperature:['hot','hot']},
+      {...multi,responsible:['0']}, {...multi,responsible:['2147483648']},
+      {...multi,status:Array.from({length:101},(_,i)=>'s'+i)}, {...multi,interest:['x'.repeat(2001)]},
+    ])await reject(filters)
+    const foreignRow=await makeLead({organizationId:b.id})
+    assert.equal((await leadBulk(asAdmin,[one,foreignRow],{selection:snap([one,foreignRow],multi)})).status,409)
+    assert.equal((await leadBulk(asForeign,[one],{selection:snap([one],multi)})).status,409)
+    assert.equal((await leadBulk(asRestricted,[one,two],{selection:snap([one,two],multi),staffScope:'mine'})).status,200)
+    assert.equal((await leadBulk(asAdmin,base,{selection:snap(base,multi)})).status,409) // stale versions, all or nothing
+    const legacy=await makeLead()
+    assert.equal((await leadBulk(asAdmin,[legacy],{selection:snap([legacy],{...filter,datePreset:'all',search:''})})).status,200)
+    const empty=await makeLead()
+    assert.equal((await leadBulk(asAdmin,[empty],{selection:snap([empty],{...multi,status:[],source:[],interest:[],temperature:[],responsible:[]})})).status,200)
+  })
+
   await t.test('Lead list and bulk agree on manual/message/unread and Warsaw boundaries; later matches stay out', async () => {
     const [manual, message, neither, exclusive] = await Promise.all([
       makeLead({ lastContactAt: start }), makeLead(), makeLead(), makeLead({ lastContactAt: start }),

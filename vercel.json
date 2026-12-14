@@ -18,6 +18,7 @@
       "feature/notifications-web-push": false,
       "feature/mobile-refresh-autosave": false,
       "feature/autosave-leads-clients-tasks": false,
+      "codex/lead-multiselect-20261214": false,
       "codex/notification-pagination-20261214": false
     }
   }

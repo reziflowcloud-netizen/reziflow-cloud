@@ -1,4 +1,6 @@
 'use client'
+import MultiSelectFilter from '@/components/MultiSelectFilter'
+import { readLeadSelection, writeLeadSelection, toggleLeadSelection as toggleFilterValue } from '@/lib/leadFilterSelection'
 import MetaUnreadBadge from '@/components/MetaUnreadBadge'
 import { metaMessageText } from '@/lib/metaMessageI18n'
 import NotificationBell from '@/components/NotificationBell'
@@ -25,7 +27,7 @@ import { parseLeadScope, writeLeadScopeQuery, type LeadScopeQuery } from '@/lib/
 import { useLeadScopePersistence } from '@/hooks/useLeadScopePersistence'
 import {
   isConvertedLead, latestLeadContactAt, leadStatusForList, LEAD_DATE_FIELDS, LEAD_DATE_PRESETS,
-  LEAD_QUICK_FILTERS, matchingLeadListRows, parseLeadDateInput,
+  LEAD_QUICK_FILTERS, LEAD_NO_REASON, matchingLeadListRows, parseLeadDateInput,
   type LeadDateField, type LeadDatePreset as DatePreset, type LeadListFilters, type LeadQuickFilter as QuickFilter,
 } from '@/lib/leadListFilters'
 
@@ -47,11 +49,12 @@ type LeadListState = {
   staffScope: StaffScopeValue
   staffScopeOwner: string
   search: string
-  status: string
+  status: string[]
   statusReasonFilter: string
-  source: string
-  interest: string
-  temperature: string
+  source: string[]
+  interest: string[]
+  responsible: string[]
+  temperature: string[]
   dateField: LeadDateField
   datePreset: DatePreset
   createdFrom: string
@@ -95,11 +98,12 @@ const DEFAULT_LEAD_LIST_STATE: LeadListState = {
   staffScope: 'all',
   staffScopeOwner: '',
   search: '',
-  status: '',
+  status: [],
   statusReasonFilter: '',
-  source: '',
-  interest: '',
-  temperature: '',
+  source: [],
+  interest: [],
+  responsible: [],
+  temperature: [],
   dateField: 'createdAt',
   datePreset: 'all',
   createdFrom: '',
@@ -121,11 +125,12 @@ function parseLeadListState(params: URLSearchParams): LeadListState {
     staffScope: parseLeadScope(params.get('staffScope')) || 'all',
     staffScopeOwner: params.get('staffScopeOwner') || '',
     search: params.get('q') || DEFAULT_LEAD_LIST_STATE.search,
-    status: params.get('status') || DEFAULT_LEAD_LIST_STATE.status,
+    status: readLeadSelection(params, 'status'),
     statusReasonFilter: params.get('reason') || DEFAULT_LEAD_LIST_STATE.statusReasonFilter,
-    source: params.get('source') || DEFAULT_LEAD_LIST_STATE.source,
-    interest: params.get('interest') || DEFAULT_LEAD_LIST_STATE.interest,
-    temperature: params.get('temperature') || DEFAULT_LEAD_LIST_STATE.temperature,
+    source: readLeadSelection(params, 'source'),
+    interest: readLeadSelection(params, 'interest'),
+    responsible: readLeadSelection(params, 'responsible'),
+    temperature: readLeadSelection(params, 'temperature'),
     dateField: parseQueryOption(params.get('dateField'), LEAD_DATE_FIELDS, DEFAULT_LEAD_LIST_STATE.dateField),
     datePreset: parseQueryOption(params.get('period'), LEAD_DATE_PRESETS, DEFAULT_LEAD_LIST_STATE.datePreset),
     createdFrom: parseLeadDateInput(params.get('from')),
@@ -149,11 +154,12 @@ function buildLeadListQuery(state: LeadListState, unvalidatedScopeQuery?: LeadSc
   if (unvalidatedScopeQuery) writeLeadScopeQuery(params, unvalidatedScopeQuery)
   const search = state.search.trim()
   if (search) params.set('q', search)
-  if (state.status) params.set('status', state.status)
+  writeLeadSelection(params, 'status', state.status)
   if (state.statusReasonFilter) params.set('reason', state.statusReasonFilter)
-  if (state.source) params.set('source', state.source)
-  if (state.interest) params.set('interest', state.interest)
-  if (state.temperature) params.set('temperature', state.temperature)
+  writeLeadSelection(params, 'source', state.source)
+  writeLeadSelection(params, 'interest', state.interest)
+  writeLeadSelection(params, 'responsible', state.responsible)
+  writeLeadSelection(params, 'temperature', state.temperature)
   if (state.dateField !== DEFAULT_LEAD_LIST_STATE.dateField) params.set('dateField', state.dateField)
   if (state.datePreset !== DEFAULT_LEAD_LIST_STATE.datePreset) params.set('period', state.datePreset)
   if (state.datePreset === 'custom' && state.createdFrom) params.set('from', state.createdFrom)
@@ -254,6 +260,7 @@ export default function LeadsPage() {
   const [statusReasonFilter, setStatusReasonFilter] = useState(DEFAULT_LEAD_LIST_STATE.statusReasonFilter)
   const [source, setSource] = useState(DEFAULT_LEAD_LIST_STATE.source)
   const [interest, setInterest] = useState(DEFAULT_LEAD_LIST_STATE.interest)
+  const [responsible, setResponsible] = useState(DEFAULT_LEAD_LIST_STATE.responsible)
   const [temperature, setTemperature] = useState(DEFAULT_LEAD_LIST_STATE.temperature)
   const [dateField, setDateField] = useState<LeadDateField>(DEFAULT_LEAD_LIST_STATE.dateField)
   const [datePreset, setDatePreset] = useState<DatePreset>(DEFAULT_LEAD_LIST_STATE.datePreset)
@@ -326,9 +333,10 @@ export default function LeadsPage() {
     [leads, locale],
   )
   const normalizedStatus = (value?: string) => leadStatusForList(value, statusNames, defaultStatusName)
-  const selectedStatusConfig = status ? statusByName[status] : null
-  const selectedStatusReasons = statusReasons(selectedStatusConfig)
-  const showStatusReasons = Boolean(status && selectedStatusConfig?.requireReason && selectedStatusReasons.length > 0)
+  const selectedStatusConfigs = status.map(name => statusByName[name]).filter(Boolean)
+  const configuredStatusReasons = Array.from(new Set(selectedStatusConfigs.filter(item => item.requireReason).flatMap(statusReasons)))
+  const selectedStatusReasons = configuredStatusReasons.length ? [...configuredStatusReasons, LEAD_NO_REASON] : []
+  const showStatusReasons = selectedStatusReasons.length > 0
   const availableLeadColumns = useMemo(
     () => ALL_LEAD_COLUMNS.filter(col => !col.requiresStatusReasons || showStatusReasons),
     [showStatusReasons],
@@ -352,6 +360,7 @@ export default function LeadsPage() {
     setStatusReasonFilter(nextState.statusReasonFilter)
     setSource(nextState.source)
     setInterest(nextState.interest)
+    setResponsible(nextState.responsible)
     setTemperature(nextState.temperature)
     setDateField(nextState.dateField)
     setDatePreset(nextState.datePreset)
@@ -431,9 +440,9 @@ export default function LeadsPage() {
   }, [])
 
   const listFilters = useMemo<LeadListFilters>(() => ({
-    search, status, statusReason: showStatusReasons ? statusReasonFilter : '', source, interest, temperature,
+    search, status, statusReason: showStatusReasons ? statusReasonFilter : '', source, interest, temperature, responsible,
     quickFilter, dateField, datePreset, from: createdFrom, to: createdTo,
-  }), [search, status, showStatusReasons, statusReasonFilter, source, interest, temperature, quickFilter, dateField, datePreset, createdFrom, createdTo])
+  }), [search, status, showStatusReasons, statusReasonFilter, source, interest, temperature, responsible, quickFilter, dateField, datePreset, createdFrom, createdTo])
   const filterSnapshot = useMemo(() => {
     const now = new Date()
     return { now, rows: matchingLeadListRows(leads, listFilters, statusNames, now) }
@@ -485,11 +494,12 @@ export default function LeadsPage() {
   const allVisibleSelected = currentPageLeadIds.length > 0 && currentPageLeadIds.every(isLeadSelected)
   const hasActiveListFilters = Boolean(
     search.trim() ||
-    status ||
+    status.length ||
     statusReasonFilter ||
-    source ||
-    interest ||
-    temperature ||
+    source.length ||
+    interest.length ||
+    temperature.length ||
+    responsible.length ||
     quickFilter !== 'all' ||
     datePreset !== 'all'
   )
@@ -516,9 +526,9 @@ export default function LeadsPage() {
   }, [leads])
 
   const bulkFilterKey = useMemo(() => JSON.stringify({
-    search: search.trim(), status, statusReasonFilter, source, interest, temperature,
+    search: search.trim(), status, statusReasonFilter, source, interest, temperature, responsible,
     dateField, datePreset, createdFrom, createdTo, quickFilter, staffScope,
-  }), [search, status, statusReasonFilter, source, interest, temperature, dateField, datePreset, createdFrom, createdTo, quickFilter, staffScope])
+  }), [search, status, statusReasonFilter, source, interest, temperature, responsible, dateField, datePreset, createdFrom, createdTo, quickFilter, staffScope])
 
   useEffect(() => {
     setSelectedLeadIds([])
@@ -538,10 +548,10 @@ export default function LeadsPage() {
 
   useEffect(() => {
     if (!statusReasonFilter) return
-    if (status && !selectedStatusConfig && leadStatuses.length === 0) return
+    if (status.length && !selectedStatusConfigs.length && leadStatuses.length === 0) return
     if (!leadStatusesReady) return
     if (!showStatusReasons || !selectedStatusReasons.includes(statusReasonFilter)) setStatusReasonFilter('')
-  }, [leadStatusesReady, status, selectedStatusConfig, leadStatuses.length, showStatusReasons, statusReasonFilter, selectedStatusReasons.join('|')])
+  }, [leadStatusesReady, status, selectedStatusConfigs.length, leadStatuses.length, showStatusReasons, statusReasonFilter, selectedStatusReasons.join('|')])
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -554,10 +564,10 @@ export default function LeadsPage() {
 
   const statusReasonCounts = useMemo(() => {
     const counts: Record<string, number> = {}
-    if (!status) return counts
+    if (!status.length) return counts
     for (const lead of leads) {
-      if (normalizedStatus(lead.status) !== status) continue
-      const reason = lead.statusReason || lt('without_reason')
+      if (!status.includes(normalizedStatus(lead.status))) continue
+      const reason = lead.statusReason || LEAD_NO_REASON
       counts[reason] = (counts[reason] || 0) + 1
     }
     return counts
@@ -612,6 +622,7 @@ export default function LeadsPage() {
     source,
     interest,
     temperature,
+    responsible,
     dateField,
     datePreset,
     createdFrom,
@@ -620,7 +631,7 @@ export default function LeadsPage() {
     viewMode,
     page: currentPage,
     sortConfig,
-  }), [staffScope, staffScopeOwner, search, status, statusReasonFilter, source, interest, temperature, dateField, datePreset, createdFrom, createdTo, quickFilter, viewMode, currentPage, sortConfig])
+  }), [staffScope, staffScopeOwner, search, status, statusReasonFilter, source, interest, temperature, responsible, dateField, datePreset, createdFrom, createdTo, quickFilter, viewMode, currentPage, sortConfig])
 
   const leadListHref = useMemo(() => buildLeadListHref(leadListState, staffScopeMetadata ? undefined : unvalidatedScopeQuery), [leadListState, staffScopeMetadata, unvalidatedScopeQuery])
 
@@ -824,9 +835,11 @@ export default function LeadsPage() {
   function leadSelectionDescription() {
     const parts: string[] = []
     if (quickFilter !== 'all') parts.push(lt(`quick_${quickFilter}`))
-    if (status) parts.push(leadStatusLabel(lang, status))
-    if (source) parts.push(sourceLabel(source))
-    if (interest) parts.push(interest)
+    if (status.length) parts.push(status.map(item => leadStatusLabel(lang, item)).join(", "))
+    if (source.length) parts.push(source.map(sourceLabel).join(", "))
+    if (interest.length) parts.push(interest.join(", "))
+    if (temperature.length) parts.push(temperature.map(item => leadTemperatureLabel(lang, item)).join(", "))
+    if (responsible.length) parts.push(responsible.map(id => employees.find(item => String(item.id) === id)?.name || id).join(", "))
     if (datePreset !== 'all') parts.push(`${lt(dateField === 'lastContact' ? 'date_field_last_contact' : 'date_field_created')} · ${lt(`period_${datePreset}`)}`)
     if (search.trim()) parts.push(`“${search.trim()}”`)
     const prefix = lang === 'uk' ? 'Фільтр' : lang === 'pl' ? 'Filtr' : 'Фильтр'
@@ -900,8 +913,8 @@ export default function LeadsPage() {
     const updated = await res.json()
     setLeadStatuses(current => current.map(status => status.id === item.id ? updated : status).sort((a, b) => a.order - b.order))
     if (patch.name && patch.name !== item.name) {
-      setLeads(current => current.map(lead => lead.status === item.name ? { ...lead, status: patch.name } : lead))
-      if (status === item.name) setStatus(patch.name)
+      setLeads(current => current.map(lead => lead.status.includes(item.name) ? { ...lead, status: patch.name } : lead))
+      setStatus(current => current.map(name => name === item.name ? patch.name : name))
     }
   }
 
@@ -954,7 +967,7 @@ export default function LeadsPage() {
         window.alert(data.error || lt('status_delete_failed'))
         return
       }
-      if (status === item.name) setStatus('')
+      setStatus(current => current.filter(name => name !== item.name))
     } finally {
       setDeletingStatusId(null)
     }
@@ -1324,7 +1337,9 @@ export default function LeadsPage() {
           .leads-page .lead-filter-status { grid-column: 2; grid-row: 1; }
           .leads-page .lead-filter-source { grid-column: 3; grid-row: 1; }
           .leads-page .lead-filter-interest { grid-column: 4; grid-row: 1; }
-          .leads-page .lead-staff-scope-control { grid-column: 2; grid-row: 2; }
+          .leads-page .lead-filter-temperature { grid-column: 1; grid-row: 2; }
+          .leads-page .lead-filter-responsible { grid-column: 2; grid-row: 2; }
+          .leads-page .lead-staff-scope-control { grid-column: 1 / span 2; grid-row: 3; }
           .leads-page .lead-columns-control { grid-column: 3; grid-row: 2; }
           .leads-page .lead-view-toggle { grid-column: 4; grid-row: 2; }
 
@@ -1351,6 +1366,8 @@ export default function LeadsPage() {
           .leads-page .lead-filter-status,
           .leads-page .lead-filter-source,
           .leads-page .lead-filter-interest,
+          .leads-page .lead-filter-temperature,
+          .leads-page .lead-filter-responsible,
           .leads-page .lead-staff-scope-control,
           .leads-page .lead-columns-control,
           .leads-page .lead-view-toggle {
@@ -1593,6 +1610,8 @@ export default function LeadsPage() {
         setSource={setSource}
         interest={interest}
         setInterest={setInterest}
+        responsible={responsible}
+        setResponsible={setResponsible}
         temperature={temperature}
         setTemperature={setTemperature}
         dateField={dateField}
@@ -1663,10 +1682,11 @@ export default function LeadsPage() {
             const colors = statusColors(item)
             const leadCount = statusCounts[item.name] || 0
             return (
-              <div className="lead-status-card" key={item.id || item.name} style={{ border: `1px solid ${status === item.name ? colors.color : 'var(--border)'}`, background: status === item.name ? colors.bg : 'var(--surface)', borderRadius: 8, padding: 10 }}>
+              <div className="lead-status-card" key={item.id || item.name} style={{ border: `1px solid ${status.includes(item.name) ? colors.color : 'var(--border)'}`, background: status.includes(item.name) ? colors.bg : 'var(--surface)', borderRadius: 8, padding: 10 }}>
                 <button
                   type="button"
-                  onClick={() => !editingStatuses && setStatus(current => current === item.name ? '' : item.name)}
+                  aria-pressed={status.includes(item.name)}
+                  onClick={() => !editingStatuses && setStatus(current => toggleFilterValue(current, item.name))}
                   style={{ width: '100%', textAlign: 'left', border: 'none', background: 'transparent', padding: 0, cursor: editingStatuses ? 'default' : 'pointer' }}
                 >
                   <div className="lead-status-count" style={{ color: colors.color, fontWeight: 800, fontSize: 18 }}>{leadCount}</div>
@@ -1747,8 +1767,8 @@ export default function LeadsPage() {
             <button
               key={item.value}
               type="button"
-              className={temperature === item.value ? 'btn btn-primary' : 'btn btn-secondary'}
-              onClick={() => setTemperature(current => current === item.value ? '' : item.value)}
+              className={temperature.includes(item.value) ? 'btn btn-primary' : 'btn btn-secondary'}
+              onClick={() => setTemperature(current => toggleFilterValue(current, item.value))}
               style={{ padding: '7px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
               <span style={{ width: 8, height: 8, borderRadius: 999, background: item.color }} />
@@ -1760,7 +1780,7 @@ export default function LeadsPage() {
         {showStatusReasons && (
           <div className="card" style={{ marginBottom: 12, padding: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', marginBottom: 8 }}>
-              <strong>{lt('reasons')}: {leadStatusLabel(lang, status)}</strong>
+              <strong>{lt('reasons')}: {status.map(item => leadStatusLabel(lang, item)).join(', ')}</strong>
               <button type="button" className="btn btn-secondary" style={{ padding: '5px 8px' }} onClick={() => setStatusReasonFilter('')}>{lt('all_reasons')}</button>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -1772,7 +1792,7 @@ export default function LeadsPage() {
                   onClick={() => setStatusReasonFilter(current => current === reason ? '' : reason)}
                   style={{ padding: '6px 10px' }}
                 >
-                  {reason} <span style={{ opacity: 0.78 }}>({statusReasonCounts[reason] || 0})</span>
+                  {reason === LEAD_NO_REASON ? lt('without_reason') : reason} <span style={{ opacity: 0.78 }}>({statusReasonCounts[reason] || 0})</span>
                 </button>
               ))}
             </div>
@@ -1781,18 +1801,11 @@ export default function LeadsPage() {
 
         <div className="lead-filter-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 1fr) 160px 160px 180px minmax(210px, auto) auto auto', gap: 10, marginBottom: 10 }}>
           <input className="input lead-filter-search" placeholder={`🔍 ${lt('search_placeholder')}`} value={search} onChange={e => setSearch(e.target.value)} />
-          <select className="select lead-filter-status" value={status} onChange={e => setStatus(e.target.value)}>
-            <option value="">{lt('all_statuses')}</option>
-            {statusNames.map(item => <option key={item} value={item}>{leadStatusLabel(lang, item)}</option>)}
-          </select>
-          <select className="select lead-filter-source" value={source} onChange={e => setSource(e.target.value)}>
-            <option value="">{lt('all_sources')}</option>
-            {leadSources.map(item => <option key={item.value} value={item.value}>{leadSourceOptionLabel(lang, item)}</option>)}
-          </select>
-          <select className="select lead-filter-interest" value={interest} onChange={e => setInterest(e.target.value)}>
-            <option value="">{lt('all_interests')}</option>
-            {leadInterests.map(item => <option key={item} value={item}>{item}</option>)}
-          </select>
+          <MultiSelectFilter className="lead-filter-status" label={lt('all_statuses')} options={statusNames.map(item => ({ value: item, label: leadStatusLabel(lang, item) }))} value={status} onChange={setStatus} lang={lang} />
+          <MultiSelectFilter className="lead-filter-source" label={lt('all_sources')} options={leadSources.map(item => ({ value: item.value, label: leadSourceOptionLabel(lang, item) }))} value={source} onChange={setSource} lang={lang} />
+          <MultiSelectFilter className="lead-filter-interest" label={lt('all_interests')} options={leadInterests.map(item => ({ value: item, label: item }))} value={interest} onChange={setInterest} lang={lang} />
+          <MultiSelectFilter className="lead-filter-temperature" label={lt('temperature')} options={LEAD_TEMPERATURES.map(item => ({ value: item.value, label: leadTemperatureLabel(lang, item.value) }))} value={temperature} onChange={setTemperature} lang={lang} />
+          <MultiSelectFilter className="lead-filter-responsible" label={lt('responsible')} options={employees.map(item => ({ value: String(item.id), label: item.name }))} value={responsible} onChange={setResponsible} lang={lang} />
           <div className="lead-staff-scope-control">
             <StaffScopeControl metadata={staffScopeMetadata} value={staffScope} onChange={setStaffScope} employees={employees} restricted={restrictedAccess} lang={lang} collapsedValueLabel />
           </div>
