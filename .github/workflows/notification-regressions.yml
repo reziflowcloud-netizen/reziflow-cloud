@@ -18,9 +18,6 @@ jobs:
           POSTGRES_DB: notifications_qa
         ports: ['5432/tcp']
         options: --health-cmd "pg_isready -U synthetic -d notifications_qa" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
-      NOTIFICATIONS_TEST_DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -33,4 +30,9 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx prisma generate
       - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
       - run: npm run test:notifications
+        env:
+          DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
+          NOTIFICATIONS_TEST_DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
