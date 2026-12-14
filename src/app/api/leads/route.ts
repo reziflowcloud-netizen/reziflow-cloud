@@ -1,6 +1,7 @@
 import { currentMetaUser, metaUnreadCounts } from '@/lib/metaMessages'
 import { dispatchAssignmentPush } from '@/lib/assignmentDelivery'
 import { NextRequest, NextResponse } from 'next/server'
+import { readLeadSelection } from '@/lib/leadFilterSelection'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
 import { normalizeLeadBody } from '@/lib/leads'
@@ -64,13 +65,13 @@ export async function GET(request: NextRequest) {
     if (error instanceof StaffScopeError) return NextResponse.json({ error: error.message }, { status: error.status })
     throw error
   }
-  const status = request.nextUrl.searchParams.get('status') || ''
-  const source = request.nextUrl.searchParams.get('source') || ''
+  const status = readLeadSelection(request.nextUrl.searchParams, 'status')
+  const source = readLeadSelection(request.nextUrl.searchParams, 'source')
   const listView = request.nextUrl.searchParams.get('view') === 'list'
 
   const where: any = applyEmployeeStaffScope(leadWhereForScope(scope, organizationId), staffScope)
-  if (status) where.status = status
-  if (source) where.source = source
+  if (status.length) where.status = { in: status }
+  if (source.length) where.source = { in: source }
 
   const leads = await (prisma as any).lead.findMany({
     where,
