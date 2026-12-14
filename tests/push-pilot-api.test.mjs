@@ -45,13 +45,35 @@ test('subscription API binds body to session, hides foreign devices, unsubscribe
   findMany:async({where})=>rows.filter(row=>row.userId===where.userId&&row.organizationId===where.organizationId).map(({id,deviceLabel})=>({id,deviceLabel})),
   deleteMany:async({where})=>{assert.equal(where.userId,1);assert.equal(where.organizationId,'own');rows.splice(0,1)},
  },notificationPreference:{upsert:async({where})=>assert.deepEqual(where.userId_organizationId,{userId:1,organizationId:'own'})}}
- db.$transaction=async run=>run(db)
+ db.$queryRawUnsafe=async(sql,...args)=>{
+  assert.equal(sql,'SELECT id FROM "User" WHERE id=$1 AND "organizationId"=$2 FOR UPDATE')
+  assert.deepEqual(args,[user.id,user.organizationId])
+  return [{id:user.id}]
+ }
+ db.$transaction=async(run,options)=>{
+  if(options)assert.equal(options.isolationLevel,'Serializable')
+  return run(db)
+ }
  const route=load('src/app/api/notifications/subscriptions/route.ts',{'@/lib/prisma':{prisma:db},'@/lib/notificationRequest':{authenticatedNotificationUser:async()=>user},'@/lib/pushSecurity':{endpointHash,encryptSubscription,pushConfigured:()=>true,pushUserAllowed,subscriptionAAD,validatePushSubscription}})
  const pair=createECDH('prime256v1');pair.generateKeys()
  const raw={endpoint:'https://fcm.googleapis.com/fcm/send/synthetic',keys:{p256dh:pair.getPublicKey().toString('base64url'),auth:randomBytes(16).toString('base64url')},userId:2,organizationId:'foreign'}
  const req=(method,body)=>new NextRequest('https://legalhubcrm.com/api/notifications/subscriptions',{method,...(body?{body:JSON.stringify(body)}:{})})
  assert.equal((await route.POST(req('POST',raw))).status,200)
  assert.equal(rows[0].userId,1);assert.equal(rows[0].organizationId,'own');assert.ok(!rows[0].encryptedSubscription.includes(raw.endpoint))
+ const saved={...rows[0]}
+ rows[0].userId=2
+ assert.equal((await route.POST(req('POST',raw))).status,409)
+ Object.assign(rows[0],saved)
+ rows[0].organizationId='foreign'
+ assert.equal((await route.POST(req('POST',raw))).status,409)
+ Object.assign(rows[0],saved)
+ const count=db.pushSubscription.count
+ db.pushSubscription.count=async({where})=>{assert.deepEqual(where,{userId:1,organizationId:'own',disabledAt:null});return 10}
+ assert.equal((await route.POST(req('POST',{...raw,endpoint:raw.endpoint+'-new'}))).status,409)
+ rows[0].disabledAt=new Date()
+ assert.equal((await route.POST(req('POST',raw))).status,409)
+ delete rows[0].disabledAt
+ db.pushSubscription.count=count
  assert.equal((await route.POST(req('POST',{...raw,endpoint:'https://127.0.0.1/secret'}))).status,400)
  const list=await(await route.GET(req('GET'))).json();assert.deepEqual(list.devices,[{id:'own-device',deviceLabel:'Desktop'}]);assert.ok(!JSON.stringify(list).includes('endpoint'))
  const originalId=user.id;user.id=0;assert.equal((await route.POST(req('POST',raw))).status,503);user.id=originalId

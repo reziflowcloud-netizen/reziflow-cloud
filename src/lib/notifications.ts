@@ -43,9 +43,11 @@ export async function listNotifications(user: any, cursor?: string | null, db: a
   if (resumeSince && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(resumeSince) || !Number.isFinite(Date.parse(resumeSince)) || new Date(resumeSince).toISOString() !== resumeSince)) throw new Error('Invalid resume boundary')
   let boundary = Prisma.empty
   if (cursor) {
-    const row = await db.notification.findFirst({ where: { id: cursor, organizationId: user.organizationId, userId: user.id }, select: { createdAt: true, id: true } })
+    const row = await db.notification.findFirst({ where: { id: cursor, organizationId: user.organizationId, userId: user.id }, select: { id: true } })
     if (!row) throw new Error('Invalid cursor')
-    boundary = Prisma.sql`AND (n."createdAt", n.id) < (${row.createdAt}, ${row.id})`
+    // Keep both tuple timestamps in PostgreSQL's native timestamp type. Binding
+    // a JavaScript Date here introduces a timestamptz/session-TimeZone conversion.
+    boundary = Prisma.sql`AND (n."createdAt", n.id) < (SELECT c."createdAt", c.id FROM "Notification" c WHERE c.id = ${row.id} AND c."organizationId" = ${user.organizationId} AND c."userId" = ${user.id})`
   }
   const ids = await db.$queryRaw(Prisma.sql`SELECT n.id FROM "Notification" n WHERE ${visibleNotificationSql(user)} ${boundary} ORDER BY n."createdAt" DESC, n.id DESC LIMIT 31`)
   const items = await db.notification.findMany({ where: { id: { in: ids.slice(0, 30).map((row: any) => row.id) }, organizationId: user.organizationId, userId: user.id }, select: { id: true, type: true, title: true, body: true, readAt: true, createdAt: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })
