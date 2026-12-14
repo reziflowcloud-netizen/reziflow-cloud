@@ -36,7 +36,7 @@ SSL Enforcement ранее непосредственно прочитан ка�
 
 ## Разделение ролей PostgreSQL
 
-Подготовлена [конкретная кандидатная матрица](security-preparation-20261214.md): CONNECT/USAGE, DML для текущих application tables, SELECT/INSERT для трёх append-only history tables, USAGE последовательностей, отсутствие доступа к migration metadata/DDL/администрированию и новым таблицам по умолчанию. Это консервативный кандидат, не сертифицированный окончательный minimum privilege.
+Подготовлена [конкретная кандидатная матрица](security-preparation-20261214.md): CONNECT/USAGE, DML для текущих application tables, SELECT/INSERT для трёх append-only history tables, USAGE последовательностей, отсутствие доступа к migration metadata/DDL/администрированию и новым таблицам по умолчанию. Это консервативный кандидат, не сертифицированный окончательный minimum privilege. [По каждой из 52 таблиц](runtime-grant-matrix.md) приведены фактически найденные model operations и кандидатные DML grants; raw/nested/dynamic paths явно оставлены для проверки.
 
 На disposable PostgreSQL18.6 временная ограниченная login-role прошла настоящий CRUD/row-lock/history/sequence тест; CREATE/ALTER/TRUNCATE/SET ROLE/миграционные таблицы и history UPDATE отклонены SQLSTATE42501. `ROLE_MATRIX_PASS application_tables=52`, 0 failed/skipped. Mandatory `restricted-role-qa.yml` повторяет это на PG17.12. Production roles/grants/credentials и Maintenance Runner не менялись.
 

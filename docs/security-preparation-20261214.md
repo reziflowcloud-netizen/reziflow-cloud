@@ -129,7 +129,7 @@ Therefore counts are **not available**, not zero, for every requested entity/cat
 
 Prepared query design: one repeatable-read read-only transaction, first checking expected role/database/TLS/read-only state, then a single aggregate UNION ALL for Lead, Client and Case with LEFT JOINs to User/Employee. No record IDs, names, email, phone, client identity or per-tenant breakdown in output. Only counts, with inactive and unassigned categories separate. User has no active flag; do not invent inactive-User findings. A same-tenant pair difference is a consistency review category, not automatically a security violation: access ownership and visible business responsibility can intentionally differ. Categories overlap and are not additive. NULL organization boundaries use IS DISTINCT FROM for cross-link checks.
 
-Resume only when the approved Direct endpoint is reachable or a separately verified/approved secure connection profile is available. Preserve timeouts, repeatable-read/read-only, aggregate-only output and no-repair scope. No new Production backup for this audit. Historical RESTORED_DATA_MISMATCH remains a separate deferred task.
+A further audit attempt requires new permission after the approved Direct endpoint is reachable or a separately verified/approved secure connection profile is available. Preserve timeouts, repeatable-read/read-only, aggregate-only output and no-repair scope. No new Production backup for this audit. Historical RESTORED_DATA_MISMATCH remains a separate deferred task.
 
 ## Separate PostgreSQL administration from application access
 
@@ -152,4 +152,6 @@ Preparation and future acceptance sequence:
 4. Inventory and independently review existing operational workflows that expect shared app/migration ownership, including Maintenance Runner assumptions about sequences. Do not modify the Runner in this task. Role separation can require a separate reviewed operational change before rollout.
 5. Prepare least-privilege credentials in the protected store and concrete environment change/rollback instructions for a later authorized release. Future cutover should be staged with connection recycling, existing-session drain, exact-head synthetic CI, runtime smoke and monitoring. Keep temporary rollback capability controlled; revoke old runtime access only after confirmed cutover and a reviewed recovery path.
 
-No roles, users, passwords, grants, ownership, database settings or environment variables were created/changed for this plan. Blockers are approved-target connectivity for the historical audit and unverified deployed-client/role inventory for the future switches; neither blocks the feature Draft PRs.
+No Production roles, users, passwords, grants, ownership, database settings or environment variables were created/changed for this plan. Blockers are approved-target connectivity for the historical audit and unverified deployed-client/role inventory for the future switches; neither blocks the feature Draft PRs.
+
+The [per-table source operation inventory](runtime-grant-matrix.md) lists all 52 current models, observed Prisma operations and candidate DML grants. Raw/nested/dynamic paths remain explicit review items; this is not executable Production GRANT SQL.
