@@ -1,5 +1,41 @@
 # Project State
 
+## Current development — 2026-12-14 (Draft only)
+
+Source baseline: origin/main `57549f8b32a09cdcb2c7d66a3a480f9706eb5599`.
+This is a development/preparation update; it does not reverify or change the
+historical Production rollout details below.
+
+- Lead multiselect: [Draft PR #32](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/32),
+  HEAD `de2b99dc3058b016e6c3725bc9c8e1e67370496a`; five categories, checkbox/card
+  synchronization, repeated URL keys, existing access/bulk/date semantics.
+  Local model/route tests 36/36, TypeScript/build PASS, browser matrix 54/54.
+  Exact-HEAD CI status is recorded in the final report after completion.
+- Notification baseline A/B: [Draft PR #31](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/31),
+  HEAD `116a878479b3f0c28b1d2cab267d99acf6d65472`; scoped native PostgreSQL
+  timestamp boundary and corrected subscription transaction fixture. Two
+  exact-HEAD workflows PASS, including 75 notification tests with no skips.
+- [Security preparation](docs/security-preparation-20261214.md): SSL Enforcement
+  observed OFF in the matched project's Dashboard; unchanged. Authorized
+  aggregate assignment audit blocked before SQL by approved Direct endpoint
+  DNS failure; counts UNKNOWN. No data repair, backup or connection fallback.
+  Administrative/application role separation is a plan only; no role/grant/
+  credential/environment changes.
+- **AI decision A only:** own ChatGPT/Claude accounts connect through one
+  Analytics API and MCP. No CRM AI chat/analyst UI, no OpenAI/Anthropic key
+  settings or CRM model API calls, including the future scope. Directory
+  publication for both providers is a later reviewed milestone. No provider
+  was connected and no CRM data was sent. See the
+  [canonical architecture](docs/legalhub-ai-analytics-architecture.md).
+- [Consolidated report and blockers](docs/development-report-20261214.md).
+  Keep each PR Draft. No merge/deploy, Production migration, PREFLIGHT/APPLY,
+  Production infrastructure/integration/environment or Maintenance Runner changes. PR #30 stays
+  unreleased. RESTORED_DATA_MISMATCH remains separately deferred without a new
+  Production backup. Do not retry the historical audit through an unapproved
+  endpoint or weaken TLS. Infrastructure blockers do not stop feature review.
+
+## Historical production rollout notes
+
 NOTIFICATIONS — PRODUCTION COMPLETE
 
 Development 12 completed on 2026-10-11. Application merge `4adbf2f3e73aa54c38ee7e84e2f4ca266e0454e2`, Production deployment `dpl_He27oNwevfbt1KDc4sB2XyjUV7uU` READY. This documentation follow-up records the verified rollout; application code is unchanged. Canonical evidence: [notifications-production-complete.md](docs/notifications-production-complete.md).
