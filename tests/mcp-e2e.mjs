@@ -15,6 +15,7 @@ import { mcpConsentReturn } from '../src/lib/mcpConsentReturn.ts'
 const target=new URL(process.env.ANALYTICS_QA_URL||'about:blank'),privateTarget=new URL(process.env.ANALYTICS_LEDGER_QA_URL||'about:blank')
 for(const url of [target,privateTarget]){assert.equal(url.hostname,'127.0.0.1');assert.ok(url.port&&url.port!=='5432');assert.equal(url.search+url.hash,'')}
 assert.equal(target.pathname,'/analytics_qa');assert.equal(privateTarget.pathname,'/analytics_release_qa')
+for(const [name,value] of Object.entries({connection_limit:'8',connect_timeout:'3',pool_timeout:'1',socket_timeout:'3',options:'-c statement_timeout=3000 -c lock_timeout=500'}))privateTarget.searchParams.set(name,value)
 const db=new PrismaClient({datasourceUrl:target.href}),ledger=new PrismaClient({datasourceUrl:privateTarget.href}),store=new McpPrivateStore(ledger,randomBytes(32).toString('base64'))
 process.env.JWT_SECRET=randomBytes(48).toString('base64url')
 let server;const browsers=[];test.after(async()=>{for(const context of browsers)await context.dispose();await new Promise(resolve=>server?.close(resolve));await db.$disconnect();await ledger.$disconnect()})

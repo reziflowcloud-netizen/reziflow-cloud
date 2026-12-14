@@ -15,6 +15,7 @@ function initialize(){
   // Draft supports disposable local storage only. Hosting requires a reviewed change.
   if(!['127.0.0.1','localhost'].includes(target.hostname)||target.port==='5432'||!target.pathname.endsWith('_qa'))throw new Error('Synthetic private store required')
   target.searchParams.set('connection_limit','8');target.searchParams.set('connect_timeout','3');target.searchParams.set('pool_timeout','1')
+  target.searchParams.set('socket_timeout','3');target.searchParams.set('options','-c statement_timeout=3000 -c lock_timeout=500')
   const ledger=new PrismaClient({datasourceUrl:target.href}),releases=new PostgresAnalyticsReleaseStore(ledger)
   return {store:new McpPrivateStore(ledger,key),analytics:createAnalyticsService(prisma,releases),assertSeparate:()=>releases.assertSeparateFrom(prisma)}
 }

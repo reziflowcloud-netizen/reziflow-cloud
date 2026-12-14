@@ -13,7 +13,9 @@ for(const [name,path] of [['DATABASE_URL','/analytics_qa'],['MCP_PRIVATE_DATABAS
 if(!process.env.JWT_SECRET)throw new Error('Existing synthetic CRM session secret required')
 const config=JSON.parse(readFileSync(process.env.MCP_SYNTHETIC_CONFIG_FILE||'.qa/mcp-synthetic.json','utf8'))
 const issuer=process.env.MCP_ISSUER||'http://127.0.0.1:3120'
-const crm=new PrismaClient({datasourceUrl:process.env.DATABASE_URL}),ledger=new PrismaClient({datasourceUrl:process.env.MCP_PRIVATE_DATABASE_URL+'?connection_limit=8&connect_timeout=3&pool_timeout=1'})
+const privateUrl=new URL(process.env.MCP_PRIVATE_DATABASE_URL)
+for(const [name,value] of Object.entries({connection_limit:'8',connect_timeout:'3',pool_timeout:'1',socket_timeout:'3',options:'-c statement_timeout=3000 -c lock_timeout=500'}))privateUrl.searchParams.set(name,value)
+const crm=new PrismaClient({datasourceUrl:process.env.DATABASE_URL}),ledger=new PrismaClient({datasourceUrl:privateUrl.href})
 const releases=new PostgresAnalyticsReleaseStore(ledger);await releases.assertSeparateFrom(crm)
 const {app}=createMcpApp({enabled:true,issuer,syntheticHttp:issuer.startsWith('http://127.0.0.1:'),clients:config.clients,cookieKeys:config.cookieKeys,jwks:config.jwks,store:new McpPrivateStore(ledger,config.privateKey),analytics:createAnalyticsService(crm,releases)})
 const port=Number(process.env.MCP_LISTEN_PORT||3120)
