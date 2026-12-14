@@ -2,6 +2,28 @@
 
 Base: `57549f8b32a09cdcb2c7d66a3a480f9706eb5599`. Draft preparation only; no Production changes.
 
+## Bulk completion follow-up
+
+The initial version missed an interface regression: browser snapshots contained
+arrays while the server parser accepted only strings and omitted employeeId in
+the filter rehydration. The earlier browser matrix did not exercise this path.
+This finding is corrected after integrating released notification main
+`1f0582d68b26b79753fcd56450b341fb36361889`.
+
+Server validation accepts legacy strings and current arrays (empty means no
+restriction), with at most 100 unique nonempty values, 2000 characters per value
+and 8000 per category. Responsible values are canonical positive int32 Employee
+IDs. Invalid shapes/duplicates/oversized values reject the whole transaction.
+All five predicates are rechecked with employeeId after scoped row/version locks.
+
+Local real PostgreSQL bulk suite: 7/7 PASS, including status and assignment with
+five multiselect categories, legacy strings, empty arrays, stale snapshots,
+restricted/foreign access, invalid responsible values, and zero partial changes.
+Real Chromium HTTP bulk: **53 found → select all → exclude one → confirm 52**,
+both status and Employee assignment PASS. Explicit request snapshots contain all
+five arrays, preserve the exclusion, and never rediscover later rows. This runs
+in the existing mandatory CI browser step alongside the 54-combination matrix.
+
 ## Behavior
 
 - Status, source, service/interest, Employee responsibility and temperature accept multiple values. OR within a category, AND across categories; an empty selection imposes no category restriction.
