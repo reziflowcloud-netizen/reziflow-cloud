@@ -1,157 +1,155 @@
-# Security preparation — 2026-12-14
+# Security readiness — 2026-12-14
 
-Production planning/read-only scope only. No Production Supabase setting, roles, grants, credentials, Vercel environment, Stripe/Meta/RAM/SL configuration or Maintenance Runner source was changed. No Production migration, PREFLIGHT/APPLY, backup, repair or deletion. A temporary restricted role was created, tested and removed only in disposable loopback `role_qa`.
+Released main: `3bfbb18f0af614d6849667308f046679eb95000e` (approved PR32).
+The only Production database operation in this cycle was the explicitly
+authorized, aggregate-only historical audit after the owner confirmed manual
+WARP connection. No enforcement, roles/grants, credentials, endpoint, Vercel
+environment, Maintenance Runner, Production migration, PREFLIGHT/APPLY or
+automatic rollback was changed/executed. PR30 remains unreleased.
 
-## Release follow-up: concrete SSL readiness
+## Actual Prisma TLS evidence
 
-Approved notification release: main `1f0582d68b26b79753fcd56450b341fb36361889`,
-Vercel `dpl_DCSJhJSQpfJkRYn7eqhy2SjsZrbT` READY. Actual project configuration
-reports Node **24.x**; the released lockfile/build uses Prisma **5.22.0**, Rust
-query engine and Next.js 14.2.35. The runtime Prisma constructor in
-`src/lib/prisma.ts` supplies no explicit TLS options, so its protected
-DATABASE_URL and packaged trust material are decisive. Those sensitive runtime
-values were not exported/decrypted in this task. There is no claim of verified
-runtime certificate checking based on a successful build or encrypted traffic.
+Released runtime is Node24.x, Prisma5.22.0 Rust engine, Next14.2.35. Product
+Prisma constructor uses DATABASE_URL; successful encryption/build alone does
+not establish CA or hostname validation. Actual Production URL/trust material
+was not exported or changed. Synthetic tests use the locked Prisma5.22 client,
+local PostgreSQL18.6 on Windows, and PostgreSQL17.12/Node24 on Linux CI.
 
-| Client / path | Required proof before enforcement | Present status |
-| --- | --- | --- |
-| Vercel Node24 / Prisma5.22 Linux runtime | Exact deployed engine/OpenSSL target; protected URL transport mode; packaged CA path relative to Prisma schema; valid cert succeeds, wrong CA/hostname and TLS-unavailable fail; cold/warm requests, transactions, reconnect under configured connection_limit | Versions/config source verified; protected TLS options and actual cert behavior unverified |
-| Runtime Transaction Pooler if configured | Confirm existing approved hostname/6543/session mode without changing it; driver-specific pooling flags/prepared-statement behavior; two TLS legs; pooling/retry/reconnect test with same Prisma engine | Actual mode must be inventoried; not inferred from region or another profile |
-| Approved Direct operator profile | Existing host/CA, libpq verify-full; DNS/TCP availability; exact role/database identity and aggregate pg_stat_ssl for its backend if separately authorized | CA present; latest psql attempt failed before SQL |
-| Previously approved Session Pooler profiles, if any | Inventory rather than invent URL; distinguish client TLS from pooler→DB TLS; CA/hostname failures; fresh connection after toggle | No fallback or profile substitution performed |
-| Notification scheduler/QStash/manual scheduler | HTTP→CRM path remains HTTPS; DB work occurs in Prisma runtime. Run bounded scheduled-candidate smoke in synthetic environment, including pool recycle | No scheduler settings or Production job manually changed |
-| Local tools, CI migration clients, reporting/backup consumers | Explicit owner and approved endpoint; client-specific strict CA/hostname configuration; permissions and reconnect; no secret values in evidence | Inventory/compatibility work remains before Production switch |
+`tests/setup-tls-fixtures.mjs` generates an isolated two-day CA, wrong CA and a
+server certificate with localhost SAN. `tests/prisma-tls-qa.mjs` exercises the
+real Rust connector with sslmode=require, sslaccept=strict and explicit sslcert.
 
-Driver configuration candidates must be tested with **5.22**, not copied from
-newer driver-adapter examples. Prisma's Rust-connector documentation describes
-`sslmode=require`, `sslaccept=strict` and `sslcert` certificate paths; libpq's
-`sslmode=verify-full`/`sslrootcert` are not interchangeable Prisma settings.
-The synthetic acceptance harness must exercise the actual Linux Prisma engine
-with a valid local certificate and negative wrong-host/wrong-CA/no-TLS controls,
-then the approved Pooler topology. Plaintext local role/analytics tests below
-do not certify TLS. See [Prisma connector SSL options](https://www.prisma.io/docs/orm/v6/overview/databases/postgresql).
-
-Before a future switch: record a private redacted client matrix, actual target
-and trust chain, capture safe connection/reconnect baseline, and prepare a
-reviewable environment/package change with rollback identifiers. Any runtime
-environment/deployment change, Production TLS probe beyond this audit, setting
-toggle or rollback needs separate permission. **Enforcement is not ready to
-enable yet.** The current task authorizes a plan, not those actions.
-
-Supabase documents both pooler legs and reconnect impact. A pooler's backend
-`pg_stat_ssl` row alone cannot prove client→pooler certificate validation;
-check both separately. [Pooler TLS explanation](https://supabase.com/kb/troubleshooting/pg_stat_ssl-shows-ssl-false-when-connecting-via-the-connection-pooler-59edc3).
-
-## Historical audit: one newly authorized attempt
-
-On 2026-12-14, local `Resolve-DnsName` returned A/AAAA data for the configured
-Direct hostname. CloudflareWARP service is Running; `warp-cli status` reports
-**Disconnected — Manual Disconnection**. No connect/disconnect, DNS, endpoint,
-routing or TLS configuration action was performed.
-
-One new psql attempt used the same protected Direct profile and CA, verify-full,
-5s connect, 10s statement, 1s lock and 22s process limits, read-only transaction
-and aggregate-only SQL. libpq returned DNS_UNAVAILABLE / exit2 **before a DB
-session or SQL**. The different DNS results are an unresolved client/resolver
-availability issue, not permission to pin an address or bypass verification.
-No second attempt was made. All Lead/Client/Case audit counts remain UNKNOWN.
-No rows, personal data or client IDs were retrieved. A further attempt requires
-new authorization; WARP/network changes remain prohibited by the current task.
-
-## Concrete candidate role matrix and synthetic evidence
-
-The guarded `tests/restricted-role-qa.mjs` accepts only loopback, a non-default
-port and database `/role_qa`. It creates a unique temporary login with no
-superuser/createdb/createrole/replication/bypassrls/inheritance, then removes it.
-No Production credentials are read and no Production role command can be
-reached from this test's accepted input.
-
-| Capability/object | Candidate runtime grant | Proof/limitation |
-| --- | --- | --- |
-| role_qa DB / public schema | CONNECT / USAGE | Real non-owner connection; no schema/object ownership |
-| LeadContactHistory, StatusHistory, CommentRevision | SELECT, INSERT | History insert succeeds; explicit UPDATE denied 42501. Cascading parent deletion does not require granting runtime history rewrite. |
-| Remaining 49 current application tables | SELECT, INSERT, UPDATE, DELETE | Concrete conservative capability envelope for CRUD/config/auth/notifications/integrations; not a claim that every operation is minimally necessary for every table. Reduce using endpoint inventory before release. |
-| public sequences | USAGE only | Employee/User autoincrement INSERT + RETURNING succeeds; no setval/ownership/migration privilege |
-| _prisma_migrations | None | SELECT denied 42501; schema changes remain controlled maintenance capability |
-| DDL/administration | None | CREATE TABLE/SCHEMA/ROLE, ALTER TABLE, TRUNCATE, SET ROLE to owner denied 42501 |
-| Future objects | None by default | A freshly owner-created table remains unreadable; future default privileges require explicit review |
-| Analytics CRM reader (future) | Only SELECT on Organization/User authorization fields and metric input columns of Lead/Client/Case/Service/Task | Separate from broad CRUD runtime; tests prove READ ONLY CRM transactions, but Production grants are not provisioned |
-| Analytics private ledger (future separate DB) | Release SELECT/INSERT; Quota SELECT/INSERT/UPDATE | No release UPDATE/DELETE/TRUNCATE or CRM access. Separate controlled quota-retention role. |
-
-The 52 application tables in the tested schema are enumerated from actual
-`public` tables excluding `_prisma_migrations`; the candidate is intentionally
-not applied to Supabase-managed schemas. Local PostgreSQL18.6 result:
-**ROLE_MATRIX_PASS application_tables=52**, zero failed/skipped. Mandatory
-`restricted-role-qa.yml` repeats it on disposable PostgreSQL17.12. Real tests
-include scoped CRUD, row-lock transaction, sequence allocation and history
-atomicity. They also show that role separation alone does **not** isolate tenant
-rows: existing API predicates remain mandatory. No RLS claim is made.
-
-Before Production approval: complete table/column/operation inventory for dynamic
-Prisma paths, reset tokens, scheduler/outbox, routing locks and organization
-deletion; run broader current route regressions using this login, review PUBLIC
-and default ACLs, schema exposure, functions/triggers and pool recycling. DB-wide
-TEMP/CONNECT defaults and managed-role memberships need separate inspection;
-the test does not certify their lockdown. Maintenance Runner assumptions about
-matching migration/application role and sequence ACLs remain a release dependency
-for a later separately reviewed change. Do not edit the Runner or widen runtime
-privileges to bypass it.
-
-## SSL Enforcement: observed OFF
-
-Authenticated Supabase Dashboard → the project whose Direct host matches the existing protected LegalHub maintenance configuration → Database → Settings → SSL configuration. **“Enforce SSL on incoming connections” has aria-checked=false** on 2026-12-14. No toggle/Save action was used. This is an observed setting, not an inference from a successful TLS connection.
-
-The connected Supabase MCP account exposes only Kitchen CRM, which is not the approved LegalHub target. Its database tools were not used for LegalHub SQL. The browser organization selector exposed the correct project; the selected project reference was compared locally with the protected configuration and matched. Do not publish private connection details or use the other project's credentials/settings.
-
-[Supabase SSL documentation](https://supabase.com/docs/guides/platform/ssl-enforcement), verified on this date, states that enforcement disconnects direct non-TLS connections and that toggling enforcement closes shared-pooler connections, requiring reconnect. HTTP APIs already use TLS. Verify-full validates both CA and hostname; enforcement alone does not prove a client verifies certificates.
-
-Safe future switching plan:
-
-1. Inventory CRM runtime Prisma connections, direct migration/operator paths, schedulers/workers and pooler clients from protected configuration, without publishing values. Current local maintenance profile uses applicationRole=postgres; its Direct URL has no explicit TLS parameter, while the profile provides a CA. Neither fact proves deployed Prisma TLS behavior. Vercel secrets were not retrieved/changed, so runtime compatibility is unverified.
-2. In an isolated environment, verify CA/hostname validation for every client version and connection mode, connection renewal/pooling, timeouts, transactions, scheduled jobs and safe retries. No non-TLS Production probe. Establish which settings Prisma actually honors; do not assume libpq flags configure Prisma's engine. No sslaccept=accept_invalid_certs or transport downgrade.
-3. Prepare concrete reviewed runtime configuration and separately authorized change window, rollback and monitors. Fix clients before enforcement. Keep application release and database security-setting change separately observable. Switching is not authorized by this report.
-4. During an authorized window, inspect active-client TLS coverage using a bounded read-only aggregate and confirm healthy runtime traffic. Toggle only after approval. Anticipate shared-pooler disconnects; monitor error/reconnect rate, latency, transaction retry behavior, login, lists, writes and scheduled tasks. Stop if required clients have not proved TLS compatibility.
-5. Rollback first restores compatible client configuration. Reverting the setting would itself reconnect shared-pooler clients and needs explicit operator authority; it must not be done automatically. Retain the prior configuration in the protected store.
-
-## Historical assignment audit: BLOCKED before SQL
-
-One bounded connection attempt used only the existing protected Production Direct configuration and configured CA: verify-full, 5-second connect timeout, read-only default, 10-second statement limit, 1-second lock timeout and 22-second process limit. No alternate host, DNS pin, certificate exception, pooler fallback or credential was introduced. The configured host failed DNS resolution (`DNS_UNAVAILABLE`, psql exit 2). No database session or audit query was established.
-
-Therefore counts are **not available**, not zero, for every requested entity/category:
-
-| Category | Lead | Client | Case |
-| --- | --- | --- | --- |
-| Total records / missing User owner / dangling User owner | Unknown | Unknown | Unknown |
-| assignedToId points to another organization | Unknown | Unknown | Unknown |
-| employeeId missing / dangling / foreign organization / inactive | Unknown | Not a field | Unknown |
-| Assigned Employee has missing User link / dangling User link / cross-tenant User link | Unknown | Not a field | Unknown |
-| Valid same-tenant Employee/User pair differs from assignedToId | Unknown | Not a field | Unknown |
-
-Prepared query design: one repeatable-read read-only transaction, first checking expected role/database/TLS/read-only state, then a single aggregate UNION ALL for Lead, Client and Case with LEFT JOINs to User/Employee. No record IDs, names, email, phone, client identity or per-tenant breakdown in output. Only counts, with inactive and unassigned categories separate. User has no active flag; do not invent inactive-User findings. A same-tenant pair difference is a consistency review category, not automatically a security violation: access ownership and visible business responsibility can intentionally differ. Categories overlap and are not additive. NULL organization boundaries use IS DISTINCT FROM for cross-link checks.
-
-A further audit attempt requires new permission after the approved Direct endpoint is reachable or a separately verified/approved secure connection profile is available. Preserve timeouts, repeatable-read/read-only, aggregate-only output and no-repair scope. No new Production backup for this audit. Historical RESTORED_DATA_MISMATCH remains a separate deferred task.
-
-## Separate PostgreSQL administration from application access
-
-Observed local protected profile names `postgres` as applicationRole. This is evidence about that profile, not an inspection of the current Vercel runtime role. Prepare a role/ownership inventory before choosing exact grants; do not silently change the Maintenance Runner's role assumptions.
-
-Target capability split (names illustrative, no DDL executed):
-
-| Role | Intended capability |
+| Synthetic control | Result |
 | --- | --- |
-| Migration/owner role | Own approved application objects, controlled DDL/migrations, restricted operator availability. No browser/runtime exposure. |
-| CRM runtime login | CONNECT to intended DB, USAGE on approved schema, explicit necessary DML/table and sequence permissions. No superuser, BYPASSRLS, CREATEROLE, CREATEDB, replication, schema/object ownership, unrestricted DDL, admin-role membership or SET ROLE escalation. |
-| Analytics runtime | Future separate aggregate read capability only; no CRM mutation, credentials, documents or unrestricted public schema access. v1 may use narrowly owned server metric queries with a dedicated credential; read-only transactions are defense in depth, not a substitute for grants. |
-| Aggregate publisher (optional future) | If aggregate-only storage is needed, private worker computes sanitized, tenant-labelled snapshots into a private schema. Analytics reader sees only those snapshots. Do not claim a security_invoker view can hide raw-table permissions while requiring them for execution. |
+| Correct CA + localhost SAN | Connect/query succeeds; pg_stat_ssl reports TLS |
+| Wrong CA | P1011, connection refused |
+| IP127.0.0.1 against localhost-only SAN | P1011, hostname mismatch refused |
+| TLS required against a plaintext-only server | Connection refused, no downgrade |
+| Cold disconnect/reconnect, warm pooled calls, transaction and six concurrent reads | PASS |
+| accept_invalid_certs with wrong CA/IP | Connects encrypted; demonstrates why this setting cannot prove identity |
 
-Preparation and future acceptance sequence:
+The permissive control is synthetic only. No Production trust exception or
+non-TLS probe was made. Linux CI run49398411894 passed; latest exact-head
+evidence is linked in the consolidated report. These tests establish engine
+behavior, not compatibility of undisclosed Production URLs or pooler topology.
+See [Prisma connector options](https://www.prisma.io/docs/orm/v6/overview/databases/postgresql).
+libpq verify-full/sslrootcert and Prisma Rust options are different interfaces;
+do not copy flags between them or assume newer driver-adapter behavior.
 
-1. Read-only inventory of object owners, schema/default ACLs, PUBLIC grants, functions/triggers and SECURITY DEFINER search_path, sequences, RLS/BYPASSRLS, connection roles/modes, extensions and schema exposure. Do not blanket-revoke shared Supabase roles or break managed schemas.
-2. Derive a grant matrix from actual Prisma queries and schema. Cover transactions, row locks, createMany/upsert, sequence allocation, notifications, auth/session/password-reset, scoped bulk and scheduled jobs. Restrict default privileges for the actual future object-creating role. Do not give the app migration permissions just to satisfy a build.
-3. Validate against disposable database with all existing migrations. Test normal operations, denied DDL/admin/schema access, sequence behavior, new-object grants, triggers, RLS and rollback. CRM uses custom JWT auth: auth.uid() cannot be assumed to scope direct Prisma sessions. If adding RLS later, set tenant context transaction-locally and prove pool reuse cannot leak context; current application predicates remain mandatory.
-4. Inventory and independently review existing operational workflows that expect shared app/migration ownership, including Maintenance Runner assumptions about sequences. Do not modify the Runner in this task. Role separation can require a separate reviewed operational change before rollout.
-5. Prepare least-privilege credentials in the protected store and concrete environment change/rollback instructions for a later authorized release. Future cutover should be staged with connection recycling, existing-session drain, exact-head synthetic CI, runtime smoke and monitoring. Keep temporary rollback capability controlled; revoke old runtime access only after confirmed cutover and a reviewed recovery path.
+## Existing-client compatibility and safe enforcement order
 
-No Production roles, users, passwords, grants, ownership, database settings or environment variables were created/changed for this plan. Blockers are approved-target connectivity for the historical audit and unverified deployed-client/role inventory for the future switches; neither blocks the feature Draft PRs.
+| Client/path | Evidence and remaining gate |
+| --- | --- |
+| Vercel Node24 / Prisma5.22 | Synthetic engine controls pass. Still verify protected deployed URL, exact Linux/OpenSSL target, packaged CA path, strict options and cold/warm requests in an approved non-Production equivalent. |
+| Actual configured Transaction/Session Pooler | Inventory the existing approved host/port/mode. Test strict client→pooler trust, pooler→DB TLS, pooling/prepared statements, connection_limit and reconnect; do not infer mode from another profile. |
+| Approved Direct operator/libpq | Authorized audit succeeded with existing CA/verify-full and TLS/read-only identity preconditions. No profile substitution. |
+| Notification workers/scheduler | DB work runs through CRM Prisma; synthetic notification handlers and limited-role bulk pass. Actual scheduler path after pool recycling still needs approved staging evidence. No Production schedule was manually invoked or changed. |
+| Maintenance Runner | Existing protected Direct profile and guard remain unchanged. Current identity check expects the old application role; role cutover would deliberately STOP until a separately reviewed Runner compatibility change exists. |
+| CI migration, import/export, backup/reporting/local clients | Owner must complete a private inventory of approved endpoint, driver/trust/version, reconnect and credential custody. Administrative clients remain separate from runtime. |
 
-The [per-table source operation inventory](runtime-grant-matrix.md) lists all 52 current models, observed Prisma operations and candidate DML grants. Raw/nested/dynamic paths remain explicit review items; this is not executable Production GRANT SQL.
+Concrete future sequence, requiring a separately approved change window:
+
+1. Complete the private client inventory above and establish strict TLS proofs
+   for each client on its existing approved topology. Keep secrets in the
+   protected store; record only hashes/versions/statuses. Stop if any client is unknown.
+2. Prepare reviewable trust packaging/URL changes and exact rollback identifiers
+   for each affected client. Fix/test clients before database enforcement.
+   Deployment or Vercel-environment changes are not authorized by this report.
+3. In an approved window, obtain one bounded aggregate active-client TLS coverage
+   check, then confirm normal login/list/write/notification latency and errors.
+   A backend pg_stat_ssl row alone does not prove client→pooler certificate checks.
+4. Only after explicit approval enable SSL Enforcement. Expect shared-pooler
+   reconnects; watch errors, reconnect latency, transaction retry behavior and
+   scheduled work. Keep role cutover in a separate window to attribute failures.
+5. On breach stop the rollout and involve the authorized operator. No automatic
+   rollback; restoring client configuration or reverting enforcement needs its
+   own authority and may cause further reconnects.
+
+Enforcement is **not ready to enable**: synthetic controls pass, actual client/
+pooler compatibility inventory is incomplete. See
+[Supabase pooler TLS explanation](https://supabase.com/kb/troubleshooting/pg_stat_ssl-shows-ssl-false-when-connecting-via-the-connection-pooler-59edc3).
+
+## Historical aggregate audit — PASS, one authorized attempt
+
+Owner explicitly confirmed: “Да, WARP подключён мной для этого аудита”. WARP
+was already Connected/healthy; it was not operated by the agent. Approved-host
+DNS and bounded TCP5432 prechecks passed. Exactly one read-only audit attempt
+then used the unchanged protected Direct endpoint, credentials and CA with
+verify-full, connect5s/statement10s/lock1s/process22s bounds. Expected database,
+role, TLS and read-only state were checked before the aggregate query.
+
+| Aggregate category | Lead | Client | Case |
+| --- | ---: | ---: | ---: |
+| Total | 1379 | 330 | 329 |
+| Missing assigned User owner | 518 | 295 | 278 |
+| Dangling assigned User | 0 | 0 | 0 |
+| Assigned User belongs to another organization | 0 | 0 | 0 |
+| Missing Employee | 522 | N/A | 258 |
+| Dangling Employee | 0 | N/A | 0 |
+| Employee belongs to another organization | 0 | N/A | 0 |
+| Inactive Employee | 0 | N/A | 0 |
+| Employee has no User link | 7 | N/A | 21 |
+| Employee User link dangling / foreign organization | 0 / 0 | N/A | 0 / 0 |
+| Valid same-tenant Employee/User pair differs from assignedToId | 0 | N/A | 2 |
+
+Only these unsegmented counts were returned: no IDs, tenant breakdown, names,
+contact details or client rows. Categories overlap and are not additive. Missing
+assignments/links and the two valid same-tenant pair differences are consistency
+categories, not automatic security violations. User has no active flag; no
+inactive-User finding was invented. No historical fixes, backup or extra attempt.
+Earlier DNS-failed attempts belong to earlier authorizations; this successful
+cycle supersedes their UNKNOWN result. Further Production audit needs new scope.
+
+## Restricted-role evidence and final candidate matrix
+
+The exact conservative matrix is versioned in
+[`tests/fixtures/runtime-role-profile.json`](../tests/fixtures/runtime-role-profile.json)
+and [runtime-grant-matrix.md](runtime-grant-matrix.md). The harness now rejects
+an unreviewed new table rather than automatically granting it privileges.
+
+| Role | Candidate rights / exclusions |
+| --- | --- |
+| Migration/owner | Controlled ownership/DDL/migrations; no browser/runtime exposure |
+| CRM runtime | CONNECT intended DB; USAGE public and required sequences; explicit CRUD on49 listed tables; direct SELECT/INSERT only on LeadContactHistory, StatusHistory, CommentRevision. No DDL, migration metadata, TRUNCATE, ownership, admin membership, SET ROLE elevation, superuser/CREATEDB/CREATEROLE/replication/BYPASSRLS. |
+| Analytics CRM reader | SELECT only on necessary User membership/session/org fields and eligible Lead/Client/Case/Service/Task metric columns. No password/contact/document/message/financial selection, no CRM mutation. Separate login required before hosted use. |
+| Private Analytics ledger | Release SELECT/INSERT, Quota SELECT/INSERT/UPDATE. Never UPDATE/DELETE/TRUNCATE released payloads; controlled retention must not permit recomputation. |
+| Private MCP runtime | Explicit artifact/connection/flag/quota lifecycle rights; Journal INSERT, sequence USAGE. No CRM DML or DDL; separate private database, encryption key and operator-controlled retention. |
+| Maintenance Runner/operator | Distinct protected admin profile; existing guards remain mandatory. No bypass or silent applicationRole edit. |
+
+Synthetic restricted-role harness proves an actual non-superuser LOGIN with
+all elevation flags false and SQLSTATE42501 denials. Tests cover User/Employee
+sequence-backed inserts/RETURNING, parameterized raw SQL/FOR UPDATE, history
+INSERT/read, main Lead/Client/Case/Task list handlers, Client/Task creation,
+notification list/read, current-tenant checks and actual Lead/Case bulk routes.
+Full nested suite:7/7, including1000-of12000 updates, snapshots, exclusion,
+rollback/refusal, concurrent confirmation, history/notification counts. Outer
+matrix suite:3/3 locally. Fixtures are synthetic; external push delivery and
+authenticated request context are replaced, actual handlers/services/SQL run.
+This is not a full browser/scheduler/import/export certification.
+
+Two concrete cutover blockers remain:
+
+- The existing Client DELETE handler explicitly deletes StatusHistory, and
+  Organization DELETE deletes protected history. Direct SI-only grants refuse
+  those calls. A real route regression confirms Client DELETE returns500 after
+  a synthetic Payment was already deleted, with Case/history still present.
+  The existing handler is not atomic. Do not deploy this role profile or widen
+  history grants as a workaround; separately review transactional deletion and
+  retention policy. No application fix is included in this preparation task.
+- Maintenance Runner's role-identity guard expects the previous protected
+  profile. A switch would fail closed. Runner modification was prohibited and
+  was not made. A separate reviewed compatibility release is required first.
+
+SI-only is direct-table protection, not tamper-proof retention: authorized
+parent deletion/FK cascades may remove history. RLS/tenant predicates remain
+necessary; this role is not database row isolation. PUBLIC/TEMP/default ACL and
+managed schemas need actual deployment inventory. The conservative49-table
+CRUD envelope favors compatibility and is not certified least privilege.
+
+Future cutover order: resolve deletion/retention and Runner blockers; complete
+auth/reset/import/export/scheduler/sequence-admin coverage; inventory owners and
+PUBLIC/default privileges; review exact GRANT SQL and protected identities;
+provision/test only in an authorized staging window; separately approve runtime
+credential/deployment rotation; observe reconnects/read/write/background work;
+retain prior protected configuration for operator-controlled recovery. Never
+run runtime Prisma migrations or auto-escalate on a permission error.

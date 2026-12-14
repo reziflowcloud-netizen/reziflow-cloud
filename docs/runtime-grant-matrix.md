@@ -1,6 +1,32 @@
-# Runtime grants — concrete source inventory
+# Runtime grants — fixed candidate profile and source inventory
 
-Source: released main `1f0582d68b26b79753fcd56450b341fb36361889`, all 52 Prisma models.
+Source: released main `3bfbb18f0af614d6849667308f046679eb95000e`, all 52 Prisma models.
+
+Final conservative **candidate**, not authorized Production GRANT SQL:
+[`runtime-role-profile.json`](../tests/fixtures/runtime-role-profile.json)
+explicitly lists49 CRUD tables and3 direct SELECT/INSERT-only history tables.
+Every listed table has SELECT; required public sequences have USAGE (nextval/
+currval), not UPDATE/setval. No migration metadata, DDL, TRUNCATE, ownership,
+admin membership or role elevation. Tests fail when the application-table set
+differs from this fixed list. This prevents silently granting future tables.
+
+Actual restricted-login tests now cover main CRM list/create handlers, raw SQL,
+sequence-backed inserts/RETURNING, notifications, history and Lead/Case bulk
+transactions through1000 records. This profile remains a conservative capability
+envelope, not certified least privilege or an exhaustive endpoint certification.
+Source-derived reductions below are evidence for future review, **not** the
+rights actually granted by the harness. No Production privileges were changed.
+
+**Cutover is blocked:** the actual Client DELETE handler needs StatusHistory
+DELETE and can partially delete Payment before failing; Organization DELETE
+also calls history DELETE. Direct SI protection is retained. Parent/FK cascades
+mean SI is not tamper-proof retention. Maintenance Runner's existing identity
+guard also expects the old protected application role. Resolve deletion/
+retention/atomicity and Runner compatibility in separately reviewed work before
+any switch; do not broaden history privileges to make a smoke test pass.
+
+Final role split, Analytics column/read requirements, private ledger/MCP rights,
+client inventory and cutover sequence: [security preparation](security-preparation-20261214.md).
 
 This is a reviewable operation inventory, not executable GRANT SQL or a certified
 least-privilege profile. Explicit model calls below were extracted from `src`;
@@ -8,9 +34,8 @@ raw SQL, indirect/dynamic model access, nested writes, cascades and database
 functions require separate manual mapping. Missing calls never imply unused
 tables. Mutations with WHERE/RETURNING need SELECT on referenced columns too.
 
-The disposable role smoke tests the conservative capability envelope described
-in [security preparation](security-preparation-20261214.md), not every endpoint
-against these reduced grants. Production roles/grants/credentials are unchanged.
+The disposable role tests the fixed conservative capability envelope described
+above, not every endpoint against these reduced grants. Production roles/grants/credentials are unchanged.
 Do not apply this table automatically or widen grants when an inventory gap is
 found. Before cutover, map columns and run real API/bulk/scheduler/auth tests as
 the candidate login.

@@ -72,6 +72,18 @@ test('disposable PostgreSQL application capability matrix: normal DML and denied
     assert.ok(await app.task.count({where:{organizationId:org.id}}))
     const history=await app.leadContactHistory.findMany({where:{organizationId:org.id,leadId:lead.id}});assert.equal(history.length,1)
     const seen=await send('notifications',{method:'PATCH',body:{all:true}});assert.equal(seen.status,200)
+    // Expose an actual cutover blocker rather than granting history DELETE.
+    // This existing handler deletes children before the protected history call.
+    const linked=await app.case.create({data:{organizationId:org.id,clientId:created.body.id,status:'Synthetic'}})
+    await app.statusHistory.create({data:{caseId:linked.id,toStatus:'Synthetic',changedBy:'Synthetic'}})
+    await app.payment.create({data:{caseId:linked.id,amount:1}})
+    const oldError=console.error;let refused
+    try{console.error=()=>{};refused=await send('clients/[id]',{method:'DELETE',params:{id:created.body.id}})}finally{console.error=oldError}
+    assert.equal(refused.status,500);assert.match(refused.body.error,/permission denied.*StatusHistory/is)
+    assert.equal(await app.statusHistory.count({where:{caseId:linked.id}}),1)
+    assert.equal(await app.case.count({where:{id:linked.id}}),1)
+    assert.equal(await app.payment.count({where:{caseId:linked.id}}),0,'Existing delete handler is not atomic; cutover must remain blocked')
+    t.diagnostic('CUTOVER_BLOCKER_CONFIRMED history DELETE denied; existing Client deletion can partially remove child rows; no grants widened')
   })
   await t.test('full lead/case endpoint and bulk regressions use restricted PostgreSQL identity',()=>{
     const childEnv={...process.env,LEAD_ASSIGNMENT_QA_URL:appUrl.href,LEAD_ASSIGNMENT_QA_RESTRICTED_ROLE:'1'}

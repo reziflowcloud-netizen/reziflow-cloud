@@ -1,6 +1,6 @@
 # LegalHub AI Analytics — decision A
 
-Status: accepted decision A, 2026-12-14. [Draft PR #34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34) now implements the internal Analytics MVP subset from released main. Its catalog/strict closed-month schemas, read-only CRM SQL and separate immutable-release ledger are exercised only with artificial data/disposable PostgreSQL. There is still no public Analytics/MCP endpoint, provider/account connection, OAuth registration, customer-data transfer or Production provisioning. The public API/OAuth/directory sections below remain a future implementation plan. User decision excludes any future embedded CRM AI chat/analyst UI or provider-key settings.
+Status: accepted decision A, 2026-12-14. [Draft PR #34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34) implements Analytics v2 on released multiselect main. Nine creation-cohort and four explicitly named frozen current-inventory metrics share one immutable organization bundle, with joint month/outside-window suppression and unchanged k=5. [Dependent Draft PR #35](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/35) implements disabled synthetic MCP Streamable HTTP, OAuth/PKCE, consent, live org/user grants, revocation and minimal connection administration. Real HTTP/SDK tests use only artificial data and private disposable storage. No public Production MCP endpoint, actual hosted ChatGPT/Claude connection, customer-data transfer or Production provisioning occurred. Directory work remains future reviewed scope. User decision excludes any future embedded CRM AI chat/analyst UI or provider-key settings.
 
 ## Product boundary
 
@@ -12,14 +12,16 @@ No embedded CRM AI chat, provider API-key settings, model picker, prompt editor 
 flowchart LR
   C[Organization's ChatGPT account] -->|OAuth / MCP| M[LegalHub remote MCP]
   A[Organization's Claude account] -->|OAuth / MCP| M
-  M --> P[Shared authorization and Analytics API v1]
+  M --> P[Shared authorization and Analytics service v2]
   P --> Q[Fixed server metrics / bounded read queries]
   Q --> D[(Tenant-scoped CRM data)]
   P --> S[Aggregate privacy and output validation]
   S --> M
 ```
 
-The MCP adapter only validates tool schemas and maps calls to the shared analytics service. Business definitions, access checks, privacy filtering and query budgets live in that service, so they cannot diverge by provider. Deploying a public endpoint later requires separate implementation and release authorization.
+The MCP adapter validates tool schemas/OAuth grants and maps calls to the shared analytics service. Business definitions, access checks, privacy filtering and query budgets live in that service. The unified Analytics API currently is an internal service contract, not another public HTTP surface. Public hosting requires a reviewed adaptation and separate release authorization. [Implemented MCP and first synthetic vendor connection plan](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/codex/mcp-20261214/docs/legalhub-mcp.md).
+
+The catalogue below is historical planning, not a claim that every proposed metric exists. The implemented13-metric catalogue and privacy v2 are defined by PR34; Lead contacts, finance, staff ranking and arbitrary dimensions remain backlog. Inventory is frozen at release asOf and is never labeled an organization snapshot of the requested month. Small-organization usefulness is limited by whole-family suppression; no privacy threshold was lowered.
 
 ## Repository evidence and metric catalogue
 
