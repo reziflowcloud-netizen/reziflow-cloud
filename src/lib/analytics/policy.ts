@@ -1,13 +1,17 @@
 import { warsawTimestamp } from '../warsawDateTime.ts'
 
-export const METRICS = ['leads_created','leads_by_source','leads_by_status','lead_conversion','clients_created','cases_active','documents_ready','tasks_open','tasks_overdue'] as const
+export const MONTHLY_METRICS = ['leads_created','leads_by_source','leads_by_status','lead_conversion','clients_created','cases_active','documents_ready','tasks_open','tasks_overdue'] as const
+export const CURRENT_METRICS = ['current_cases_active','current_documents_ready','current_tasks_open','current_tasks_overdue'] as const
+export const METRICS = [...MONTHLY_METRICS,...CURRENT_METRICS] as const
+export type MonthlyMetric = typeof MONTHLY_METRICS[number]
 export type Metric = typeof METRICS[number]
-export const SOURCES = ['manual','instagram','facebook','quiz','target','website','other'] as const
+export const SOURCES = ['manual','instagram','facebook','quiz','target','website','facebook_lead_ads','instagram_lead_ads','meta_lead_ads_unknown','other'] as const
 export const STATUSES = ['new','contact','qualified','warming','ready','rejected','converted','other'] as const
 export const ANALYTICS_CATALOG = Object.freeze(METRICS.map(id => Object.freeze({ id,
-  unit: id.includes('_by_') ? 'distribution' : ['lead_conversion','documents_ready'].includes(id) ? 'ratio' : 'count',
-  period: 'one_closed_calendar_month', timezone: 'Europe/Warsaw', minimumCell: 5,
-  population: id.startsWith('cases') || id==='documents_ready' ? 'cases_created_in_month; active=existing_CRM_case_status_policy; current_frozen_state'
+  unit: id.includes('_by_') ? 'distribution' : ['lead_conversion','documents_ready','current_documents_ready'].includes(id) ? 'ratio' : 'count',
+  period: id.startsWith('current_')?'inventory_at_organization_release':'one_closed_calendar_month', timezone: 'Europe/Warsaw', minimumCell: 5,
+  population: id.startsWith('current_') ? 'all_records_existing_at_immutable_organization_release;not_historical_organization_state'
+    : id.startsWith('cases') || id==='documents_ready' ? 'cases_created_in_month; active=existing_CRM_case_status_policy; current_frozen_state'
     : id.startsWith('tasks') ? 'tasks_created_in_month; open=status_not_done; overdue=dueDate_before_asOf'
     : id==='lead_conversion' ? 'leads_created_in_month; converted=valid_same_tenant_client_and_convertedAt_by_asOf'
     : 'records_created_in_month; current_frozen_state',

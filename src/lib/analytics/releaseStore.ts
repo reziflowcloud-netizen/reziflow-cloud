@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client'
-import { AnalyticsError, type Metric, type Result } from './policy.ts'
-export type AnalyticsSnapshot={version:'1';asOf:string;metrics:Record<Metric,Result>}
+import { AnalyticsError } from './policy.ts'
+import type { AnalyticsBundle } from './bundle.ts'
+export type AnalyticsSnapshot=AnalyticsBundle
 export interface AnalyticsReleaseStore {
   assertSeparateFrom(crm:PrismaClient):Promise<void>
   // Required durable, atomic, immutable release and shared per-org/user budgets.
@@ -38,6 +39,8 @@ export class PostgresAnalyticsReleaseStore implements AnalyticsReleaseStore {
       const [existing]=await tx.$queryRaw<{payload:AnalyticsSnapshot}[]>`
         SELECT payload FROM analytics_private."Release" WHERE organization=${org} AND month=${month}`
       if(existing)return existing.payload
+      const [legacy]=await tx.$queryRaw<{present:boolean}[]>`SELECT EXISTS (SELECT 1 FROM analytics_private."Release" WHERE organization=${org}) AS present`
+      if(legacy?.present)throw new AnalyticsError(409,'PRIVACY_REVIEW_REQUIRED')
       const snapshot=await create()
       await tx.$executeRaw`INSERT INTO analytics_private."Release" (organization,month,payload) VALUES (${org},${month},${JSON.stringify(snapshot)}::jsonb)`
       return snapshot

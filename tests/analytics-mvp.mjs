@@ -80,7 +80,7 @@ test('analytics real PostgreSQL: isolation, definitions, privacy, frozen release
     const next=createAnalyticsService(db,new PostgresAnalyticsReleaseStore(ledger),()=>new Date('2026-12-15T12:00Z'))
     assert.deepEqual(await next.query(owner,{month:'2026-11',metric:'summary'}),response)
     assert.equal((await next.query(owner,{month:'2026-11',metric:'leads_created'})).metrics.leads_created.value,20)
-    const [rows]=await ledger.$queryRaw`SELECT count(*)::int AS n FROM analytics_private."Release" WHERE organization=${a.id} AND month='2026-11'`
+    const [rows]=await ledger.$queryRaw`SELECT count(*)::int AS n FROM analytics_private."Release" WHERE organization=${a.id} AND month='organization-v2'`
     assert.equal(rows.n,1)
     await assert.rejects(createAnalyticsService(db,new PostgresAnalyticsReleaseStore(db),()=>now).query(owner,{month:'2026-11',metric:'summary'}),errors('SEPARATE_LEDGER_REQUIRED'))
   })
@@ -103,6 +103,40 @@ test('analytics real PostgreSQL: isolation, definitions, privacy, frozen release
         const result=await metricSnapshot(tx,empty.id,period.from,period.to,now)
         assert.equal(result.metrics.leads_created.value,5)
       })
+    }
+  })
+  await t.test('Meta sources, inventory versus cohort, subtraction guards and no release refresh',async()=>{
+    const organization=await org(),user=await actor(organization.id),customer=await db.client.create({data:{organizationId:organization.id,firstName:'Synthetic',lastName:'Only',createdAt:at}})
+    for(const source of ['facebook_lead_ads','instagram_lead_ads','meta_lead_ads_unknown'])await db.lead.createMany({data:Array.from({length:5},()=>({organizationId:organization.id,createdAt:at,status:'Новый',source}))})
+    for(const createdAt of [at,new Date('2026-10-10Z'),new Date('2025-01-01Z')]){
+      await db.case.createMany({data:Array.from({length:5},()=>({organizationId:organization.id,clientId:customer.id,createdAt,status:'В работе',documentsReady:true}))})
+      await db.task.createMany({data:Array.from({length:5},()=>({organizationId:organization.id,createdAt,title:'Synthetic',status:'todo',dueDate:at}))})
+    }
+    const report=await service.query(user,{month:'2026-11',metric:'summary'})
+    for(const source of ['facebook_lead_ads','instagram_lead_ads','meta_lead_ads_unknown'])assert.equal(report.metrics.leads_by_source.value[source],5)
+    assert.equal(report.metrics.cases_active.value,5);assert.equal(report.metrics.current_cases_active.value,15)
+    assert.equal(report.metrics.tasks_overdue.value,5);assert.equal(report.metrics.current_tasks_overdue.value,15)
+    assert.match(report.populations.current,/frozen_inventory/)
+    await db.task.create({data:{organizationId:organization.id,title:'Later',createdAt:at,status:'todo',dueDate:at}})
+    const october=await service.query(user,{month:'2026-10',metric:'summary'})
+    assert.equal(october.asOf,report.asOf);assert.equal(october.metrics.current_tasks_overdue.value,15)
+    assert.equal(october.metrics.tasks_overdue.value,5)
+    await assert.rejects(createAnalyticsService(db,store,()=>new Date('2027-01-10Z')).query(user,{month:'2026-12',metric:'summary'}),errors('RELEASE_PERIOD_UNAVAILABLE'))
+    const guarded=await org(),guardUser=await actor(guarded.id)
+    for(const [createdAt,n] of [[at,5],[new Date('2026-10-10Z'),1],[new Date('2025-01-01Z'),4]])await db.task.createMany({data:Array.from({length:n},()=>({organizationId:guarded.id,createdAt,status:'todo',dueDate:at,title:'Synthetic'}))})
+    for(const month of ['2026-11','2026-10']){
+      const result=await service.query(guardUser,{month,metric:'summary'})
+      for(const id of ['tasks_open','tasks_overdue','current_tasks_open','current_tasks_overdue'])assert.equal(result.metrics[id].state,'suppressed')
+    }
+    const legacy=await org(),legacyUser=await actor(legacy.id)
+    await ledger.$executeRaw`INSERT INTO analytics_private."Release" (organization,month,payload) VALUES (${legacy.id},'2026-11','{}'::jsonb)`
+    await assert.rejects(service.query(legacyUser,{month:'2026-11',metric:'summary'}),errors('PRIVACY_REVIEW_REQUIRED'))
+  })
+  await t.test('small organization utility: threshold remains five including complements',async()=>{
+    for(const [n,split,expected] of [[0,false,'zero'],[1,false,'suppressed'],[4,false,'suppressed'],[5,false,'value'],[5,true,'suppressed'],[10,true,'value']]){
+      const organization=await org(),user=await actor(organization.id)
+      if(n)await db.lead.createMany({data:Array.from({length:n},(_,i)=>({organizationId:organization.id,createdAt:at,status:'Новый',source:split&&i<n/2?'website':'manual'}))})
+      assert.equal((await service.query(user,{month:'2026-11',metric:'summary'})).metrics.leads_created.state,expected)
     }
   })
   await t.test('shared quota and parallel release admission',async()=>{

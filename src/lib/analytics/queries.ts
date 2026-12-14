@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { CASE_CLOSED_MARKERS } from '../caseI18n.ts'
-import { METRICS, SOURCES, STATUSES, numeric, suppressed, unavailable, unsafeCells, type Metric, type Result } from './policy.ts'
+import { MONTHLY_METRICS as METRICS, SOURCES, STATUSES, numeric, suppressed, unavailable, unsafeCells, type MonthlyMetric as Metric, type Result } from './policy.ts'
 
 export async function metricSnapshot(tx:Prisma.TransactionClient,org:string,from:Date,to:Date,asOf:Date) {
   // No identifier, expression, SQL, filter, label or tenant comes from model input.

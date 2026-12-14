@@ -1,6 +1,6 @@
 # Analytics MVP — internal service, no public endpoint
 
-Base: released notification main `1f0582d68b26b79753fcd56450b341fb36361889`.
+Base: released multiselect main `3bfbb18f0af614d6849667308f046679eb95000e`.
 Implements decision A from PR #33. No CRM AI chat/UI, provider-key settings,
 model calls, OAuth connection or public Analytics/MCP route is added. No module
 is wired to Production requests. Only synthetic/disposable databases were used.
@@ -32,9 +32,9 @@ explicitly and independently of the PostgreSQL session timezone.
 These are frozen current-state cohort summaries, not reconstructed historical
 workflow snapshots. No finance or staff ranking/dimension is implemented.
 
-Privacy policy v1 suppresses an entire family if any nonzero hidden atomic cell
-is below 5: Lead source × status × converted, Case active × ready, Task open ×
-overdue. Client counts check same-month Lead-origin and other-client groups.
+Privacy policy v2 suppresses an entire family if any nonzero hidden atomic cell
+is below 5: Lead source × status × converted per month, Case creation bucket × active × ready, Task creation bucket × open ×
+overdue. Creation buckets cover all twelve months plus the outside-window remainder. Client counts check same-month Lead-origin and other-client groups.
 This covers complements as well as exposed groups; requesting a sibling metric
 cannot recover the suppressed small complement by subtraction. Empty count is
 `zero:0`; a ratio/distribution with no denominator is `unavailable:null`;
@@ -47,7 +47,7 @@ All metrics are computed together in a bounded repeatable-read, READ ONLY CRM
 transaction (3s per statement, 8s transaction). The release store uses a separate
 private database, checks database identity differs from CRM, serializes
 per-organization admission (500ms lock timeout) and persists one immutable
-monthly payload. It shares 30/user/minute and 120/org/minute quotas across
+organization payload containing all twelve monthly cohorts and current inventory at one asOf. It shares 30/user/minute and 120/org/minute quotas across
 instances. Overload/timeout fails closed, without raw DB error details. There
 is no process-local cache fallback or eviction/recomputation path. Factory
 failure rolls back the ledger admission/release transaction.
@@ -74,3 +74,31 @@ concurrent release admission, DST and UTC/Warsaw/New York sessions. CRM SQL
 instrumentation confirms only reads/transaction configuration during analytics.
 Synthetic response example is saved as `.qa/analytics-response.json`; a sanitized
 committed copy accompanies this document. No CRM writes or Production setup.
+
+## Inventory, release composition and utility review (2026-12-14)
+
+`current_cases_active`, `current_documents_ready`, `current_tasks_open`, and
+`current_tasks_overdue` cover all eligible records existing at release asOf,
+including records created before the twelve-month window and this month.
+The original nine metrics remain creation-cohort metrics. Neither is a historical
+organization snapshot. Inventory is frozen at first release, not a live dashboard.
+Meta Lead Ads uses three fixed safe source codes: facebook_lead_ads,
+instagram_lead_ads, meta_lead_ads_unknown; custom source labels remain other.
+
+Privacy review: a total minus monthly cohorts could expose the outside-window
+remainder or an individual month. One joint immutable organization bundle and
+family-wide suppression over month × state atoms (including outside) close this
+specific difference path. A hidden 1 in October suppresses November and total
+task outputs too. New metrics/epochs, cross-family joins, auxiliary information
+and real-data deployment still require independent privacy review. There is no
+automatic refresh, re-release or version migration. Existing legacy releases
+block creation with PRIVACY_REVIEW_REQUIRED; newly entering months absent from
+the frozen bundle return RELEASE_PERIOD_UNAVAILABLE. Existing values remain frozen.
+
+Synthetic small-organization utility: 0 uniform Leads returns zero; 1 or 4
+returns suppressed; 5 uniform returns 5; 5 split across sources returns
+suppressed; 10 split 5+5 returns 10. Consequently many small organizations will
+receive little useful detail. This is a material MVP limitation, explicitly
+retained: k=5 is unchanged and no optional disclosure toggle exists. A more
+useful future privacy model needs separate approval and a joint reconstruction
+review, not simply longer periods or lower thresholds.
