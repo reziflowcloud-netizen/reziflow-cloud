@@ -41,6 +41,11 @@ Review-only [owner grant procedure](../scripts/security/cleanup-role-profile.sql
 
 The transaction-local organization setting cannot persist through pooling. It is
 an internal application context, not a substitute for request authorization.
+PUBLIC has no table privileges; policies additionally require the exact runtime/
+worker current_user. Literal role-name predicates avoid shared-role OID dependencies
+in public-schema dump/restore. They do not authorize any other login or inherited
+member identity. The Runner accepts only a separately pinned closed policy contract;
+arbitrary public policies remain blocked.
 Worker verifies actual current/session role, no privileged flags or memberships
 and forbidden CRM/outbox capabilities before reading work. Standalone Node24
 entry `scripts/document-cleanup-worker.mjs` defaults disabled, requires an explicit

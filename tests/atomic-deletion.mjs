@@ -125,6 +125,7 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
     // Exactly the reviewed profile, rendered only with generated safe identifiers.
     const sql=readFileSync(new URL('../scripts/security/cleanup-role-profile.sql',import.meta.url),'utf8')
       .replaceAll(':"runtime_role"','"'+role+'"').replaceAll(':"worker_role"','"'+workerRole+'"')
+      .replaceAll(":'runtime_role'","'"+role+"'").replaceAll(":'worker_role'","'"+workerRole+"'")
       .replace(/^\s*--.*$/gm,'')
     for(const statement of sql.split(';').map(x=>x.trim()).filter(Boolean))await db.$executeRawUnsafe(statement)
     const workerUrl=new URL(target);workerUrl.username=workerRole;workerUrl.password='synthetic-only';worker=new PrismaClient({datasourceUrl:workerUrl.href})
