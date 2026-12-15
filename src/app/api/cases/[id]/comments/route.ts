@@ -3,7 +3,8 @@ import { getOrganizationId, getUser } from '@/lib/auth'
 import { createCaseComment } from '@/lib/caseCommentWrite'
 import { caseCommentErrorResponse, readCaseCommentBody } from '@/lib/caseCommentRequest'
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {

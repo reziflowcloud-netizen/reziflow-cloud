@@ -168,7 +168,8 @@ async function syncFixedImportantDateTasks(organizationId: string, caseRecord: a
   }, db)
 }
 
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
@@ -219,7 +220,8 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
@@ -311,10 +313,10 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     const expected = legacy ? existing.updatedAt : new Date(body.expectedUpdatedAt)
     if (Number.isNaN(expected.getTime())) return NextResponse.json({ error: 'Invalid version' }, { status: 400 })
     if (expected.getTime() !== existing.updatedAt.getTime()) return NextResponse.json({ error: 'CASE_CONFLICT' }, { status: 409 })
-    if (baseData.serviceId && !await prisma.service.findFirst({ where: { id: baseData.serviceId, organizationId } })) {
+    if (baseData.serviceId && !(await prisma.service.findFirst({ where: { id: baseData.serviceId, organizationId } }))) {
       return NextResponse.json({ error: 'Invalid service' }, { status: 400 })
     }
-    if (employeeId && !await prisma.employee.findFirst({ where: { id: employeeId, organizationId } })) {
+    if (employeeId && !(await prisma.employee.findFirst({ where: { id: employeeId, organizationId } }))) {
       return NextResponse.json({ error: 'Invalid employee' }, { status: 400 })
     }
     const customValues = body.customFieldValues
@@ -391,7 +393,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   }
 }
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)

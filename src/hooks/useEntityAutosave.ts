@@ -15,7 +15,7 @@ export function useEntityAutosave(
   const router = useRouter()
   const current = useRef({ write, hasOtherDrafts, leaveMessage })
   current.current = { write, hasOtherDrafts, leaveMessage }
-  const ref = useRef<EntityAutosave>()
+  const ref = useRef<EntityAutosave | undefined>(undefined)
   if (!ref.current) ref.current = new EntityAutosave((patch, version) => current.current.write(patch, version), () => render(n => n + 1), allowed)
   const barrier = useRef(false)
   const engine = ref.current

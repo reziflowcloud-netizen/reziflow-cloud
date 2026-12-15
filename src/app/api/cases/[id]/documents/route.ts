@@ -63,7 +63,8 @@ async function uploadDropboxCopy(args: {
   }
 }
 
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
@@ -80,17 +81,18 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
   }
 }
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
-    const scopedCase = await findScopedCase(params.id, organizationId, {
-        id: true,
-        caseNumber: true,
-        organization: { select: { name: true, settings: true } },
-        client: { select: { firstName: true, lastName: true, phone: true } },
-    })
-    if (!scopedCase) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const scopedCase = await findScopedCase(params.id, organizationId, {
+      id: true,
+      caseNumber: true,
+      organization: { select: { name: true, settings: true } },
+      client: { select: { firstName: true, lastName: true, phone: true } },
+  })
+  if (!scopedCase) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   try {
     const contentType = req.headers.get('content-type') || ''
     if (contentType.includes('multipart/form-data')) {

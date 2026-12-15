@@ -2,7 +2,7 @@
 import { useEffect, type RefObject } from 'react'
 // Called only for the rendered conversation pane. Overview and failed loads have
 // no snapshot. Never compute a watermark from a later server query or wall clock.
-export function useMetaMessageAck(ref: RefObject<HTMLElement>, leadId: string, snapshot: string | null, active = true) {
+export function useMetaMessageAck(ref: RefObject<HTMLElement | null>, leadId: string, snapshot: string | null, active = true) {
  useEffect(() => {
   const element = ref.current
   if (!element || !snapshot || !active) return

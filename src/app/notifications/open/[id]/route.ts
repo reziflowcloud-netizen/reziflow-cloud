@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic'
 function redirectInsideApp(path: string) {
   return new NextResponse(null, { status: 307, headers: { Location: path, 'Cache-Control': 'private, no-store' } })
 }
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await authenticatedNotificationUser()
   if (!user) {
     return redirectInsideApp('/login?' + new URLSearchParams({ next: `/notifications/open/${params.id}` }))

@@ -1,0 +1,49 @@
+name: Framework security and actual CRM browser regression
+on:
+  pull_request:
+    branches: [main]
+    paths: ['src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','.github/workflows/framework-readiness.yml']
+permissions:
+  contents: read
+jobs:
+  framework:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: lead_assignment_qa
+        ports: ['5432/tcp']
+        options: --health-cmd "pg_isready -U synthetic -d lead_assignment_qa" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm audit --audit-level=low
+      - run: npx prisma generate
+      - name: Disposable PostgreSQL route regressions
+        env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+        run: node tests/lead-assignment-qa/run.mjs
+      - run: npm run build
+      - name: No private files in deployed function traces or standalone output
+        run: node tests/framework-artifacts.mjs
+      - name: Notification scheduler compatibility after separating the CLI adapter
+        run: node --test tests/notification-qstash.test.mjs tests/notification-org-schedule-rollout.test.mjs tests/notification-organization-opt-in.test.mjs tests/notification-scheduled-phase3b.test.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Actual login, authenticated pages, profile refresh and isolation
+        env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+        run: node tests/framework-upgrade-browser.mjs
