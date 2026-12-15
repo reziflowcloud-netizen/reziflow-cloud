@@ -2,19 +2,25 @@ import type {NextApiRequest,NextApiResponse} from 'next'
 import {mcpHostingConfig} from './hostingConfig.mjs'
 import {mcpRuntime} from './runtime'
 import {createMcpApp} from './server.mjs'
+import {createHmac} from 'node:crypto'
+import {isIP} from 'node:net'
 // Request object identity can be marked only here, never by a supplied header.
 const ingress=new WeakSet<object>()
+const scopes=new WeakMap<object,string>()
 let application:ReturnType<typeof createMcpApp>|undefined
 export async function hostedMcpHandler(req:NextApiRequest,res:NextApiResponse){
   try{
     const config=mcpHostingConfig()
     if(!config){res.status(404).end();return}
     if(req.headers.host!==config.host||(!config.localQa&&(process.env.VERCEL!=='1'||req.headers['x-forwarded-proto']!=='https'))||(req.headers['x-forwarded-host']&&req.headers['x-forwarded-host']!==config.host)){res.status(403).end();return}
+    const candidate=config.localQa?req.socket.remoteAddress:String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim()
+    const ip=candidate&&isIP(candidate)?candidate:'unknown',quotaKey=createHmac('sha256',Buffer.from(config.privateKey,'base64')).update('legalhub-ingress-quota-v1').digest()
+    scopes.set(req,createHmac('sha256',quotaKey).update(ip).digest('hex'))
     delete req.headers.forwarded;delete req.headers['x-legalhub-proxy'];delete req.headers['x-forwarded-for']
     req.headers['x-forwarded-host']=config.host;req.headers['x-forwarded-proto']=config.localQa?'http':'https'
     ingress.add(req)
     const runtime=await mcpRuntime()
-    application??=createMcpApp({enabled:true,issuer:config.issuer,pathPrefix:'/api/legalhub',syntheticHttp:config.localQa,clients:config.manifest.clients,cookieKeys:config.cookieKeys,jwks:config.jwks,store:runtime.store,analytics:runtime.analytics,ingressGuard:(r:object)=>ingress.has(r)})
+    application??=createMcpApp({enabled:true,issuer:config.issuer,pathPrefix:'/api/legalhub',syntheticHttp:config.localQa,clients:config.manifest.clients,cookieKeys:config.cookieKeys,jwks:config.jwks,store:runtime.store,analytics:runtime.analytics,trustedProxySecret:undefined,ingressGuard:(r:object)=>ingress.has(r),ingressScope:(r:object)=>scopes.get(r)})
     await new Promise<void>(resolve=>{res.once('finish',resolve);res.once('close',resolve);application!.app(req,res)})
   }catch{if(!res.headersSent)res.status(503).json({error:'MCP_UNAVAILABLE'});else res.end()}
 }

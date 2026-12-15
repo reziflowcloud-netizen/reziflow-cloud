@@ -33,6 +33,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx prisma generate
       - run: npx tsc --noEmit
+      - name: Artifact substitution and offline privacy review controls
+        run: node --test tests/mcp-artifact-binding.mjs tests/analytics-refresh-review.mjs
       - name: Configure explicit disposable database targets
         env:
           ANALYTICS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/analytics_qa
@@ -41,7 +43,7 @@ jobs:
           echo "ANALYTICS_QA_URL=$ANALYTICS_QA_URL" >> "$GITHUB_ENV"
           echo "ANALYTICS_LEDGER_QA_URL=$ANALYTICS_LEDGER_QA_URL" >> "$GITHUB_ENV"
       - run: node tests/setup-analytics.mjs
-      - run: node --test tests/analytics-mvp.mjs
+      - run: node --test tests/analytics-mvp.mjs tests/analytics-pins.mjs
       - run: node tests/setup-mcp.mjs
       - name: Install Chromium for actual consent form and callback regression
         run: npx playwright install --with-deps chromium
@@ -53,3 +55,7 @@ jobs:
         run: node --test tests/mcp-work-control.mjs
       - name: Build with integration disabled and unreachable synthetic fallback URL
         run: npm run build
+      - name: No private files in deployed function artifacts
+        run: node tests/framework-artifacts.mjs
+      - name: New hosted adapter with actual CRM password login, strict SQL roles, immutable pins and restart
+        run: node tests/mcp-hosting.mjs

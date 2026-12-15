@@ -17,6 +17,7 @@ try{
     'CREATE TABLE IF NOT EXISTS mcp_private."Organization" (organization text PRIMARY KEY,enabled boolean NOT NULL DEFAULT false,consent_actor int,consent_version text,consent_reference text,consent_at timestamptz)',
     'CREATE TABLE IF NOT EXISTS mcp_private."Connection" (id text PRIMARY KEY,organization text NOT NULL,actor int NOT NULL,session int NOT NULL,client text NOT NULL,revoked boolean NOT NULL DEFAULT false,created timestamptz NOT NULL DEFAULT now(),expires timestamptz NOT NULL DEFAULT (now()+interval \'1 hour\'))',
     'CREATE INDEX IF NOT EXISTS connection_owner ON mcp_private."Connection" (organization,actor,created)',
+    'CREATE TABLE IF NOT EXISTS mcp_private."ControlAudit" (id bigserial PRIMARY KEY,organization text NOT NULL,actor int NOT NULL,kind text NOT NULL CHECK(kind IN (\'org_enabled\',\'org_disabled\',\'connection_revoked\')),connection text,policy_version text,reference text,created timestamptz NOT NULL DEFAULT now())',
     'CREATE TABLE IF NOT EXISTS mcp_private."Quota" (scope text NOT NULL,minute timestamptz NOT NULL,count int NOT NULL,PRIMARY KEY(scope,minute))',
     'CREATE TABLE IF NOT EXISTS mcp_private."Journal" (id bigserial PRIMARY KEY,connection text NOT NULL,tool text NOT NULL CHECK(tool IN (\'analytics_catalog\',\'analytics_summary\',\'transport\')),outcome text NOT NULL CHECK(outcome IN (\'allowed\',\'denied\')),created timestamptz NOT NULL DEFAULT now())',
   ])await db.$executeRawUnsafe(sql)

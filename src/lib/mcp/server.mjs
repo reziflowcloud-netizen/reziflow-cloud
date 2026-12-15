@@ -11,8 +11,9 @@ const html=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 const safeEqual=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
 const principalOf=row=>({id:row.actor,organizationId:row.organization,sessionVersion:row.session})
 
-// Dedicated server; no Next.js MCP route, production wiring or model requests.
-export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/** @type {any[]} */([]),cookieKeys,jwks,store,analytics,trustedProxySecret,pathPrefix='',ingressGuard}){
+// Node OAuth core: dedicated synthetic server and the default-disabled hosted
+// adapter share all authorization checks. There are no provider model requests.
+export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/** @type {any[]} */([]),cookieKeys,jwks,store,analytics,trustedProxySecret,pathPrefix='',ingressGuard,ingressScope}){
   const app=express();app.disable('x-powered-by')
   if(!enabled){app.use((_req,res)=>res.sendStatus(404));return {app}}
   const base=new URL(issuer)
@@ -30,7 +31,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     if(req.headers.host!==base.host||req.headers.origin&&req.headers.origin!==origin)return res.sendStatus(403)
     if(ingressGuard&&!ingressGuard(req))return res.sendStatus(403)
     if(trustedProxySecret&&(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!safeEqual(req.headers['x-legalhub-proxy'],trustedProxySecret)||req.headers['x-forwarded-proto']!=='https'||req.headers['x-forwarded-host']!==base.host))return res.sendStatus(403)
-    try{await store.quota('ingress:'+issuer+':'+req.socket.remoteAddress,240);next()}catch(error){res.status(error.status===429?429:503).json({error:'REQUEST_UNAVAILABLE'})}
+    try{await store.quota('ingress:'+issuer+':'+(ingressScope?ingressScope(req):req.socket.remoteAddress),240);next()}catch(error){res.status(error.status===429?429:503).json({error:'REQUEST_UNAVAILABLE'})}
   })
   // MCP OAuth clients commonly request offline_access without OIDC's prompt
   // parameter. This server ALWAYS presents explicit consent. Require that
@@ -61,6 +62,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     renderError:(ctx,_out,error)=>{ctx.status=error.statusCode||400;ctx.type='text';ctx.body='OAuth request rejected'},
   })
   // Never emit provider error objects, request URLs, headers, tokens or body logs.
+  provider.silent=true
   provider.on('server_error',()=>{})
   provider.on('error',()=>{})
   // Forwarded headers are trusted only after the loopback + secret guard above.
