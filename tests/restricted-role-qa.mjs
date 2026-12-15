@@ -22,8 +22,8 @@ test('disposable PostgreSQL application capability matrix: normal DML and denied
   // tables have SELECT/INSERT only. This is a conservative test profile, not a
   // claim that every granted DML operation is needed by every endpoint.
   const tables=await root.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'_prisma_migrations'`
-  assert.deepEqual(tables.map(row=>row.tablename).sort(),[...profile.crud,...profile.directSelectInsertOnly].sort(),'Unreviewed table requires matrix review')
-  for(const {tablename} of tables){assert.match(tablename,/^[A-Za-z][A-Za-z0-9_]*$/);const grants=profile.directSelectInsertOnly.includes(tablename)?'SELECT,INSERT':'SELECT,INSERT,UPDATE,DELETE';await root.$executeRawUnsafe(`GRANT ${grants} ON TABLE public."${tablename}" TO "${role}"`)}
+  assert.deepEqual(tables.map(row=>row.tablename).sort(),[...profile.crud,...profile.directSelectInsertOnly,...profile.reservedNoAccess].sort(),'Unreviewed table requires matrix review')
+  for(const {tablename} of tables){if(profile.reservedNoAccess.includes(tablename))continue;assert.match(tablename,/^[A-Za-z][A-Za-z0-9_]*$/);const grants=profile.directSelectInsertOnly.includes(tablename)?'SELECT,INSERT':'SELECT,INSERT,UPDATE,DELETE';await root.$executeRawUnsafe(`GRANT ${grants} ON TABLE public."${tablename}" TO "${role}"`)}
   await root.$executeRawUnsafe(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO "${role}"`)
   const appUrl=new URL(target);appUrl.username=role;appUrl.password='synthetic-role-qa-only'
   app=new PrismaClient({datasourceUrl:appUrl.href})
@@ -72,18 +72,18 @@ test('disposable PostgreSQL application capability matrix: normal DML and denied
     assert.ok(await app.task.count({where:{organizationId:org.id}}))
     const history=await app.leadContactHistory.findMany({where:{organizationId:org.id,leadId:lead.id}});assert.equal(history.length,1)
     const seen=await send('notifications',{method:'PATCH',body:{all:true}});assert.equal(seen.status,200)
-    // Expose an actual cutover blocker rather than granting history DELETE.
-    // This existing handler deletes children before the protected history call.
+    // Parent deletion preserves the established FK-cascade policy; direct history
+    // DELETE remains denied. Fileless deletion requires no outbox privileges.
     const linked=await app.case.create({data:{organizationId:org.id,clientId:created.body.id,status:'Synthetic'}})
     await app.statusHistory.create({data:{caseId:linked.id,toStatus:'Synthetic',changedBy:'Synthetic'}})
     await app.payment.create({data:{caseId:linked.id,amount:1}})
-    const oldError=console.error;let refused
-    try{console.error=()=>{};refused=await send('clients/[id]',{method:'DELETE',params:{id:created.body.id}})}finally{console.error=oldError}
-    assert.equal(refused.status,500);assert.match(refused.body.error,/permission denied.*StatusHistory/is)
-    assert.equal(await app.statusHistory.count({where:{caseId:linked.id}}),1)
-    assert.equal(await app.case.count({where:{id:linked.id}}),1)
-    assert.equal(await app.payment.count({where:{caseId:linked.id}}),0,'Existing delete handler is not atomic; cutover must remain blocked')
-    t.diagnostic('CUTOVER_BLOCKER_CONFIRMED history DELETE denied; existing Client deletion can partially remove child rows; no grants widened')
+    const deleted=await send('clients/[id]',{method:'DELETE',params:{id:created.body.id}})
+    assert.equal(deleted.status,200,JSON.stringify(deleted.body))
+    assert.equal(await app.statusHistory.count({where:{caseId:linked.id}}),0)
+    assert.equal(await app.case.count({where:{id:linked.id}}),0)
+    assert.equal(await app.payment.count({where:{caseId:linked.id}}),0)
+    await assert.rejects(app.$queryRawUnsafe('SELECT * FROM public."DocumentCleanupJob"'),error=>error.code==='P2010'&&error.meta?.code==='42501')
+    t.diagnostic('ATOMIC_DELETE_PASS existing history cascades; no direct history DELETE or blanket outbox grants')
   })
   await t.test('full lead/case endpoint and bulk regressions use restricted PostgreSQL identity',()=>{
     const childEnv={...process.env,LEAD_ASSIGNMENT_QA_URL:appUrl.href,LEAD_ASSIGNMENT_QA_RESTRICTED_ROLE:'1'}

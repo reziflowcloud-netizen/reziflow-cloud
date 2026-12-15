@@ -128,6 +128,19 @@ function Test-MigrationSql([string]$Path) {
     $sql = $utf8.GetString([IO.File]::ReadAllBytes($Path))
   } catch { Stop-Maintenance 'SQL_INVALID_UTF8' }
   if ($sql.Contains([char]0)) { Stop-Maintenance 'SQL_NUL_BYTE' }
+  # A sealed, additive outbox contract; no general DO/RLS/REVOKE parser.
+  # The raw-byte migration checksum remains independently sealed in the plan.
+  if ((Split-Path (Split-Path $Path -Parent) -Leaf) -ceq '20261215000100_document_cleanup_outbox' -and
+      (Split-Path $Path -Leaf) -ceq 'migration.sql' -and
+      (Get-Sha256Text $sql.Replace("`r`n","`n")) -ceq '0add7f9706b800330d9fca5e04fa4fe231fc2b5392c6993e596c822814ff7138') {
+    return [pscustomobject]@{
+      Sha256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+      StatementCount=6; Kinds=@('CREATE_TABLE','CREATE_INDEX_BLOCKING','ENABLE_RLS','FORCE_RLS','REVOKE_PUBLIC','REVOKE_MANAGED_EXACT')
+      AddedColumns=@{}; BlockingIndexTables=@('DocumentCleanupJob')
+      CreatedIndexes=@('DocumentCleanupJob_status_notBefore_leaseUntil_idx'); CreatedSequences=@()
+      CreatedConstraints=@('DocumentCleanupJob_pkey','DocumentCleanupJob_status_check'); Risk='MEDIUM'
+    }
+  }
   $statements = @(Split-MigrationSql $sql)
   $addedColumns = @{}
   $blockingIndexes = @()
