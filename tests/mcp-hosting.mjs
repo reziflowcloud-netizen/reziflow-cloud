@@ -33,7 +33,10 @@ try{
   await db.$executeRawUnsafe(`GRANT CONNECT ON DATABASE analytics_qa TO "${readerRole}"`)
   await ledger.$executeRawUnsafe(`GRANT CONNECT ON DATABASE hosting_private_qa TO "${privateRole}"`)
   await ledger.$executeRawUnsafe(`GRANT CONNECT ON DATABASE hosting_private_qa TO "${publisherRole}"`)
+  const legacyRls=JSON.parse(readFileSync('tests/fixtures/crm-rls-baseline.json','utf8'))
+  for(const name of legacyRls.tables){assert.match(name,/^[A-Za-z_][A-Za-z0-9_]*$/);await db.$executeRawUnsafe('ALTER TABLE public."'+name+'" ENABLE ROW LEVEL SECURITY')}
   psql(target,'scripts/security/mcp-crm-reader.sql','reader_role='+readerRole)
+  psql(target,'scripts/security/crm-analytics-reader-rls-profile.sql','reader_role='+readerRole)
   psql(privateTarget,'scripts/security/mcp-private-store.sql',['runtime_role='+privateRole,'publisher_role='+publisherRole])
   const readerUrl=new URL(target);readerUrl.username=readerRole;readerUrl.password='synthetic-only'
   const privateUrl=new URL(privateTarget);privateUrl.username=privateRole;privateUrl.password='synthetic-only'
@@ -127,6 +130,7 @@ try{
   await stop();await reader?.$disconnect();await privateApp?.$disconnect();await publisher?.$disconnect();await ledger?.$disconnect()
   for(const id of orgs)await db.organization.delete({where:{id}})
   if(ledger)await db.$executeRawUnsafe('DROP DATABASE hosting_private_qa')
+  for(const table of ['Organization','User','Lead','Client','Case','Service','Task'])await db.$executeRawUnsafe('DROP POLICY IF EXISTS legalhub_reader_v1 ON public."'+table+'"')
   for(const name of roles){await db.$executeRawUnsafe(`DROP OWNED BY "${name}"`);await db.$executeRawUnsafe(`DROP ROLE "${name}"`)}
   await db.$disconnect()
 }
