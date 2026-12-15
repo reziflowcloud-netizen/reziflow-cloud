@@ -145,10 +145,18 @@ test('analytics real PostgreSQL: isolation, definitions, privacy, frozen release
     assert.ok(results.some(result=>result.status==='fulfilled'))
     const rows=await ledger.$queryRaw`SELECT count(*)::int AS n FROM analytics_private."Release" WHERE organization=${organization.id}`
     assert.equal(rows[0].n,1)
-    for(let i=0;i<30;i++){try{await service.query(user,{month:'2026-11',metric:'summary'})}catch(error){assert.equal(error.code,'RATE_LIMITED')}}
+    let admitted=results.filter(result=>result.status==='fulfilled').length
+    for(let i=0;i<30;i++){try{await service.query(user,{month:'2026-11',metric:'summary'});admitted++}catch(error){assert.equal(error.code,'RATE_LIMITED')}}
+    const actorScope='actor:'+organization.id+':'+user.id
+    const buckets=await ledger.$queryRaw`SELECT count FROM analytics_private."Quota" WHERE scope=${actorScope}`
+    assert.ok(buckets.every(row=>row.count<=30))
+    assert.equal(buckets.reduce((sum,row)=>sum+row.count,0),admitted)
+    // Real database minute boundaries may occur during the request loop. Seed
+    // only this disposable actor's current/next bucket for deterministic denial.
+    await ledger.$executeRaw`INSERT INTO analytics_private."Quota" (scope,minute,count) SELECT ${actorScope},date_trunc('minute',statement_timestamp())+n*interval '1 minute',30 FROM generate_series(0,1) n ON CONFLICT(scope,minute) DO UPDATE SET count=excluded.count`
     await assert.rejects(service.query(user,{month:'2026-11',metric:'summary'}),errors('RATE_LIMITED'))
     const another=await actor(organization.id,'admin')
-    await ledger.$executeRaw`UPDATE analytics_private."Quota" SET count=120 WHERE scope=${'org:'+organization.id}`
+    await ledger.$executeRaw`INSERT INTO analytics_private."Quota" (scope,minute,count) SELECT ${'org:'+organization.id},date_trunc('minute',statement_timestamp())+n*interval '1 minute',120 FROM generate_series(0,1) n ON CONFLICT(scope,minute) DO UPDATE SET count=excluded.count`
     await assert.rejects(service.query(another,{month:'2026-11',metric:'summary'}),errors('RATE_LIMITED'))
   })
   await mkdir('.qa',{recursive:true});await writeFile('.qa/analytics-response.json',JSON.stringify(response,null,2))
