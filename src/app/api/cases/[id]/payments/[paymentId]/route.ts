@@ -17,8 +17,9 @@ async function recalcTotalPaid(caseId: string) {
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string; paymentId: string } }
+  props: { params: Promise<{ id: string; paymentId: string }> }
 ) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
@@ -53,8 +54,9 @@ export async function PATCH(
 
 export async function DELETE(
   _: NextRequest,
-  { params }: { params: { id: string; paymentId: string } }
+  props: { params: Promise<{ id: string; paymentId: string }> }
 ) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)

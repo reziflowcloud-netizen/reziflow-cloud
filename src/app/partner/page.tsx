@@ -1,5 +1,6 @@
 import PartnerPortalClient from './PartnerPortalClient'
 
-export default function PartnerPage({ searchParams }: { searchParams?: { code?: string, token?: string } }) {
+export default async function PartnerPage(props: { searchParams?: Promise<{ code?: string, token?: string }> }) {
+  const searchParams = await props.searchParams;
   return <PartnerPortalClient code={searchParams?.code} token={searchParams?.token} />
 }

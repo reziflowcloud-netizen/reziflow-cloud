@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  // Public approved CA only; no environment/TLS policy is changed by packaging.
+  outputFileTracingIncludes: { '/*': ['./certs/supabase-prod-ca-2021.pem'] },
   poweredByHeader: false,
   async headers() {
     const cspReportOnly = [

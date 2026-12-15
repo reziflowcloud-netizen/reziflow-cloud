@@ -1,0 +1,416 @@
+{
+  "run": "15242bee",
+  "syntheticOnly": true,
+  "provenance": "server_private_PostgreSQL_Journal_not_browser_claim",
+  "source": "Private PostgreSQL Journal and safe fixed-field ingress events, exported from operator stop receipt; credentials, tokens, cookies, request URLs and bodies excluded",
+  "startedAt": "2026-12-15T12:54:01.469Z",
+  "hardDeadline": "2026-12-15T18:54:01.469Z",
+  "truncated": false,
+  "organizations": [
+    {
+      "alias": "A",
+      "expectedLeads": 10,
+      "enabled": false,
+      "releasedLeads": {
+        "state": "value",
+        "value": 10
+      }
+    },
+    {
+      "alias": "B",
+      "expectedLeads": 5,
+      "enabled": false,
+      "releasedLeads": {
+        "state": "value",
+        "value": 5
+      }
+    }
+  ],
+  "grants": [
+    {
+      "ref": "2d9507ab38341b451a40",
+      "organization": "B",
+      "clientId": "legalhub-complete-15242bee-claude",
+      "revoked": true,
+      "created": "2026-12-15T13:18:11.961Z"
+    },
+    {
+      "ref": "56d6f22b1811b7fa2900",
+      "organization": "A",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "revoked": true,
+      "created": "2026-12-15T13:16:44.590Z"
+    },
+    {
+      "ref": "ff15e3d264fc2cbd0ebf",
+      "organization": "B",
+      "clientId": "legalhub-complete-15242bee-claude",
+      "revoked": true,
+      "created": "2026-12-15T13:10:18.462Z"
+    },
+    {
+      "ref": "1fbd1a783572c9d660d5",
+      "organization": "A",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "revoked": true,
+      "created": "2026-12-15T13:01:55.944Z"
+    },
+    {
+      "ref": "21d4356740e8a1a428f4",
+      "organization": "A",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "revoked": true,
+      "created": "2026-12-15T12:58:10.301Z"
+    },
+    {
+      "ref": "5d7bc807bfaf193bff4e",
+      "organization": "A",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "revoked": true,
+      "created": "2026-12-15T12:56:58.116Z"
+    }
+  ],
+  "toolEvents": [
+    {
+      "receiptId": "22",
+      "at": "2026-12-15T13:21:17.747Z",
+      "tool": "analytics_summary",
+      "outcome": "allowed",
+      "connectionRef": "56d6f22b1811b7fa2900",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "organization": "A",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "21",
+      "at": "2026-12-15T13:21:15.090Z",
+      "tool": "transport",
+      "outcome": "denied",
+      "connectionRef": null,
+      "clientId": null,
+      "organization": null,
+      "revokedNow": null
+    },
+    {
+      "receiptId": "20",
+      "at": "2026-12-15T13:18:43.420Z",
+      "tool": "analytics_summary",
+      "outcome": "allowed",
+      "connectionRef": "2d9507ab38341b451a40",
+      "clientId": "legalhub-complete-15242bee-claude",
+      "organization": "B",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "19",
+      "at": "2026-12-15T13:18:41.844Z",
+      "tool": "analytics_summary",
+      "outcome": "allowed",
+      "connectionRef": "56d6f22b1811b7fa2900",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "organization": "A",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "18",
+      "at": "2026-12-15T13:18:39.286Z",
+      "tool": "analytics_catalog",
+      "outcome": "allowed",
+      "connectionRef": "2d9507ab38341b451a40",
+      "clientId": "legalhub-complete-15242bee-claude",
+      "organization": "B",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "17",
+      "at": "2026-12-15T13:18:02.224Z",
+      "tool": "transport",
+      "outcome": "denied",
+      "connectionRef": null,
+      "clientId": null,
+      "organization": null,
+      "revokedNow": null
+    },
+    {
+      "receiptId": "16",
+      "at": "2026-12-15T13:17:05.290Z",
+      "tool": "analytics_summary",
+      "outcome": "allowed",
+      "connectionRef": "56d6f22b1811b7fa2900",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "organization": "A",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "15",
+      "at": "2026-12-15T13:17:02.740Z",
+      "tool": "analytics_catalog",
+      "outcome": "allowed",
+      "connectionRef": "56d6f22b1811b7fa2900",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "organization": "A",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "14",
+      "at": "2026-12-15T13:11:31.211Z",
+      "tool": "analytics_summary",
+      "outcome": "allowed",
+      "connectionRef": "ff15e3d264fc2cbd0ebf",
+      "clientId": "legalhub-complete-15242bee-claude",
+      "organization": "B",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "13",
+      "at": "2026-12-15T13:11:12.694Z",
+      "tool": "analytics_catalog",
+      "outcome": "allowed",
+      "connectionRef": "ff15e3d264fc2cbd0ebf",
+      "clientId": "legalhub-complete-15242bee-claude",
+      "organization": "B",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "12",
+      "at": "2026-12-15T13:10:12.704Z",
+      "tool": "transport",
+      "outcome": "denied",
+      "connectionRef": null,
+      "clientId": null,
+      "organization": null,
+      "revokedNow": null
+    },
+    {
+      "receiptId": "11",
+      "at": "2026-12-15T13:10:02.898Z",
+      "tool": "transport",
+      "outcome": "denied",
+      "connectionRef": null,
+      "clientId": null,
+      "organization": null,
+      "revokedNow": null
+    },
+    {
+      "receiptId": "10",
+      "at": "2026-12-15T13:03:13.655Z",
+      "tool": "analytics_summary",
+      "outcome": "allowed",
+      "connectionRef": "1fbd1a783572c9d660d5",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "organization": "A",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "9",
+      "at": "2026-12-15T13:03:11.775Z",
+      "tool": "analytics_catalog",
+      "outcome": "allowed",
+      "connectionRef": "1fbd1a783572c9d660d5",
+      "clientId": "legalhub-complete-15242bee-chatgpt",
+      "organization": "A",
+      "revokedNow": true
+    },
+    {
+      "receiptId": "8",
+      "at": "2026-12-15T13:02:01.613Z",
+      "tool": "transport",
+      "outcome": "denied",
+      "connectionRef": null,
+      "clientId": null,
+      "organization": null,
+      "revokedNow": null
+    },
+    {
+      "receiptId": "7",
+      "at": "2026-12-15T12:55:17.513Z",
+      "tool": "transport",
+      "outcome": "denied",
+      "connectionRef": null,
+      "clientId": null,
+      "organization": null,
+      "revokedNow": null
+    },
+    {
+      "receiptId": "6",
+      "at": "2026-12-15T12:55:08.560Z",
+      "tool": "transport",
+      "outcome": "denied",
+      "connectionRef": null,
+      "clientId": null,
+      "organization": null,
+      "revokedNow": null
+    },
+    {
+      "receiptId": "5",
+      "at": "2026-12-15T12:54:48.713Z",
+      "tool": "transport",
+      "outcome": "denied",
+      "connectionRef": null,
+      "clientId": null,
+      "organization": null,
+      "revokedNow": null
+    }
+  ],
+  "controlEvents": [
+    {
+      "id": "b7bfab35-ecb2-49c0-86f1-714e1a58a681",
+      "at": "2026-12-15T13:04:50.693Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "7bfec949-536e-4ffa-b819-c6acd9879001",
+      "at": "2026-12-15T13:20:45.554Z",
+      "kind": "before_revoke_B",
+      "outcome": "marked"
+    },
+    {
+      "id": "c623a22b-a987-44a0-83d3-0c75051a6ce5",
+      "at": "2026-12-15T13:20:45.830Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "40bb798f-bcdc-40f9-b0b6-565924631754",
+      "at": "2026-12-15T13:20:51.815Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "39a97b23-1922-444f-a48d-4bf171dd5e2c",
+      "at": "2026-12-15T13:21:00.277Z",
+      "kind": "after_revoke_B",
+      "outcome": "marked"
+    },
+    {
+      "id": "21dfdbae-4e37-4edd-9387-96d66afe6fad",
+      "at": "2026-12-15T13:21:15.323Z",
+      "kind": "oauth_http",
+      "outcome": "completed",
+      "method": "POST",
+      "status": 400,
+      "originClass": "missing",
+      "fetchSite": "missing"
+    },
+    {
+      "id": "c174cfda-f8d7-46a2-a34e-0800ccbe84f2",
+      "at": "2026-12-15T13:21:16.397Z",
+      "kind": "oauth_http",
+      "outcome": "completed",
+      "method": "POST",
+      "status": 200,
+      "originClass": "missing",
+      "fetchSite": "missing"
+    },
+    {
+      "id": "8c1379ad-fb94-4dc9-94ea-516f9f487ad9",
+      "at": "2026-12-15T13:21:57.851Z",
+      "kind": "before_revoke_A",
+      "outcome": "marked"
+    },
+    {
+      "id": "50f73351-cac0-4cdb-bb72-e4e9edae4dc6",
+      "at": "2026-12-15T13:22:07.807Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "fba6f0d4-0d55-4501-b7c4-692aaa240f73",
+      "at": "2026-12-15T13:22:11.496Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "8e072995-4215-43ee-bb3c-5d9fc327abe1",
+      "at": "2026-12-15T13:22:19.893Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "622d15a4-8489-4553-b4ed-c3a2869a260c",
+      "at": "2026-12-15T13:22:24.844Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "bed919fc-9463-440e-83cb-e2964ea69553",
+      "at": "2026-12-15T13:22:32.886Z",
+      "kind": "after_revoke_A",
+      "outcome": "marked"
+    },
+    {
+      "id": "fc1b93e5-fb96-4866-93ab-bf4cf1518dee",
+      "at": "2026-12-15T13:22:43.266Z",
+      "kind": "oauth_http",
+      "outcome": "completed",
+      "method": "POST",
+      "status": 400,
+      "originClass": "missing",
+      "fetchSite": "missing"
+    },
+    {
+      "id": "abd7a053-0678-41f1-8850-7c43315a77ea",
+      "at": "2026-12-15T13:26:03.585Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "5cc8887e-c972-4d8d-b58a-e0a5ec88819d",
+      "at": "2026-12-15T13:26:10.749Z",
+      "kind": "crm_connection_control",
+      "outcome": "completed",
+      "status": 200
+    },
+    {
+      "id": "d24ef83a-be90-41ac-8a47-418b642af3c4",
+      "at": "2026-12-15T13:27:15.403Z",
+      "kind": "stop",
+      "outcome": "revoked_verified"
+    }
+  ],
+  "browserObservations": {
+    "ChatGPT": {
+      "organization": "A",
+      "catalogReceipt": "15",
+      "summaryReceipt": "16",
+      "independentControlReceipt": "22",
+      "month": "2026-11",
+      "leadsCreated": 10,
+      "asOf": "2026-12-15T13:03:13.663Z",
+      "afterRevocation": "Fresh requested call failed during token refresh: oauth_token_invalid_grant / reauthentication required; ingress OAuth POST 400 at 13:22:43.266Z; no post-revocation allowed A tool event"
+    },
+    "Claude": {
+      "organization": "B",
+      "catalogReceipt": "18",
+      "summaryReceipt": "20",
+      "month": "2026-11",
+      "leadsCreated": 5,
+      "asOf": "2026-12-15T13:11:31.218Z",
+      "afterRevocation": "Fresh tool card required authentication; ingress MCP 401 and private Journal transport denied receipt 21; no post-revocation allowed B tool event"
+    }
+  },
+  "cleanup": {
+    "operatorStoppedAt": "2026-12-15T13:27:15.404Z",
+    "allGrantsRevoked": true,
+    "organizationsDisabled": true,
+    "supervisorStoppedAt": "2026-12-15T13:27:20.649Z",
+    "networkStopped": true,
+    "supervisorVerifiedRevocation": true,
+    "databaseStoppedAt": "2026-12-15T13:27:56.4264090Z",
+    "health": {
+      "checkedAt": "2026-12-15T13:28:18.702Z",
+      "active": false,
+      "httpStatus": 530
+    }
+  },
+  "interpretation": "Only analytics_catalog/analytics_summary allowed rows prove server tool execution. transport/init events, SDK probes and cached chat text do not prove a vendor call. Correlate UI, fresh grant/client, timestamp and marker; a public client ID alone is not cryptographic vendor identity."
+}

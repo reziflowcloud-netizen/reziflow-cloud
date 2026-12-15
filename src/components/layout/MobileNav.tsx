@@ -89,7 +89,7 @@ function routeIsActive(pathname: string, href: string) {
 }
 
 export default function MobileNav() {
-  const pathname = usePathname()
+  const pathname = (usePathname() ?? '/')
   const router = useRouter()
   const { lang } = useLanguage()
   const [moreOpen, setMoreOpen] = useState(false)
