@@ -59,6 +59,9 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
       removing=restricted('clients/[id]',{method:'DELETE',params:{id:x.client.id}})
       let blocked=false
       for(let attempt=0;attempt<100;attempt++){
+        // PostgreSQL caches activity snapshots inside the polling transaction.
+        // Refresh observation, not the row lock or the authorization under test.
+        await tx.$queryRaw`SELECT pg_stat_clear_snapshot()::text`
         const [row]=await tx.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE usename=${role} AND wait_event_type='Lock' AND query LIKE 'SELECT id FROM "Case" WHERE "clientId"%') AS blocked`
         if(row.blocked){blocked=true;break}await new Promise(r=>setTimeout(r,20))
       }
