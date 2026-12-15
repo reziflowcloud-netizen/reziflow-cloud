@@ -1059,7 +1059,8 @@ datasource db {
       'exact approved Unicode literal bytes remain accepted'
   } finally { [IO.File]::WriteAllBytes($unicodeFile, $convertedUnicode) }
 
-  $productionFiles = @(Get-MigrationFiles $repo)
+  # Preserve the historical 53-row fixture; the new outbox contract is tested separately.
+  $productionFiles = @(Get-MigrationFiles $repo | Where-Object Name -CNE '20261215000100_document_cleanup_outbox')
   $historical = @($productionFiles | Where-Object Name -eq '20261011180000_document_checklist_v2')[0]
   Assert ('95254cd60c62e2013b2f92696a012ab6698bfd0452b272f6d22049bcbdcbbe0b' -in
       $historical.AllowedAppliedSha256) 'historical mixed-EOL exact checksum'
