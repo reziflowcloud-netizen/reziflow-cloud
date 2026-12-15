@@ -139,5 +139,5 @@ export async function POST(request: NextRequest) {
     })
   }
 
-  return postForOrganizationSlug(request, { params: { slug: organization.slug } })
+  return postForOrganizationSlug(request, { params: Promise.resolve({ slug: organization.slug }) })
 }

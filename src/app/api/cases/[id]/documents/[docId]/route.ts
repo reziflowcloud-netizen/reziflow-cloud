@@ -6,7 +6,8 @@ import { findScopedCase } from '@/lib/apiScope'
 import { queueDocumentCleanup, queuedDocumentCleanup } from '@/lib/documentCleanup'
 import { caseChildWhere } from '@/lib/nestedResourceScope'
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string; docId: string } }) {
+export async function DELETE(_: NextRequest, props: { params: Promise<{ id: string; docId: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)

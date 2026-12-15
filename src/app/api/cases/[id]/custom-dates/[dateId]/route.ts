@@ -4,7 +4,8 @@ import { getOrganizationId, getUser } from '@/lib/auth'
 import { findScopedCase } from '@/lib/apiScope'
 import { caseChildWhere } from '@/lib/nestedResourceScope'
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string; dateId: string } }) {
+export async function DELETE(_: NextRequest, props: { params: Promise<{ id: string; dateId: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)

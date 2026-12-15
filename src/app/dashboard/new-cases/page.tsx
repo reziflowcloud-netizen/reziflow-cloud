@@ -37,11 +37,12 @@ function dashboardCaseMonthWhere(organizationId: string, start: Date, end: Date,
   })
 }
 
-export default async function NewCasesPage({
-  searchParams,
-}: {
-  searchParams: { month?: string | string[] }
-}) {
+export default async function NewCasesPage(
+  props: {
+    searchParams: Promise<{ month?: string | string[] }>
+  }
+) {
+  const searchParams = await props.searchParams;
   const user = await getUser()
   const organizationId = getOrganizationId(user)
   const scope = await getDataAccessScope(user, organizationId)
