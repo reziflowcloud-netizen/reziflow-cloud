@@ -80,6 +80,16 @@ GRANT SELECT ON public."Lead" TO runtime_contract_qa;
   Assert-Test ($capBefore -cne (Get-ApplicationCapabilityDigest $config $appUri)) 'effective role grant drift changes sealed capability digest'
   Invoke-FixtureSql $source.Uri 'REVOKE UPDATE ON public."Lead" FROM runtime_contract_qa;'
   Assert-Test ($capBefore -ceq (Get-ApplicationCapabilityDigest $config $appUri)) 'exact privilege restoration restores digest'
+  # Same name/flags/grants, new PostgreSQL principal: invalidate old plans.
+  Invoke-FixtureSql $source.Uri @'
+DROP OWNED BY runtime_contract_qa;
+DROP ROLE runtime_contract_qa;
+CREATE ROLE runtime_contract_qa LOGIN PASSWORD 'synthetic-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+GRANT USAGE ON SCHEMA public TO runtime_contract_qa;
+GRANT SELECT ON public."Lead" TO runtime_contract_qa;
+GRANT INSERT ON public."DocumentCleanupJob" TO runtime_contract_qa;
+'@
+  Assert-Test ($capBefore -cne (Get-ApplicationCapabilityDigest $config $appUri)) 'same-name recreated role invalidates sealed capability identity'
   $backup=New-PrivateBackup $config $source.Uri $id
   $target=New-DisposableCluster $config ('cleanuptarget'+$id)
   Restore-DisposableBackup $config $target $backup

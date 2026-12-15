@@ -3,7 +3,7 @@
 function Get-ApplicationCapabilityDigest([object]$Config, [Uri]$Uri) {
   $sql = @'
 SELECT jsonb_build_object(
- 'role',(SELECT jsonb_build_object('name',rolname,'super',rolsuper,'inherit',rolinherit,
+ 'role',(SELECT jsonb_build_object('oid',oid::text,'name',rolname,'super',rolsuper,'inherit',rolinherit,
    'createdb',rolcreatedb,'createrole',rolcreaterole,'replication',rolreplication,'bypass',rolbypassrls)
    FROM pg_roles WHERE rolname=current_user),
  'memberships',COALESCE((SELECT jsonb_agg(rolname ORDER BY rolname COLLATE "C") FROM pg_roles
