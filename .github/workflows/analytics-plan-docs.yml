@@ -8,6 +8,8 @@ on:
       - 'docs/legalhub-ai-analytics-architecture.md'
       - 'docs/security-preparation-20261214.md'
       - 'docs/development-report-20261214.md'
+      - 'docs/*20261215.md'
+      - 'docs/runtime-grant-matrix.md'
       - '.github/workflows/analytics-plan-docs.yml'
 permissions:
   contents: read

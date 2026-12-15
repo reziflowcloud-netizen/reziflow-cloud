@@ -1,5 +1,13 @@
 # Security readiness — 2026-12-14
 
+**2026-12-15 update:** this report preserves the previous cycle's evidence.
+See [current unified report](development-report-20261215.md) and
+[SSL plan](ssl-cutover-readiness-20261215.md). Historical dangling/cross-tenant
+audit is CLOSED/PASS (1379/330/329); it was not repeated. Client atomicity is fixed
+in separate Draft36, also covering Case/Organization and durable post-commit file
+cleanup; protected history refusal/outbox ACL and Runner compatibility remain
+role-cutover gates. No Production action was performed in this follow-up.
+
 Released main: `3bfbb18f0af614d6849667308f046679eb95000e` (approved PR32).
 The only Production database operation in this cycle was the explicitly
 authorized, aggregate-only historical audit after the owner confirmed manual

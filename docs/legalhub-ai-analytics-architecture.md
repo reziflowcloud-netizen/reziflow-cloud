@@ -1,5 +1,11 @@
 # LegalHub AI Analytics — decision A
 
+2026-12-15: [current cycle](development-report-20261215.md) adds one bounded
+synthetic HTTPS tunnel and real password-form proof. Actual vendor discovery
+passed; final vendor consent/tool calls remain pending. Production remains
+unchanged. [Recurring refresh proposal](analytics-refresh-proposal-20261215.md)
+is review-only and does not replace the immutable v2 release contract or k=5.
+
 Status: accepted decision A, 2026-12-14. [Draft PR #34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34) implements Analytics v2 on released multiselect main. Nine creation-cohort and four explicitly named frozen current-inventory metrics share one immutable organization bundle, with joint month/outside-window suppression and unchanged k=5. [Dependent Draft PR #35](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/35) implements disabled synthetic MCP Streamable HTTP, OAuth/PKCE, consent, live org/user grants, revocation and minimal connection administration. Real HTTP/SDK tests use only artificial data and private disposable storage. No public Production MCP endpoint, actual hosted ChatGPT/Claude connection, customer-data transfer or Production provisioning occurred. Directory work remains future reviewed scope. User decision excludes any future embedded CRM AI chat/analyst UI or provider-key settings.
 
 ## Product boundary

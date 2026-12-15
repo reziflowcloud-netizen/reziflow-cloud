@@ -25,6 +25,14 @@ guard also expects the old protected application role. Resolve deletion/
 retention/atomicity and Runner compatibility in separately reviewed work before
 any switch; do not broaden history privileges to make a smoke test pass.
 
+2026-12-15: independent Draft36 fixes atomicity for Client/Case/Organization,
+including safe rollback under this exact unchanged restricted profile. The
+Production handler is unchanged until an approved release. Its new private
+DocumentCleanupJob outbox is intentionally absent from the52-table fixture;
+ACL/RLS/key/worker review is required. Explicit history DELETE remains refused.
+See [current report](development-report-20261215.md) and the separate
+[Runner compatibility proposal](maintenance-role-compatibility-proposal-20261215.md).
+
 Final role split, Analytics column/read requirements, private ledger/MCP rights,
 client inventory and cutover sequence: [security preparation](security-preparation-20261214.md).
 

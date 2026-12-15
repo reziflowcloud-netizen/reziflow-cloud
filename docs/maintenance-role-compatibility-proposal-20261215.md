@@ -1,0 +1,46 @@
+# Maintenance Runner role split — separate proposal, no guard changes
+
+Current Runner, protected profile and Production roles remain unchanged. No
+PREFLIGHT/APPLY or Production connection audit is part of this proposal.
+
+Use two explicit protected identities: migration/owner Direct for authorized DDL,
+and the selected CRM runtime login for runtime capability checks. A private
+Analytics/MCP role is a third isolated identity and never substitutes for either.
+Keep existing strict TLS, exact host/database/current_user/session_user, ownership,
+structure, drift, lock, bounded-query, sealed-plan, timestamp, ACL and consumed-plan
+checks. No automatic fallback, SET ROLE, admin membership or repair on refusal.
+
+Proposed versioned profile extension (placeholders, not executable configuration):
+
+```json
+{
+  "profileVersion": 2,
+  "migrationIdentity": {"expectedRole": "<approved-owner>", "transport": "<existing-approved-Direct-profile>"},
+  "applicationIdentity": {"expectedRole": "<approved-runtime-login>", "capabilityProfileHash": "<reviewed-fixed-matrix-hash>"},
+  "schemaOwner": "<approved-migration-owner>",
+  "allowedRuntimeCapabilities": "<explicit-reviewed-table-sequence-function-profile>"
+}
+```
+
+The compatibility change must distinguish object ownership from application
+capability. Runtime is expected NOT to own schemas/tables/sequences. Sequence
+USAGE/nextval/RETURNING checks use the runtime connection; sequence setval/DDL and
+default-privilege ownership checks use the explicitly bound owner connection.
+No weaker transport or identity comparison is implied. Include both identities,
+role OIDs, membership/ACL fingerprint, exact transport metadata and profile version
+in sealed plans. A role/profile change invalidates all older plans.
+
+Before enabling that profile, require synthetic real-LOGIN tests for swapped
+owner/runtime URLs, username/project mismatch, wrong database/host/CA, unexpected
+role membership or BYPASSRLS, missing required DML/USAGE, excess DDL/SET ROLE,
+unknown tables/default ACL drift, locks/timeouts, schema fingerprint changes and
+plan replay/tampering. All must refuse without fallback or mutation. Exercise
+normal maintenance through the owner identity and ordinary CRM requests through
+the runtime identity without grants being widened.
+
+This is an independently reviewable Runner change, not part of atomic deletion
+PR36. Current SI-only history conflicts and new cleanup-outbox rights/RLS/worker
+policy remain separate deployment gates. Existing Client DELETE rollback is fixed
+in Draft36; granting history DELETE or bypassing the Runner guard is not a solution.
+Only after that compatibility PR and CI are reviewed may an operator separately
+approve credential provisioning, profile migration and role-cutover window.

@@ -1,46 +1,55 @@
 # Project State
 
-## Current release and development — 2026-12-14
+## Current release and development — 2026-12-15
 
-Released main: `3bfbb18f0af614d6849667308f046679eb95000e`.
+Production main remains `3bfbb18f0af614d6849667308f046679eb95000e` (released PR32).
+No Production changes, PR merges, deployment, migrations, APPLY/PREFLIGHT,
+role/grant changes, Vercel environment changes, SSL Enforcement or Runner changes
+in this cycle. PR30 remains unreleased; all other backlog is preserved.
 
-- **PR32 released:** approved exact HEAD7455a491dc31f3d0f0d339d7adc7f6367d80fc8e,
-  expected-SHA merge, release CI49349695454 PASS, no migrations. Automatic
-  Production dpl_2z3FRyin6yW54padMoiDgmMhnxAN READY; domains/health verified.
-  Previous READY dpl_DCSJhJSQpfJkRYn7eqhy2SjsZrbT is recorded rollback target;
-  no rollback executed. Earlier PR31 release remains incorporated.
-- **[Draft PR34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34):**
-  exact HEAD9b21bdf50270530dd98ec911abfff2bfbde4c2d6 includes released main.
-  Safe Meta source codes;9 monthly creation-cohort metrics plus4 frozen current
-  inventory metrics, one immutable organization bundle, joint month/outside
-  subtraction guards, unchanged k=5. Small-org utility limits documented.
-  Analytics8/8 and release gates green:49394110348 /49394110017.
-- **[Dependent Draft PR35](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/35):**
-  exact HEADcf127674f6c1da23f1d52fa4ed51f4bb80ee89e5, based on PR34 branch.
-  Disabled synthetic MCP Streamable HTTP, strict catalog/summary, vetted OAuth/
-  PKCE, consent/user-org-client grants, live authority, revoke/disable, encrypted
-  private artifacts, quotas/safe journal and minimal connection controls.
-  CI49398919295 PASS: Analytics8/8, MCP6/6, TypeScript, disabled build.
-  Official requirements reviewed; first actual ChatGPT/Claude synthetic trial
-  awaits separately approved HTTPS hosting/client registration/storage review.
-- **[Security readiness](docs/security-preparation-20261214.md):** real Prisma5.22
-  synthetic TLS CA/wrong-CA/hostname/no-TLS controls PASS on Windows and Linux.
-  Existing Production client/pooler compatibility inventory remains incomplete;
-  no SSL Enforcement or environment changes. Fixed52-table restricted-role
-  profile and actual core endpoints/bulk tests pass in disposable PostgreSQL.
-  Cutover blocked: existing Client DELETE can partially delete children before
-  protected history refusal, and Maintenance Runner expects prior role identity.
-- **Historical audit PASS:** owner manually connected WARP and confirmed it;
-  DNS/TCP gates passed, one aggregate-only read-only Direct attempt succeeded
-  with unchanged endpoint/credentials/CA/TLS. Lead1379 /Client330 /Case329;
-  cross-tenant/dangling links0. Only anonymized counts, no fixes or extra attempts.
-- **Decision A exclusive:** own ChatGPT/Claude accounts → MCP → Analytics.
-  No embedded AI chat/analyst UI, provider API-key settings or model calls.
-  No public Production MCP endpoint, real-data transfer, paid service or
-  Production storage. Draft33/34/35 are not release authorizations; PR30 remains
-  unreleased. No Production migration/PREFLIGHT/APPLY, grants, Runner or WARP change.
-- **[Unified report, evidence, blockers and backlog](docs/development-report-20261214.md).**
-  non-UTC push-delivery and RESTORED_DATA_MISMATCH remain deferred; other backlog preserved.
+- **Synthetic HTTPS:** one free artificial endpoint, hard expiry15 December
+  10:50:09UTC /11:50:09Warsaw. Fresh loopback CRM and separate private databases,
+  no Production secrets/data/fallback. Real password-form login, secure cookies,
+  strict proxy/canonical issuer and public OAuth/PKCE/MCP/revocation A/B probe PASS.
+  The probe is NOT a vendor success. Actual ChatGPT and Claude discovery passed;
+  ChatGPT reached final Connect consent, Claude redirected to synthetic CRM login.
+  User consent and actual vendor tool calls remain unverified. Immediate revoke/
+  disable and owned supervisor hard shutdown are provided; no automatic restart.
+- **[Draft34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34):**
+  HEAD999fb4ed78d738ce9bd9ffcaef18f802395a3f19; application unchanged from9b21bdf,
+  real PostgreSQL quota regression now handles database-minute rollover correctly.
+  Immutable v2, k=5 and suppression remain. [Refresh design](docs/analytics-refresh-proposal-20261215.md)
+  is review-only: monthly immutable publication, complete prior-disclosure ledger,
+  joint longitudinal guards; small-org freshness remains limited. Not activated.
+- **[Dependent Draft35](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/35):**
+  HEADbdffbe7284b47191f680fd7460821b5dc8892002 includes current34. HTTPS proxy,
+  consent destination and actual password-handler tests added. Prior exact code
+  CI49506392925 passed Analytics8/MCP7/password1, TypeScript and disabled build;
+  latest exact-head CI is tracked on the PR and unified report.
+  Temporary harness excludes the vulnerable Next network server; Next14.2.35
+  Production advisories remain a separate security backlog item.
+- **[Independent Draft36](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/36):**
+  HEADe20ca2a2e71f0e1713c6bfc343326e5ccfec5d6a from released main. Atomic Client,
+  Case and Organization deletion; encrypted durable post-commit file cleanup.
+  Actual restricted PostgreSQL LOGIN tests7/7 and CI49505792729 PASS; release
+  gates49505791518 PASS. One Draft-only outbox migration, key/ACL/RLS/worker review
+  required before release. Grants/history policy unchanged; protected refusals
+  are atomic, not silently granted. No Production migration or storage action.
+- **[SSL readiness](docs/ssl-cutover-readiness-20261215.md):** actual Prisma5.22
+  synthetic CA/wrong-CA/hostname controls PASS. Approved Direct/Pooler pre-auth
+  TLS1.3 hostname/CA handshakes PASS without credentials or DB SQL. Enforcement
+  read-only check OFF. Deployed Vercel Sensitive URL parameters, packaged trust,
+  pooler backend leg and complete client inventory remain unverified; NO-GO.
+- **[Roles/Runner proposal](docs/maintenance-role-compatibility-proposal-20261215.md):**
+  fixed conservative52-table matrix preserved. Atomicity fixed in Draft36;
+  explicit history DELETE and new outbox rights still block role cutover.
+  Separate versioned owner/runtime Runner design retains every guard; not applied.
+- **Historical audit CLOSED/PASS:** previous1379 Leads /330 Clients /329 Cases;
+  checked cross-tenant/dangling links0. No repeated audit or repair of the two
+  same-tenant assignment differences in this cycle.
+- **Decision A only:** own ChatGPT/Claude → MCP → Analytics. No AI chat/analyst UI,
+  API-key settings, model calls, Production MCP or real-data provider transfer.
+- **[Unified report and concrete blockers](docs/development-report-20261215.md).**
 
 ## Historical production rollout notes
 
