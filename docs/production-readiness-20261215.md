@@ -231,8 +231,10 @@ any Enforcement reversal needs explicit operator decision, never weaker trust.
 
 ## Consolidated owner decisions (after technical gates, no approval requested now)
 
-1. Existing private DB/provider/billing and spend ceiling; if none qualifies,
-   approve the concrete extra-project cost. Approve key custodian, backup/restore,
+1. Approve upgrading verified organization btgxrccchaawdnkvzbpo to Pro and creating
+   its separate legalhub-mcp-private Micro: about $35/month total Supabase before
+   tax/overages at current rates, subject to the live checkout. No existing CRM
+   compute resize or new Vercel project. Approve key custodian, backup/restore,
    consent/audit retention and narrow operator/publisher/worker identities.
 2. Approve pilot privacy scope: initial immutable dated v2, or a separately reviewed
    closed-month flow contract with privacy unit, prior-disclosure and immutable

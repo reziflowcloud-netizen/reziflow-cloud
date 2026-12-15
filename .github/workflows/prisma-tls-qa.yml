@@ -31,8 +31,23 @@ jobs:
           sudo chmod 600 .qa/tls/server.key
           docker run -d --name legalhub-tls-qa -p 127.0.0.1:55466:5432 -e POSTGRES_USER=synthetic -e POSTGRES_PASSWORD=synthetic-ci-only -e POSTGRES_DB=tls_qa -v "$PWD/.qa/tls:/certs:ro" postgres:17.12 -c ssl=on -c ssl_cert_file=/certs/server.crt -c ssl_key_file=/certs/server.key
           docker run -d --name legalhub-plain-qa -p 127.0.0.1:55467:5432 -e POSTGRES_USER=synthetic -e POSTGRES_PASSWORD=synthetic-ci-only -e POSTGRES_DB=tls_qa postgres:17.12 -c ssl=off
-          for n in {1..30}; do docker exec legalhub-tls-qa pg_isready -U synthetic -d tls_qa && exit 0; sleep 1; done
-          exit 1
+          # initdb starts a temporary Unix-socket-only server. Wait for the final
+          # TCP listener on BOTH fixtures before testing the Prisma TLS engine.
+          for fixture in legalhub-tls-qa legalhub-plain-qa; do
+            ready=false
+            for n in {1..60}; do
+              if docker exec "$fixture" pg_isready -h 127.0.0.1 -p 5432 -U synthetic -d tls_qa; then
+                ready=true
+                break
+              fi
+              sleep 1
+            done
+            if [ "$ready" != true ]; then
+              echo "Synthetic PostgreSQL TCP readiness failed: $fixture"
+              docker logs --tail 40 "$fixture"
+              exit 1
+            fi
+          done
       - run: node --test tests/prisma-tls-qa.mjs
       - if: always()
         run: docker stop legalhub-tls-qa legalhub-plain-qa
