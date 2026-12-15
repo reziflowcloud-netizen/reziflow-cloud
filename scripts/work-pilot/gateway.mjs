@@ -10,7 +10,7 @@ import { syntheticCrmAdapter } from '../synthetic-crm-adapter.mjs'
 import { workControl,digest,writeJson } from './control.mjs'
 
 if(process.env.MCP_ENABLED!=='true'||process.env.MCP_DATA_MODE!=='synthetic')throw Error('Explicit synthetic mode required')
-const dir='.qa/work-pilot-v2',config=JSON.parse(readFileSync(dir+'/config.json','utf8')),stateFile=dir+'/state.json'
+const dir=process.env.WORK_PILOT_RUN_DIR||'.qa/work-pilot-v2';if(!['.qa/work-pilot-v2','.qa/work-pilot-v3'].includes(dir))throw Error('Unknown synthetic run');const config=JSON.parse(readFileSync(dir+'/config.json','utf8')),stateFile=dir+'/state.json'
 if(config.provenance!=='fresh-work-pilot-v2-20261215'||config.crmUrl!=='postgresql://synthetic@127.0.0.1:55471/analytics_qa'||config.privateUrl!=='postgresql://synthetic@127.0.0.1:55471/analytics_release_qa')throw Error('Explicit fresh artificial DBs required')
 const db=new PrismaClient({datasourceUrl:config.crmUrl+'?connection_limit=8&connect_timeout=3&pool_timeout=1&socket_timeout=3'}),ledger=new PrismaClient({datasourceUrl:config.privateUrl+'?connection_limit=8&connect_timeout=3&pool_timeout=1&socket_timeout=3'})
 const store=new McpPrivateStore(ledger,config.privateKey),releases=new PostgresAnalyticsReleaseStore(ledger)
@@ -20,9 +20,10 @@ const actorAlias=org=>config.actors.find(a=>a.organizationId===org)?.alias||'unk
 let events=0,app,crm,control,issuer,stopping=false
 function record(kind,outcome,extra={}){if(++events>10000)throw Error('PILOT_AUDIT_LIMIT');appendFileSync(dir+'/operator-events.jsonl',JSON.stringify({id:randomUUID(),at:new Date().toISOString(),kind,outcome,...extra})+'\n',{mode:0o600})}
 async function evidence(){
-  const connections=await ledger.$queryRaw`SELECT id,organization,actor,client,revoked,created FROM mcp_private."Connection" ORDER BY created DESC LIMIT 100`
+  const since=new Date(config.createdAt||0)
+  const connections=await ledger.$queryRaw`SELECT id,organization,actor,client,revoked,created FROM mcp_private."Connection" WHERE created>=${since} ORDER BY created DESC LIMIT 100`
   const known=new Map(connections.map(c=>[digest(c.id),c]))
-  const journal=await ledger.$queryRaw`SELECT id,connection,tool,outcome,created FROM mcp_private."Journal" ORDER BY id DESC LIMIT 500`
+  const journal=await ledger.$queryRaw`SELECT id,connection,tool,outcome,created FROM mcp_private."Journal" WHERE created>=${since} ORDER BY id DESC LIMIT 500`
   const release=await ledger.$queryRaw`SELECT organization,payload->'cohorts'->'2026-11'->'leads_created' AS leads FROM analytics_private."Release" WHERE month='organization-v2' LIMIT 20`
   const flags=await ledger.$queryRaw`SELECT organization,enabled FROM mcp_private."Organization" LIMIT 20`
   const rows=journal.map(j=>{const c=known.get(j.connection);return {receiptId:j.id.toString(),at:j.created.toISOString(),tool:j.tool,outcome:j.outcome,connectionRef:c?digest(c.id).slice(0,20):null,clientId:c?.client||null,organization:c?actorAlias(c.organization):null,revokedNow:c?.revoked??null}})
@@ -66,6 +67,7 @@ const server=createServer(async(req,res)=>{
     // Authenticating the ingress never trusts user supplied forwarded secrets.
     delete req.headers.forwarded;delete req.headers['x-legalhub-proxy'];delete req.headers['x-forwarded-for']
     req.headers['x-forwarded-host']=new URL(issuer).host;req.headers['x-forwarded-proto']='https'
+    if(path.startsWith('/oauth/')||path.startsWith('/consent/'))res.on('finish',()=>{try{record(path.startsWith('/consent/')?'consent_http':'oauth_http','completed',{method:req.method,status:res.statusCode,originClass:!req.headers.origin?'missing':req.headers.origin===issuer?'same':req.headers.origin==='null'?'opaque_null':'cross_origin',fetchSite:['same-origin','same-site','cross-site','none'].includes(req.headers['sec-fetch-site'])?req.headers['sec-fetch-site']:'missing'})}catch{}})
     const ip=String(req.headers['cf-connecting-ip']||'unknown').slice(0,64),bucket=path==='/api/auth/login'?'login':path==='/work/unlock'?'unlock':'edge'
     await store.quota('work:'+bucket+':'+digest(ip),bucket==='login'?20:bucket==='unlock'?5:240)
     if(path==='/synthetic-health')return send(res,200,{synthetic:true,phase:current.phase,active:current.phase==='active',expiresAt:current.activeExpiresAt?new Date(current.activeExpiresAt).toISOString():null,armExpiresAt:new Date(current.armExpiresAt).toISOString()})

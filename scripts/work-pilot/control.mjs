@@ -6,7 +6,7 @@ export function writeJson(file,value){const temp=file+'.tmp';writeFileSync(temp,
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
 export function workControl({config,stateFile,issuer,evidence,stop,record,clock=()=>Date.now()}){
   const sessions=new Set(),state=()=>JSON.parse(readFileSync(stateFile,'utf8'))
-  const authorized=req=>{const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-work-pilot='))?.slice(18);return cookie&&sessions.has(digest(cookie))}
+  const authorized=req=>{const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-work-pilot='))?.slice(18);return cookie&&(sessions.has(digest(cookie))||equal(digest(cookie),state().operatorHash))}
   const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end(JSON.stringify(value))}
   async function handle(req,res,body){
     const path=new URL(req.url,issuer).pathname
@@ -17,7 +17,7 @@ export function workControl({config,stateFile,issuer,evidence,stop,record,clock=
       let value;try{value=JSON.parse(body)}catch{send(res,400,{error:'INVALID_INPUT'});return true}
       if(current.phase!=='armed'||current.claimed||clock()>=current.armExpiresAt||Object.keys(value||{}).join(',')!=='code'||typeof value.code!=='string'||value.code.length>128||!equal(digest(value.code),config.activationHash)){send(res,403,{error:'HANDOFF_REFUSED'});return true}
       // No await before consume: one Node process, one successful claimant.
-      const token=randomBytes(32).toString('base64url');sessions.add(digest(token));current.claimed=true;writeJson(stateFile,current)
+      const token=randomBytes(32).toString('base64url');sessions.add(digest(token));current.claimed=true;current.operatorHash=digest(token);writeJson(stateFile,current)
       res.setHeader('Set-Cookie',`__Host-work-pilot=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=108000`)
       record('operator_claim','allowed');send(res,200,{ok:true});return true
     }

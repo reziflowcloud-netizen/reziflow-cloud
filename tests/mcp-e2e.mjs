@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createServer } from 'node:http'
 import { randomBytes,randomUUID,createHash,generateKeyPairSync } from 'node:crypto'
-import { request } from 'playwright'
+import { request,chromium } from 'playwright'
 import { PrismaClient } from '@prisma/client'
 import { Client,StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { createMcpApp } from '../src/lib/mcp/server.mjs'
@@ -79,6 +79,40 @@ test('OAuth + Streamable HTTP end-to-end on two synthetic organizations',async t
   assert.equal((await call(first.tokens.access_token)).structuredContent.metrics.leads_created.value,10)
   assert.equal((await call(second.tokens.access_token)).structuredContent.metrics.leads_created.value,5)
   assert.equal((await call(first.tokens.access_token,'analytics_catalog',{})).structuredContent.metrics.length,13)
+  await t.test('native browser consent Origin, exact callback CSP and repeated account-switch flow',async()=>{
+    let callbackResult
+    const callbackServer=createServer((req,res)=>{const u=new URL(req.url,callback);callbackResult={code:u.searchParams.get('code'),state:u.searchParams.get('state'),issuer:u.searchParams.get('iss')};res.setHeader('Content-Type','text/html');res.end('<h1>Synthetic callback reached</h1>')})
+    await new Promise(resolve=>callbackServer.listen(19091,'127.0.0.1',resolve))
+    const browser=await chromium.launch({headless:true}),browserContext=await browser.newContext(),page=await browserContext.newPage(),origins=[]
+    await browserContext.addCookies([{name:'auth-token',value:await signToken(owners[0]),domain:'127.0.0.1',path:'/',httpOnly:true,secure:false,sameSite:'Lax'}])
+    page.on('request',req=>{if(req.method()==='POST'&&new URL(req.url()).pathname.startsWith('/consent/'))origins.push(req.headers().origin)})
+    try{
+      const liveTokens=[]
+      for(let attempt=0;attempt<3;attempt++){
+        const owner=owners[attempt===1?1:0],clientId=attempt===1?'synthetic-claude':'synthetic-chatgpt'
+        await browserContext.addCookies([{name:'auth-token',value:await signToken(owner),domain:'127.0.0.1',path:'/',httpOnly:true,secure:false,sameSite:'Lax'}])
+        callbackResult=undefined
+        const verifier=randomBytes(32).toString('base64url'),state=randomUUID()
+        const auth=new URLSearchParams({response_type:'code',client_id:clientId,redirect_uri:callback,scope:'openid analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
+        const navigation=await page.goto(issuer+'/oauth/authorize?'+auth)
+        assert.equal(navigation.headers()['referrer-policy'],'same-origin')
+        assert.ok(navigation.headers()['content-security-policy'].includes(new URL(callback).origin))
+        assert.ok(!navigation.headers()['content-security-policy'].includes('unsafe-inline'))
+        assert.ok((await page.locator('body').innerText()).includes('Requested background access'))
+        await page.getByRole('button',{name:'Allow analytics access',exact:true}).click()
+        await page.getByRole('heading',{name:'Synthetic callback reached',exact:true}).waitFor()
+        assert.ok(callbackResult?.code);assert.equal(callbackResult.state,state);assert.equal(callbackResult.issuer,issuer)
+        const exchanged=await context.post(issuer+'/oauth/token',{form:{grant_type:'authorization_code',code:callbackResult.code,code_verifier:verifier,redirect_uri:callback,client_id:clientId,resource}})
+        assert.equal(exchanged.status(),200)
+        const tokens=await exchanged.json();assert.ok(tokens.refresh_token);liveTokens.push({token:tokens.access_token,expected:attempt===1?5:10})
+        // A -> B -> A in ONE actual browser must preserve explicit independent
+        // grants. No expired-session bypass: live role/revoke checks still apply.
+        for(const record of liveTokens)assert.equal((await call(record.token)).structuredContent.metrics.leads_created.value,record.expected)
+      }
+      assert.deepEqual(origins,[issuer,issuer,issuer])
+      assert.equal((await context.post(issuer+'/consent/untrusted',{headers:{Origin:'null'},form:{csrf:'forged',decision:'allow'}})).status(),403)
+    }finally{await browser.close();await new Promise(resolve=>callbackServer.close(resolve))}
+  })
   await t.test('strict tools, forged tenant inputs, origin and client/code/PKCE binding',async()=>{
     const bad=await call(first.tokens.access_token,'analytics_summary',{month:'2026-11',organizationId:owners[1].organizationId});assert.equal(bad.isError,true)
     const wrongOrigin=await context.post(resource,{headers:{Origin:'https://evil.example',Authorization:'Bearer '+first.tokens.access_token},data:{}});assert.equal(wrongOrigin.status(),403)

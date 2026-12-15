@@ -21,11 +21,25 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
   if(!Array.isArray(cookieKeys)||!cookieKeys.length||cookieKeys.some(key=>typeof key!=='string'||key.length<32)||!jwks?.keys?.length)throw new Error('Persistent signing and cookie keys required')
   if(!clients.length||clients.some(c=>!c.client_id||!c.redirect_uris?.length||c.redirect_uris.some(uri=>{const u=new URL(uri);return u.protocol!=='https:'&&!(syntheticHttp&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname))})))throw new Error('Exact preregistered clients required')
   const resource=issuer+'/mcp',scope='analytics:read'
+  const callbackOrigins=[...new Set(clients.flatMap(client=>client.redirect_uris.map(uri=>new URL(uri).origin)))].join(' ')
   app.use(async(req,res,next)=>{
-    res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"})
+    // oidc-provider adds a hash for its own account-switch form script when a
+    // script-src directive exists. Arbitrary inline scripts remain forbidden.
+    res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':req.path.startsWith('/oauth/')?'same-origin':'no-referrer','Content-Security-Policy':`default-src 'none'; script-src 'none'; form-action 'self' ${callbackOrigins}; frame-ancestors 'none'; base-uri 'none'`})
     if(req.headers.host!==base.host||req.headers.origin&&req.headers.origin!==issuer)return res.sendStatus(403)
     if(trustedProxySecret&&(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!safeEqual(req.headers['x-legalhub-proxy'],trustedProxySecret)||req.headers['x-forwarded-proto']!=='https'||req.headers['x-forwarded-host']!==base.host))return res.sendStatus(403)
     try{await store.quota('ingress:'+issuer+':'+req.socket.remoteAddress,240);next()}catch(error){res.status(error.status===429?429:503).json({error:'REQUEST_UNAVAILABLE'})}
+  })
+  // MCP OAuth clients commonly request offline_access without OIDC's prompt
+  // parameter. This server ALWAYS presents explicit consent. Require that
+  // consent in the provider too, rather than silently losing offline_access.
+  // Never add a scope, override prompt=none, or rewrite signed request objects.
+  app.get('/oauth/authorize',(req,_res,next)=>{
+    const url=new URL(req.url,issuer)
+    if(String(url.searchParams.get('scope')||'').split(' ').includes('offline_access')&&!['prompt','request','request_uri'].some(key=>url.searchParams.has(key))){
+      url.searchParams.set('prompt','consent');req.url=url.pathname+url.search
+    }
+    next()
   })
   const provider=new Provider(issuer,{
     adapter:store.adapter(),clients,cookies:{keys:cookieKeys},jwks,
@@ -34,14 +48,14 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
     features:{devInteractions:{enabled:false},revocation:{enabled:true,allowedPolicy:(_ctx,client,token)=>client.clientId===token.clientId},userinfo:{enabled:false},
       resourceIndicators:{enabled:true,defaultResource:()=>{throw new errors.InvalidTarget()},useGrantedResource:()=>false,
         getResourceServerInfo:async(_ctx,target)=>{if(target!==resource)throw new errors.InvalidTarget();return {scope,audience:resource,accessTokenFormat:'opaque',accessTokenTTL:300}}}},
-    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:3600,Grant:3600,Session:3600,Interaction:300},
-    issueRefreshToken:(_ctx,client)=>client.grantTypeAllowed('refresh_token'),rotateRefreshToken:true,
+    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:3600,Grant:3600,Session:3600,Interaction:300,IdToken:300},
+    issueRefreshToken:(ctx,client,source)=>client.grantTypeAllowed('refresh_token')&&source.scopes.has('offline_access')&&ctx.oidc.grant.getOIDCScopeFiltered(['offline_access'])==='offline_access',rotateRefreshToken:true,
     extraTokenClaims:async(ctx)=>{if(ctx.oidc.params.resource!==resource)throw new errors.InvalidTarget();return undefined},
     revokeGrantPolicy:()=>true,
     loadExistingGrant:ctx=>ctx.oidc.result?.consent?.grantId?provider.Grant.find(ctx.oidc.result.consent.grantId):undefined,
     findAccount:async(_ctx,id)=>{try{await live(id);return {accountId:id,claims:async()=>({sub:id})}}catch(error){if([401,403].includes(error.status))return undefined;throw error}},
     interactions:{url:(_ctx,interaction)=>'/consent/'+interaction.uid},
-    routes:{authorization:'/oauth/authorize',token:'/oauth/token',revocation:'/oauth/revoke'},
+    routes:{authorization:'/oauth/authorize',token:'/oauth/token',revocation:'/oauth/revoke',end_session:'/oauth/logout',end_session_confirm:'/oauth/logout/confirm'},
     renderError:(ctx,_out,error)=>{ctx.status=error.statusCode||400;ctx.type='text';ctx.body='OAuth request rejected'},
   })
   // Never emit provider error objects, request URLs, headers, tokens or body logs.
@@ -72,7 +86,15 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
     const csrf=randomBytes(32).toString('base64url')
     await consentAdapter.upsert(details.uid,{csrf,principal},300)
     const callback=new URL(String(details.params.redirect_uri))
-    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p><p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p><form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
+    // no-referrer makes native HTML form POSTs send Origin:null in browsers.
+    // Preserve strict Origin/CSRF checks; suppress referrers across origins while
+    // letting the same-origin consent submission carry its real Origin.
+    res.set('Referrer-Policy','same-origin')
+    // Chromium applies form-action to redirects too. Permit only this exact,
+    // provider-validated preregistered callback origin, never an arbitrary URL.
+    res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
+    const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection for up to one hour without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p><p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
   }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent('/consent/'+req.params.uid));next(error)}})
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
     if(req.headers.origin!==issuer)throw new AnalyticsError(403,'CSRF_REJECTED')

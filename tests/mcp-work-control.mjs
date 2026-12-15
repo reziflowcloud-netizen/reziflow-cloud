@@ -11,7 +11,8 @@ test('Work handoff authenticates once, starts on browser signal, never extends, 
   let now=Date.now(),stops=0
   writeJson(stateFile,{phase:'armed',claimed:false,armExpiresAt:now+86400000})
   const config={activationHash:digest(code),clients:[{client_id:'fake-public-client'}],actors:[{alias:'A',email:'artificial@example.test',password:'fake-password',expectedLeads:10}]}
-  const control=workControl({config,stateFile,issuer,evidence:async()=>({events:[]}),stop:async()=>{stops++;return {allGrantsRevoked:true}},record:(...args)=>records.push(args),clock:()=>now})
+  const options={config,stateFile,issuer,evidence:async()=>({events:[]}),stop:async()=>{stops++;return {allGrantsRevoked:true}},record:(...args)=>records.push(args),clock:()=>now}
+  let control=workControl(options)
   const server=createServer(async(req,res)=>{const chunks=[];for await(const chunk of req)chunks.push(chunk);if(!await control.handle(req,res,Buffer.concat(chunks).toString('utf8'))){res.statusCode=404;res.end()}})
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   const base='http://127.0.0.1:'+server.address().port
@@ -27,6 +28,8 @@ test('Work handoff authenticates once, starts on browser signal, never extends, 
     assert.equal((await call('credentials',{},cookie)).status,403)
     now+=3600000;const start=await call('start',{},cookie);assert.equal(start.status,200)
     assert.equal(Date.parse((await start.json()).expiresAt),now+6*3600000)
+    control=workControl(options) // owned gateway reload, same browser cookie/deadline
+    assert.equal((await call('status',undefined,cookie)).status,200)
     assert.equal((await call('start',{},cookie)).status,409)
     assert.equal((await call('credentials',{},cookie)).status,200)
     assert.equal((await call('mark',{phase:'before_chatgpt'},cookie)).status,200)
