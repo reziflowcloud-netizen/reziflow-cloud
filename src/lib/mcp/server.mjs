@@ -12,17 +12,19 @@ const safeEqual=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLeng
 const principalOf=row=>({id:row.actor,organizationId:row.organization,sessionVersion:row.session})
 
 // Dedicated server; no Next.js MCP route, production wiring or model requests.
-export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[],cookieKeys,jwks,store,analytics}){
+export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[],cookieKeys,jwks,store,analytics,trustedProxySecret}){
   const app=express();app.disable('x-powered-by')
   if(!enabled){app.use((_req,res)=>res.sendStatus(404));return {app}}
   const base=new URL(issuer)
   if(base.origin!==issuer||base.username||base.password||!(base.protocol==='https:'||(syntheticHttp&&base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname))))throw new Error('Canonical HTTPS issuer required')
+  if(base.protocol==='https:'&&(!trustedProxySecret||trustedProxySecret.length<32))throw new Error('Explicit trusted loopback proxy required for HTTPS issuer')
   if(!Array.isArray(cookieKeys)||!cookieKeys.length||cookieKeys.some(key=>typeof key!=='string'||key.length<32)||!jwks?.keys?.length)throw new Error('Persistent signing and cookie keys required')
   if(!clients.length||clients.some(c=>!c.client_id||!c.redirect_uris?.length||c.redirect_uris.some(uri=>{const u=new URL(uri);return u.protocol!=='https:'&&!(syntheticHttp&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname))})))throw new Error('Exact preregistered clients required')
   const resource=issuer+'/mcp',scope='analytics:read'
   app.use(async(req,res,next)=>{
     res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"})
     if(req.headers.host!==base.host||req.headers.origin&&req.headers.origin!==issuer)return res.sendStatus(403)
+    if(trustedProxySecret&&(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!safeEqual(req.headers['x-legalhub-proxy'],trustedProxySecret)||req.headers['x-forwarded-proto']!=='https'||req.headers['x-forwarded-host']!==base.host))return res.sendStatus(403)
     try{await store.quota('ingress:'+issuer+':'+req.socket.remoteAddress,240);next()}catch(error){res.status(error.status===429?429:503).json({error:'REQUEST_UNAVAILABLE'})}
   })
   const provider=new Provider(issuer,{
@@ -45,6 +47,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
   // Never emit provider error objects, request URLs, headers, tokens or body logs.
   provider.on('server_error',()=>{})
   provider.on('error',()=>{})
+  // Forwarded headers are trusted only after the loopback + secret guard above.
+  provider.proxy=Boolean(trustedProxySecret)
   async function live(id,tx){
     const row=await store.connection(id,tx)
     if(!row||row.revoked||!await store.enabled(row.organization,tx))throw new AnalyticsError(401,'INVALID_TOKEN')
@@ -67,7 +71,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
     if(!await store.enabled(principal.organizationId))throw new AnalyticsError(403,'INTEGRATION_DISABLED')
     const csrf=randomBytes(32).toString('base64url')
     await consentAdapter.upsert(details.uid,{csrf,principal},300)
-    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p><p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p><form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
+    const callback=new URL(String(details.params.redirect_uri))
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p><p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p><form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
   }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent('/consent/'+req.params.uid));next(error)}})
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
     if(req.headers.origin!==issuer)throw new AnalyticsError(403,'CSRF_REJECTED')

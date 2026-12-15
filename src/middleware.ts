@@ -12,6 +12,7 @@ import {
 } from './lib/conferenceAttribution'
 import { isSameOriginRequest, shouldEnforceSameOrigin } from './lib/requestSecurity'
 import { safeNotificationReturn } from './lib/notificationPolicy'
+import { mcpConsentReturn } from './lib/mcpConsentReturn'
 
 const PUBLIC_PATHS = [
   '/',
@@ -67,6 +68,8 @@ export async function middleware(request: NextRequest) {
     // If logged in and on public entry pages, continue to the app.
     if (token && (pathname === '/login' || pathname === '/register')) {
       const payload = await verifyToken(token)
+      const consent=mcpConsentReturn(request.nextUrl.searchParams.get('next'))
+      if(payload&&!isConferenceDemoSession(payload)&&consent)return addConferenceAttribution(NextResponse.redirect(new URL(consent,request.url)))
       // Public page reads (including prefetch, RSC and HEAD) must never end a demo session.
       if (payload && !isConferenceDemoSession(payload) && safeNotificationReturn(request.nextUrl.searchParams.get('next')) === '/dashboard') return addConferenceAttribution(NextResponse.redirect(new URL('/dashboard', request.url)))
     }

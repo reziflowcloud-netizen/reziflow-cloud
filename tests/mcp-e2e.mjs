@@ -148,5 +148,20 @@ test('OAuth + Streamable HTTP end-to-end on two synthetic organizations',async t
     await store.revoke(owners[0],code.accountId)
     const rejected=await context.post(issuer+'/oauth/token',{form:revoked.form});assert.equal(rejected.status(),400)
   })
+  await t.test('HTTPS canonical issuer requires authenticated loopback proxy and sets secure OAuth cookies',async()=>{
+    const expected='https://synthetic.example.test',secret=randomBytes(32).toString('base64url')
+    const secure=createMcpApp({enabled:true,issuer:expected,clients:clients.map(client=>({...client,redirect_uris:['https://claude.ai/api/mcp/auth_callback']})),cookieKeys:[randomBytes(48).toString('base64url')],jwks:{keys:[key]},store,analytics,trustedProxySecret:secret})
+    const local=createServer(secure.app);await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
+    const url='http://127.0.0.1:'+local.address().port,good={Host:'synthetic.example.test','x-forwarded-host':'synthetic.example.test','x-forwarded-proto':'https','x-legalhub-proxy':secret}
+    try{
+      assert.equal((await context.get(url+'/.well-known/openid-configuration',{headers:{...good,'x-legalhub-proxy':'wrong'}})).status(),403)
+      assert.equal((await context.get(url+'/.well-known/openid-configuration',{headers:{...good,'x-forwarded-proto':'http'}})).status(),403)
+      assert.equal((await (await context.get(url+'/.well-known/openid-configuration',{headers:good})).json()).issuer,expected)
+      const auth=new URLSearchParams({response_type:'code',client_id:'synthetic-chatgpt',redirect_uri:'https://claude.ai/api/mcp/auth_callback',resource:expected+'/mcp',scope:'analytics:read',code_challenge:'a'.repeat(43),code_challenge_method:'S256',state:randomUUID()})
+      const response=await context.get(url+'/oauth/authorize?'+auth,{headers:good,maxRedirects:0})
+      assert.equal(response.status(),303)
+      const cookies=response.headersArray().filter(row=>row.name.toLowerCase()==='set-cookie');assert.ok(cookies.length);assert.ok(cookies.every(row=>/; secure/i.test(row.value)&&/; httponly/i.test(row.value)))
+    }finally{await new Promise(resolve=>local.close(resolve))}
+  })
   console.log('MCP_E2E_COMPLETED synthetic OAuth PKCE consent tokens tool_calls two_tenants live_authority revocation concurrency encrypted_store safe_journal default_off; no external provider or Production')
 })

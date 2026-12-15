@@ -45,5 +45,7 @@ jobs:
       - run: node tests/setup-mcp.mjs
       - name: Real authorization, PKCE, consent, MCP tools and revocation
         run: node --test tests/mcp-e2e.mjs
+      - name: Actual CRM password login and secure connection controls
+        run: node --test tests/mcp-password-login.mjs
       - name: Build with integration disabled and unreachable synthetic fallback URL
         run: npm run build

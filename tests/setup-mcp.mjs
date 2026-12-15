@@ -7,6 +7,9 @@ const db=new PrismaClient({datasourceUrl:target.href})
 try{
   // Test-only DDL. Product code has no provisioning path.
   for(const sql of [
+    'CREATE SCHEMA IF NOT EXISTS analytics_private',
+    'CREATE TABLE IF NOT EXISTS analytics_private."Release" (organization text NOT NULL,month text NOT NULL,payload jsonb NOT NULL,PRIMARY KEY(organization,month))',
+    'CREATE TABLE IF NOT EXISTS analytics_private."Quota" (scope text NOT NULL,minute timestamptz NOT NULL,count int NOT NULL,PRIMARY KEY(scope,minute))',
     'CREATE SCHEMA IF NOT EXISTS mcp_private',
     'CREATE TABLE IF NOT EXISTS mcp_private."Artifact" (model text NOT NULL,key text NOT NULL,value text NOT NULL,expires timestamptz NOT NULL,consumed bigint,grant_key text,uid text,user_code text,PRIMARY KEY(model,key))',
     'CREATE INDEX IF NOT EXISTS artifact_grant ON mcp_private."Artifact" (grant_key)',
