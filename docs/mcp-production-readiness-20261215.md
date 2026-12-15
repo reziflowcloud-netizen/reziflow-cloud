@@ -138,3 +138,7 @@ protected persistent keys/manifest/recovery, staging Vercel ingress/log/TLS/pool
 validation and restore rehearsal; approve release and one named pilot with its
 owner's explicit provider/account/data-retention consent. Production and directory
 publication remain disabled. Variant A only, no AI chat/analyst UI/model calls.
+
+## Existing CRM RLS compatibility
+
+Read-only catalog verification found32 RLS-enabled public tables with no policies (31 CRM plus migration metadata). Column GRANTs alone would make the new reader return no rows. The reviewed scripts/security/crm-analytics-reader-rls-profile.sql adds only seven exact-reader SELECT policies; no PUBLIC privileges, broader columns, BYPASSRLS or RLS disabling. Apply it only as part of the separately authorized coherent role/policy window. The existing shared reader authority is still bounded to seven columns sets; per-organization isolation is enforced by the existing authenticated/scoped Analytics queries, not claimed as per-tenant DB RLS. Hosted QA now reproduces the observed32-table baseline before testing owner login, A10/B5, restart, pins and revocation. No actual vendor retrial or Production policy change. Draft33 supplies a closed exact 38 CRM plus3 outbox policy/restore contract.
