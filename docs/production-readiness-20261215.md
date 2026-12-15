@@ -53,7 +53,7 @@ OAuth artifact AEAD binds model and hashed key; persistent signing/cookie/AEAD
 keys belong in server-only Sensitive configuration and protected recovery material.
 No provider API keys. Runtime rejects privileged roles, excess CRM columns,
 sequence access, private release INSERT/mutation, unsafe TLS, preview hosting,
-foreign targets, mismatched pins and verbose debug configuration. Private runtime
+foreign targets, same-database cluster/OID identity despite alternate Pooler routes, mismatched pins and verbose debug configuration. Private runtime
 cannot un-revoke or rewrite connection identity; expired connections stop consuming
 the active budget. Consent/control and tool audits exclude bodies/tokens/secrets.
 Platform request logs/redaction and backup/key recovery still need approved

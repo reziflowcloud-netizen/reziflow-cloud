@@ -1,6 +1,6 @@
 # Project State
 
-## Production readiness — 2026-12-15
+## Production readiness ï¿½ 2026-12-15
 
 Production remains `3bfbb18f0af614d6849667308f046679eb95000e`. No Production
 changes, merge/deployment, migrations/PREFLIGHT/APPLY, Vercel environment,
@@ -19,11 +19,11 @@ private store/key/backup/staging and explicit pilot consent remain gates.
   Next16.5.1/React19.3.1, known dependency audit0, real CRM login/browser,
   async API compatibility and private artifact exclusion; separate release first.
   Official scheduled security patch is not yet published at the last check.
-- Draft34 Analytics: `c5a2537be3e3b06974b81185402feb37526808c0`,
-  CI49571822015/49571822077 PASS. Immutable v2/k5/joint suppression unchanged;
+- Draft34 Analytics: `aeb69f65ad0e746f387a436931ad0c74a1c2d306`,
+  Initial pin/privacy CI49571822015/49571822077 PASS; latest CI on PR. Immutable v2/k5/joint suppression unchanged;
   pinned release refuses missing/tampered data. Offline longitudinal review and
   once-only closed-month flow proposal remain unactivated, with small-org limits.
-- Dependent Draft35 MCP: `a4477526adf66898f7319168b0f4adfbcf1da396`.
+- Dependent Draft35 MCP: `78c187eec4cb2e09309b96b9a4dddcf1150d97b8`.
   Prepared `https://legalhubcrm.com/api/legalhub/mcp`, default OFF, same-origin
   owner consent, strict SQL identities, separate private store, persistent keys,
   resource/PKCE/revocation, immutable pins, no preview/Production fallback.
@@ -45,7 +45,7 @@ private store/key/backup/staging and explicit pilot consent remain gates.
   P2024; subsequent availability precheck failed so no second authentication or
   endpoint/credential/trust substitution. Enforcement remains NO-GO.
 
-Feature and integrated final exact-head CI links are maintained on Draft33–37;
+Feature and integrated final exact-head CI links are maintained on Draft33ï¿½37;
 never treat earlier heads/accepted vendor receipts as approval to deploy new code.
 Current owner decisions are consolidated in the unified report: store/cost/key/
 retention, privacy publication contract, pinned Production change windows and
