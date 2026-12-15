@@ -26,28 +26,37 @@ the pooler→database leg.
 
 Vercel confirms Production DATABASE_URL is **Sensitive** and its value is not
 readable. No secret export was attempted. Therefore exact deployed endpoint/mode,
-strict options and CA packaging remain unverified; owner may attest only those
+strict options and deployed CA/runtime path remain unverified; owner may attest only those
 nonsecret fields privately. Do not send a connection string/password/certificate.
 Notification scheduling and ordinary API requests share the CRM Prisma runtime,
 but background paths and all other operator/import/export/backup clients still
 need a signed inventory. Maintenance Runner keeps its existing strict protected
 Direct configuration and identity/CA guards.
 
-## Additional actual runtime evidence in this preparation
+## Additional actual runtime evidence - current result
 
-At2026-12-15T14:38:36.851Z the actual locked Prisma5.22 Rust engine connected
-through the EXISTING approved Direct5432 target using an in-memory copy of the
-protected local profile with explicit strict TLS and its existing CA. Cold/warm
-read-only metadata transactions passed: backend TLS true/TLS1.2,0 CRM tables
-read and0 persistent writes. This is client/TLS evidence, not a historical audit
-or attestation of Vercel's unreadable Sensitive DATABASE_URL.
+Existing approved Direct5432 Prisma5.22 strict cold/warm read-only own-connection
+metadata PASS at14:38UTC; backend TLS1.2 true. Earlier Pooler P2024/P1001 and TCP
+availability failures were investigated without fallback or historical CRM queries.
+At16:38UTC the SAME Pooler hostname/credentials passed cold/warm actual Prisma
+transactions with explicit approved Supabase CA (fingerprint807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA).
+The validated actual chain anchors at that root; native-root-only trust was
+insufficient. Strict Node pre-auth TLS1.3 and libpq verify-full also pass.
+[Sanitized client receipt](evidence/ssl-pooler-client-20261215.json).
 
-The approved Pooler6543 strict Prisma profile returned P2024 (pool acquisition).
-An8-second candidate was prepared locally, but its TCP precheck at14:39:01.374Z
-failed; NO further authentication/SQL attempt was made and no fallback selected.
-The earlier successful pre-auth handshake does not override this failure.
-Pooler runtime/backend and deployed-client compatibility remain blocking gates.
-No protected installed profile, Production URL, credentials or TLS setting changed.
+No endpoint, credential, installed profile, Production URL/environment or TLS
+setting changed. These queries read only own connection metadata, no CRM rows;
+0 persistent writes. They are NOT a repeat historical audit or a proof of the
+unreadable deployed Sensitive Vercel configuration. Public approved CA is now
+pinned in certs/supabase-prod-ca-2021.pem and packaged in actual auth/MCP API
+traces plus standalone output. No private key/profile copied.
+
+Pooler to Postgres currently reports ssl=false while Enforcement is OFF. This is
+consistent with [the provider explanation](https://supabase.com/kb/troubleshooting/pg_stat_ssl-shows-ssl-false-when-connecting-via-the-connection-pooler-59edc3).
+Do not confuse it with client TLS. Enabling Enforcement changes/recycles pooled
+connections; prove both legs/reconnect in the separately authorized empty private
+project with synthetic data before any working CRM toggle. Current strict client
+compatibility PASS does not make Enforcement GO or certify every deployed client.
 
 ## Concrete future client preparation
 
@@ -56,7 +65,7 @@ For this Rust Prisma connector, prepare the existing approved URL with explicit
 URL encoding and preserving all unrelated parameters. Verify the deployed Linux
 function includes that file and that the appropriate trust chain matches the
 actual endpoint. Do not substitute libpq sslrootcert/verify-full flags into the
-Prisma URL. Operator libpq clients retain their existing verify-full+CA profile.
+Prisma URL. The proposed Vercel Node path is /var/task/certs/supabase-prod-ca-2021.pem; confirm the actual absolute runtime path in approved staging before setting it, and verify any new private project CA rather than assuming it. Operator libpq clients retain their existing verify-full+CA profile.
 Never select accept_invalid_certs, disable verification or switch to another host
 as a recovery shortcut.
 
@@ -97,7 +106,7 @@ equivalent. A strict Node TLS handshake alone cannot satisfy that gate.
    separately approve reverting Enforcement when unavoidable. Record reconnect
    impact and repeat health checks. No automatic rollback or trust weakening.
 
-Status: synthetic engine and actual pre-auth TLS readiness PASS; **Enforcement
+Status: synthetic engine and actual Direct/Pooler strict Prisma client readiness PASS; **Enforcement
 NO-GO** until deployed-client attestation, staging Prisma/pooler/backend evidence,
 complete client inventory and explicit change-window authorization exist.
 

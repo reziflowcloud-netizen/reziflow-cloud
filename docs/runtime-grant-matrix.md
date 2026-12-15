@@ -1,4 +1,4 @@
-# Runtime grants — reviewed fixed envelope, not Production SQL
+# Runtime grants â€” reviewed fixed envelope, not Production SQL
 
 Current union has53 models:49 explicit CRUD tables,3 direct SELECT/INSERT-only
 history tables, and DocumentCleanupJob reserved from generic grants. The actual

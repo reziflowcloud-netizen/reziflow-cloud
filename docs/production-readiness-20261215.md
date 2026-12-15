@@ -18,8 +18,8 @@ Accepted actual ChatGPT/Claude synthetic trial is preserved and was not repeated
 | Framework | Next16.5.1/React19.3.1, async APIs, actual CRM browser regression, all-dependency audit0; private artifact tracing fixed | Announced Dec15 security patch/advisories must be published, assessed and applied before GO; audit0 is not proof against unpublished issues |
 | Atomic deletion | Client/Case/Organization plus single-document/comment-attachment DB transactions; encrypted durable cleanup queue and separate worker | Approved additive migration, key, exact INSERT-only/RLS profile and running cleanup worker before file-delete release |
 | PostgreSQL roles | Fixed53-table envelope:49 CRUD,3 SI history,1 reserved outbox; separately reviewed enqueue-only web/cleanup worker, CRM column reader/private/publisher | Provisioned identities, effective default/PUBLIC/managed ACL review and staging cutover proof; no blanket grants |
-| Maintenance Runner | Exact-hash outbox SQL contract, exact3-policy restore closure, effective capability drift sealed; actual restricted LOGIN and dump/restore tests | Review/install this pinned package and explicit protected profile in a separate authorized operation; future new-sequence split-role migrations still STOP |
-| SSL | Synthetic actual Rust runtime controls PASS; actual approved Direct strict Prisma metadata query PASS | Pooler actual Prisma P2024, later availability precheck failed; deployed Sensitive URL/trust, backend leg and full client inventory unverified; Enforcement NO-GO |
+| Maintenance Runner | Exact-hash outbox SQL contract, exact3-policy restore closure, effective capability drift and role OID sealed; actual restricted LOGIN and dump/restore tests | Review/install this pinned package and explicit protected profile in a separate authorized operation; future new-sequence split-role migrations still STOP |
+| SSL | Actual Direct and Pooler strict Prisma cold/warm own-connection metadata PASS with explicit approved Supabase CA; CA packaged and pinned | Pooler backend TLS is currently false while Enforcement OFF; approved staging Enforcement-on/recycle and deployed-client attestation still required; no toggle here |
 
 ## Existing infrastructure, store and costs
 
@@ -37,16 +37,22 @@ none is currently verified. Otherwise propose another private Supabase project
 on the existing provider. Do not substitute schemas in the CRM database or the
 unrelated project returned by the connected account's inventory.
 
-Additional private Supabase project starts around$10/month on an existing paid
-plan; if upgrading Free to Pro for two Micro projects, estimate$35/month total
-($25 base plus$10 second project). Confirm actual organization billing/credits.
-Existing eligible Vercel/domain has no new fixed endpoint charge; if a commercial
-Vercel plan is missing, Pro starts$20/month. Free pausing/no included daily backups
-is not the proposed durable grant/disclosure store. At10000 protocol requests,
-0.1s CPU and1GB for1s per request, compute is approximately$0.08/month before
-credits/other charges; this is a workload estimate, not guaranteed marginal cost.
-No service, subscription or cloud storage was provisioned. CRM model API cost is0.
-Sources: [Supabase](https://supabase.com/pricing), [Vercel](https://vercel.com/pricing).
+Actual Dashboard verification: CRM project eojgsvgopngkmhhfdcbd belongs to
+organization btgxrccchaawdnkvzbpo, named reziflowcloud-netizen's, currently **Free**,
+one Nano/eu-west-1. Protected CRM hostname binding matches. Kitchen CRM is a
+different organization/project and is not used. Vercel Pro is confirmed by owner.
+[Exact upgrade page](https://supabase.com/dashboard/org/btgxrccchaawdnkvzbpo/billing?panel=subscriptionPlan&source=org_plan_badge).
+
+Concrete same-org plan: legalhub-mcp-private, Micro/1GB/eu-west-1; no paid add-ons,
+no new Vercel project, no CRM compute resize. Approximately **$35/month total
+Supabase** before tax/overages: Pro25 + existing Nano10 + new Micro10 - compute
+credit10. Both computes are hourly0.01344; actual invoice varies by hours/proration.
+Nano is not resized automatically; on a paid plan it costs like Micro. A later
+resize has downtime and needs a separate window. Compute is outside spend cap.
+Nothing purchased/created. See [verified account and plan](supabase-legalhub-verification-20261215.md)
+and [non-executable provisioning specification](mcp-private-project-plan-20261215.json).
+Existing Vercel usage is billed on its already confirmed Pro plan; no additional
+fixed plan/project charge is proposed. CRM model API cost remains0.
 
 Review-only SQL separates reader, private runtime, publisher and cleanup worker.
 OAuth artifact AEAD binds model and hashed key; persistent signing/cookie/AEAD
@@ -58,6 +64,30 @@ cannot un-revoke or rewrite connection identity; expired connections stop consum
 the active budget. Consent/control and tool audits exclude bodies/tokens/secrets.
 Platform request logs/redaction and backup/key recovery still need approved
 staging proof. [Detailed hosting plan](mcp-production-readiness-20261215.md).
+
+## Additional actual SSL and catalog evidence
+
+At2026-12-15T16:38UTC the same approved Pooler hostname/credentials passed actual
+Prisma5.22 Rust cold/warm read-only own-connection metadata using explicit approved
+Supabase CA. Native/default trust had returned P1001; the verified peer chain
+anchors at the existing Supabase root, not native-root-only trust. Node strict
+pre-auth TLS1.3 and libpq verify-full also pass. No endpoint/credential/server TLS
+changes, CRM table reads or persistent writes. Sanitized [client receipt](evidence/ssl-pooler-client-20261215.json).
+Pooler backend pg_stat_ssl=false with Enforcement OFF is an observed separate
+leg; it does not negate client TLS. It still needs an authorized synthetic
+Enforcement-on/recycle test before any real CRM toggle. The exact deployed
+Sensitive URL/trust and full client inventory remain gating, not inferred here.
+
+A separate read-only pg_catalog inventory (not the closed historical audit) found
+PUBLIC table-DML-without-RLS0, anon/authenticated table-wide CRUD0, PUBLIC schema
+CREATE false and PUBLIC default-ACL entries0. service_role remains privileged as
+expected, not an eligible CRM/reader/worker identity. This is table-wide/catalog
+proof, not a claim that every column/function/default-client profile is certified.
+No Production grants changed. Outbox guard now checks all public relations/column
+rights, sequence access, schema/database creation and public definer execution;
+negative actual-GRANT fixtures refuse. Runner also seals role OID; recreating a
+principal under the same name/flags/grants invalidates old plans.14 closed-profile
+checks and11 atomic-deletion tests PASS locally.
 
 ## Privacy and small organizations
 
@@ -95,7 +125,7 @@ their PR descriptions and the final handoff; do not approve a stale head.
 
 Review corrected: nontransactional individual-file deletion, direct redundant
 history DELETE, excessive outbox coupling to the web role, managed default grants,
-role-dependent policy restore, OAuth artifact substitution, mutable grant binding,
+role-dependent policy restore, same-name role replacement, worker column/sequence/DDL privilege drift, OAuth artifact substitution, mutable grant binding,
 expired connection-budget exhaustion, artifact private-file tracing, missing-ledger
 republication and unsafe repeated refresh assumptions. No history policy weakened.
 Parent cascades retain their existing behavior: SI history is protected from direct
@@ -103,8 +133,8 @@ runtime UPDATE/DELETE while the parent exists; deleting the parent still removes
 its dependent history. This does not claim indefinite/tamper-proof retention.
 
 Actual isolated PostgreSQL deletion11/11; restricted CRM/notifications/raw SQL/
-sequence/bulk matrix3/3 including the11-route suite; structure restore/mutation129
-checks; closed outbox policy/role/dump-restore13 checks PASS locally. Hosted built
+sequence/bulk matrix3/3 plus its7 restricted-role route/bulk subtests; structure restore/mutation129
+checks; closed outbox policy/role/dump-restore14 checks PASS locally. Hosted built
 Next SDK regression covers real CRM password login, owner consent, both tools A10/
 B5, restart, exact SQL profiles, pins, isolation and revocation. This is new-adapter
 regression, not another vendor trial. All-dependency audit0, TypeScript, build and
@@ -114,7 +144,9 @@ before release; a green synthetic suite does not establish Production Pooler tru
 
 ## Exact future release order — all Production steps require later authorization
 
-1. Close technical gates: published Next security patch/advisories, full integrated
+1. Before provisioning, obtain explicit organization Pro/new Micro cost approval
+   against the verified plan; do not resize the existing CRM Nano or create paid
+   add-ons. Provisioning is not authorized by this preparation. Close technical gates: published Next security patch/advisories, full integrated
    exact-head CI, approved store/key/backup design, operator package review and
    approved staging TLS/Pooler/log/concurrency evidence. Record main/deployment and
    pending migration set anew; don't use today's hashes as perpetual authorization.

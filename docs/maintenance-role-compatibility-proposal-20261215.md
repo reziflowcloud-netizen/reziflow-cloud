@@ -1,12 +1,12 @@
-# Maintenance Runner split-role compatibility — prepared, not installed
+# Maintenance Runner split-role compatibility â€” prepared, not installed
 
 Current implementation/evidence is in [Production readiness](production-readiness-20261215.md).
 Draft33 adds a closed exact-hash contract for the outbox migration, exact3-policy
 restore proof with explicit protected cleanupPolicyProfile version1/runtimeRole/
-workerRole, and a sealed effective application-capability fingerprint. Default
+workerRole, and a sealed effective application-capability fingerprint including role OID. Default
 policy rejection and unknown SQL/body/role rejection remain. Real restricted
 LOGIN proves the same cluster without extra GRANT; actual dump/restore needs no
-source role OIDs.13 new PostgreSQL checks and129 existing structure checks pass.
+source role OIDs.14 new PostgreSQL checks and129 existing structure checks pass.
 Existing TLS/host/cluster, Git, ledger/checksum, lock, structure/data restore,
 plan/HMAC/time/consumption and future new-sequence guards are preserved. No
 installed package/configuration or Production role changed. The operator must

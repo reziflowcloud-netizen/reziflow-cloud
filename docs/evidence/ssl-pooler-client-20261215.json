@@ -1,0 +1,33 @@
+{
+  "tlsPreflight": {
+    "clientTls": true,
+    "protocol": "TLSv1.3",
+    "hostnameVerified": true,
+    "trust": "explicit root already validated against native public roots or existing approved CA",
+    "rootFingerprint": "80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA",
+    "status": "STRICT_PREAUTH_PASS",
+    "hostnameUnchanged": true,
+    "dnsSelection": "approved hostname A record; TLS validates original hostname"
+  },
+  "checkedAt": "2026-12-15T16:38:02.434Z",
+  "purpose": "Approved SSL/client metadata only, not a historical CRM audit",
+  "deployedVercelConfig": "Unchanged; Sensitive value not readable/attested",
+  "results": [
+    {
+      "profile": "DATABASE_URL",
+      "hostHash": "e2842ea4992e8b3c",
+      "port": "6543",
+      "kind": "pooler",
+      "driver": "Prisma5.22 Rust engine",
+      "status": "PASS",
+      "strictTls": true,
+      "trust": "explicit existing approved Supabase CA; fingerprint 80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA",
+      "backendTls": false,
+      "backendProtocol": null,
+      "readOnly": true,
+      "crmTablesRead": 0,
+      "persistentWrites": 0,
+      "warmTransaction": true
+    }
+  ]
+}
