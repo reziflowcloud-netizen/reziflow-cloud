@@ -153,6 +153,19 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
     const workerUrl=new URL(target);workerUrl.username=workerRole;workerUrl.password='synthetic-only';worker=new PrismaClient({datasourceUrl:workerUrl.href})
     assert.equal((await worker.$queryRaw`SELECT current_user AS role`)[0].role,workerRole)
     const guarded=admin.module('src/lib/documentCleanupWorker')
+    // These are column-only grants: checking Case or table ACL alone misses them.
+    for(const [grant,revoke] of [
+      ['GRANT SELECT(password) ON public."User" TO ','REVOKE SELECT(password) ON public."User" FROM '],
+      ['GRANT UPDATE("organizationId") ON public."DocumentCleanupJob" TO ','REVOKE UPDATE("organizationId") ON public."DocumentCleanupJob" FROM '],
+      ['GRANT USAGE ON SEQUENCE public."Employee_id_seq" TO ','REVOKE USAGE ON SEQUENCE public."Employee_id_seq" FROM '],
+      ['GRANT CREATE ON SCHEMA public TO ','REVOKE CREATE ON SCHEMA public FROM ']
+    ]){
+      await db.$executeRawUnsafe(grant+'"'+workerRole+'"')
+      try{await assert.rejects(guarded.assertCleanupWorker(worker,workerRole),/CLEANUP_WORKER_ROLE_REFUSED/)}
+      finally{await db.$executeRawUnsafe(revoke+'"'+workerRole+'"')}
+    }
+    await guarded.assertCleanupWorker(worker,workerRole)
+
     await assert.rejects(guarded.assertCleanupWorker(db,workerRole),/CLEANUP_WORKER_ROLE_REFUSED/)
     for(const query of ['SELECT * FROM "Case"','SELECT * FROM "User"','SELECT * FROM "_prisma_migrations"','DELETE FROM "DocumentCleanupJob" WHERE false','INSERT INTO "DocumentCleanupJob" (id) VALUES (\'forbidden\')'])await assert.rejects(worker.$executeRawUnsafe(query),e=>e.meta?.code==='42501')
     await assert.rejects(limited.$queryRawUnsafe('SELECT "encryptedPayload" FROM "DocumentCleanupJob"'),e=>e.meta?.code==='42501')
