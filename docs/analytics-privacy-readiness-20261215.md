@@ -5,6 +5,20 @@ suppression, cross-month/outside-window guards, no CRM writes and no automatic
 refresh. A fresh query is not fresh data: asOf remains the first admitted release.
 No new privacy mechanism, publisher, storage, scheduler or API was activated.
 
+## Recovery/disclosure hardening prepared
+
+Hosted mode must never regenerate a missing release after a partial/older backup.
+The release store now supports a server-private per-org canonical payload digest,
+bound to organization/release key. In pinned mode it only serves that existing
+payload; changed/missing rows fail closed without calling the compute callback.
+One actual PostgreSQL regression proves this after CRM changes, payload tampering
+and release deletion. The hosting role receives SELECT-only Release privileges;
+an explicit separate one-time publisher identity prepares the approved first
+release before owner enablement. No new release was published to Production.
+Recovery must also disable integration, revoke all grants and rotate artifact/
+cookie/signing keys before reopening; pinning does not resurrect revoked grants
+or make a stale backup authoritative. Pins are private, never model output.
+
 ## Review finding
 
 Periodic recomputation of mutable stocks cannot be approved by checking k=5 in
