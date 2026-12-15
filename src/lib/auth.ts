@@ -6,7 +6,7 @@ import { isSessionVersionCurrent, signToken, verifyToken } from '@/lib/authToken
 export { signToken, verifyToken } from '@/lib/authToken'
 
 export async function getUser() {
-  const cookieStore = cookies()
+  const cookieStore = await cookies()
   const token = cookieStore.get('auth-token')?.value
   if (!token) return null
   const payload = await verifyToken(token)

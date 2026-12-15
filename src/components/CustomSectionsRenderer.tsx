@@ -45,7 +45,7 @@ export type CustomSectionsHandle = {
 const CustomSectionsRenderer = forwardRef<CustomSectionsHandle, Props>(function CustomSectionsRenderer({ scope, recordId, standaloneSave = true, onStandalonePresenceChange, onDirtyChange, managedValues, onManagedChange }, ref) {
   const [sections, setSections] = useState<CustomSection[]>([])
   const savedValues = useRef<Record<number, string>>({})
-  const recordVersion = useRef<string | undefined>()
+  const recordVersion = useRef<string | undefined>(undefined)
   const [values, setValues] = useState<Record<number, string>>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)

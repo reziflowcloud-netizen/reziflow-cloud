@@ -7,7 +7,8 @@ import {
   resetOrganizationAdminPassword,
 } from '@/lib/adminPasswordReset'
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const actor = await getUser()
   if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!isSystemAdmin(actor)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
