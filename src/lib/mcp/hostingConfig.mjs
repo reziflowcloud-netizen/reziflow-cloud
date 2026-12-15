@@ -19,7 +19,7 @@ export function mcpHostingConfig(env=process.env){
     const issuer=new URL(manifest.issuer)
     if(localQa){if(issuer.protocol!=='http:'||issuer.hostname!=='127.0.0.1'||issuer.pathname!=='/api/legalhub'||issuer.search||issuer.hash)throw Error('issuer')}
     else{
-      if(env.MCP_DATA_MODE!=='production'||env.VERCEL!=='1'||env.VERCEL_PROJECT_ID!==manifest.projectId||manifest.issuer!=='https://legalhubcrm.com/api/legalhub')throw Error('issuer')
+      if(env.MCP_DATA_MODE!=='production'||env.VERCEL!=='1'||env.VERCEL_ENV!=='production'||env.VERCEL_PROJECT_ID!==manifest.projectId||manifest.issuer!=='https://legalhubcrm.com/api/legalhub')throw Error('issuer')
       for(const value of [crmUrl,privateUrl]){const u=new URL(value);if(!['postgresql:','postgres:'].includes(u.protocol)||['127.0.0.1','localhost'].includes(u.hostname)||u.searchParams.get('sslmode')!=='require'||u.searchParams.get('sslaccept')!=='strict'||!u.searchParams.get('sslcert'))throw Error('TLS')}
     }
     if(manifest.clients.some(c=>c.redirect_uris.some(uri=>{const u=new URL(uri);return !(['https://chatgpt.com/connector_platform_oauth_redirect','https://claude.ai/api/mcp/auth_callback'].includes(uri)||(localQa&&u.protocol==='http:'&&u.hostname==='127.0.0.1'))})))throw Error('callbacks')
