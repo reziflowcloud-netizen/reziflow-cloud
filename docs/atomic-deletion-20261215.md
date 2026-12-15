@@ -16,6 +16,9 @@ related DB writes atomic. Original owner/admin/system-admin and archive rules,
 history deletion/cascades and user-visible retention policy are preserved.
 No history DELETE grant is added to the limited role. Client deletion refuses
 foreign-tenant Case references rather than cascading into another organization.
+All referencing Cases are locked before that ownership check; a real concurrent
+tenant-change regression proves the check cannot race an FK cascade. Organization
+deletion also locks its Clients/referencing Cases and refuses foreign Case links.
 
 External cleanup never runs before DB commit. A transactional DocumentCleanupJob
 outbox survives organization deletion (no FK to that organization). AES256-GCM
@@ -71,5 +74,5 @@ LOGIN and actual route handlers/services. External storage is mocked. It checks:
 - Organization rollback/success and post-commit external timing.
 - New outbox permission refusal without grants being widened.
 
-TypeScript and7/7 local PostgreSQL tests pass. Exact-head CI is tracked on the
+TypeScript and9/9 local PostgreSQL tests pass. Exact-head CI is tracked on the
 Draft; no synthetic test runs against a default or Production DATABASE_URL.

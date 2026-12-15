@@ -328,9 +328,11 @@ export async function DELETE(_: NextRequest, { params }: { params: { id: string 
     await tx.$queryRaw`SELECT id FROM "Client" WHERE id=${params.id} AND "organizationId"=${organizationId} FOR UPDATE`
     const client = await tx.client.findFirst({ where: { id: params.id, organizationId } })
     if (!client) return null
+    // Lock every referencing Case before checking ownership. A concurrent
+    // organization change must not slip through into an unscoped FK cascade.
+    await tx.$queryRaw`SELECT id FROM "Case" WHERE "clientId"=${params.id} FOR UPDATE`
     const foreignCases=await tx.case.count({where:{clientId:params.id,OR:[{organizationId:{not:organizationId}},{organizationId:null}]}})
     if(foreignCases)throw new Error('TENANT_LINK_CONFLICT')
-    await tx.$queryRaw`SELECT id FROM "Case" WHERE "clientId"=${params.id} AND "organizationId"=${organizationId} FOR UPDATE`
 
     // Сначала находим все дела клиента
     const cases = await tx.case.findMany({

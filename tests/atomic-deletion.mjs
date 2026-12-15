@@ -51,6 +51,28 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
     const result=await admin.module('src/lib/documentCleanup').processDocumentCleanup(db,[jobs[0].id],async()=>true)
     assert.equal(result.completed,1);assert.equal((await db.documentCleanupJob.findUnique({where:{id:jobs[0].id}})).encryptedPayload,'')
   })
+  await t.test('concurrent Case tenant change cannot escape Client cascade ownership check',async()=>{
+    const x=await fixture(),before=await snapshot(x),count=effects
+    let removing
+    await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM "Case" WHERE id=${x.item.id} FOR UPDATE`
+      removing=restricted('clients/[id]',{method:'DELETE',params:{id:x.client.id}})
+      let blocked=false
+      for(let attempt=0;attempt<100;attempt++){
+        const [row]=await tx.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE usename=${role} AND wait_event_type='Lock' AND query LIKE 'SELECT id FROM "Case" WHERE "clientId"%') AS blocked`
+        if(row.blocked){blocked=true;break}await new Promise(r=>setTimeout(r,20))
+      }
+      assert.equal(blocked,true,'deletion must wait on the real Case row lock')
+      await tx.case.update({where:{id:x.item.id},data:{organizationId:b.id}})
+    },{timeout:10000})
+    assert.equal((await removing).status,500);assert.deepEqual(await snapshot(x),before);assert.equal(effects,count)
+  })
+  await t.test('Organization refuses a foreign Case pointing to its Client before any cascade',async()=>{
+    const org=await organization(),x=await fixture(org.id),before=await snapshot(x),count=effects
+    await db.case.update({where:{id:x.item.id},data:{organizationId:b.id}})
+    assert.equal((await admin('organizations/[id]',{method:'DELETE',params:{id:org.id}})).status,500)
+    assert.deepEqual(await snapshot(x),before);assert.equal(await db.organization.count({where:{id:org.id}}),1);assert.equal(effects,count)
+  })
   await t.test('archival, role and tenant checks preserved; restricted Case deletion succeeds with existing cascades',async()=>{
     const x=await fixture(a.id,{archive:false})
     assert.equal((await restricted('cases/[id]',{method:'DELETE',params:{id:x.item.id}})).status,409)

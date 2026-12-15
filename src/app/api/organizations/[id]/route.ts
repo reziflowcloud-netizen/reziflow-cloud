@@ -147,7 +147,9 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
       const organization=await tx.organization.findUnique({where:{id:params.id},select:{id:true,name:true,settings:true}})
       if(!organization)return {error:'Организация не найдена',status:404} as const
       if(await tx.organization.count()<=1)return {error:'Нельзя удалить последнюю организацию',status:400} as const
-      await tx.$queryRaw`SELECT id FROM "Case" WHERE "organizationId"=${params.id} FOR UPDATE`
+      await tx.$queryRaw`SELECT id FROM "Client" WHERE "organizationId"=${params.id} FOR UPDATE`
+      await tx.$queryRaw`SELECT c.id FROM "Case" c LEFT JOIN "Client" cl ON cl.id=c."clientId" WHERE c."organizationId"=${params.id} OR cl."organizationId"=${params.id} FOR UPDATE OF c`
+      if(await tx.case.count({where:{client:{organizationId:params.id},OR:[{organizationId:{not:params.id}},{organizationId:null}]}}))throw new Error('TENANT_LINK_CONFLICT')
       await tx.$queryRaw`SELECT d.id FROM "CaseDocument" d JOIN "Case" c ON c.id=d."caseId" WHERE c."organizationId"=${params.id} FOR UPDATE OF d`
       const documents=await tx.caseDocument.findMany({where:{case:{organizationId:params.id}},select:{publicId:true,fileType:true,storageProvider:true,storageId:true,storagePath:true,dropboxStorageId:true,dropboxPath:true}})
       const cleanupJobs=await queueDocumentCleanup(tx,params.id,documents,organization.settings,'organization')
