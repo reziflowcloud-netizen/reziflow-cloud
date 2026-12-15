@@ -1,6 +1,6 @@
 # Project State
 
-## Production readiness � 2026-12-15
+## Production readiness - 2026-12-15
 
 Production remains `3bfbb18f0af614d6849667308f046679eb95000e`. No Production
 changes, merge/deployment, migrations/PREFLIGHT/APPLY, Vercel environment,
