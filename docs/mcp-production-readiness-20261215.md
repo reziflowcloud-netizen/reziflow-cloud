@@ -95,28 +95,32 @@ their recovery anchors are retained. These are preparation choices, no active
 retention scheduler or paid log service. Restore rehearsal and key recovery are
 hosting gates before any client data is transferred.
 
-## Cost estimate (USD/month, taxes/overages excluded)
+## Verified infrastructure and cost follow-up
 
-- Existing eligible Vercel plan/domain: no extra fixed MCP server/domain charge.
-  At10000 protocol requests/month,0.1s active CPU and1s at1GB/request, list-price
-  compute is roughly$0.04 CPU+$0.03 memory+$0.01 invocations before credits/other
-  charges. This is a workload estimate, not guaranteed marginal billing/capacity.
-- Additional Supabase private project: from$10/month on an existing paid plan.
-  If a Free organization must become Pro for two Micro projects, estimate$35/month
-  total ($25 base/one included project plus$10 additional). Account billing/credits
-  must be confirmed before purchasing; the current connector inventory does not
-  establish the CRM organization's billing plan or an unused private database.
-- If Vercel also needs a commercial plan, Pro starts$20/month; no upgrade is made.
-  Hobby is not the proposed commercial hosting plan. Free Supabase's inactivity
-  pausing/no included daily backups makes it unsuitable as the default permanent
-  grant/disclosure store. Existing-provider reuse is preferred, not a new vendor.
-- Model API cost in CRM:$0, because it never calls models. Users' existing
-  ChatGPT/Claude subscriptions remain their own; no paid subscription is changed.
+Owner confirms existing Vercel Pro; reuse project prj_gMUViebCat7Kp7c9WuvMZiiCNQFe
+and the canonical domain. No new Vercel project or plan upgrade. Usage billing
+remains under the existing plan; no new fixed MCP server subscription.
 
-Sources checked2026-12-15: [Supabase pricing](https://supabase.com/pricing),
-[Vercel pricing](https://vercel.com/pricing),
-[Vercel system provenance](https://vercel.com/docs/environment-variables/system-environment-variables),
-[Vercel forwarded headers](https://vercel.com/docs/headers/request-headers).
+Actual CRM project eojgsvgopngkmhhfdcbd belongs to organization btgxrccchaawdnkvzbpo
+(Dashboard name reziflowcloud-netizen's), currently Free, one Nano in eu-west-1.
+This is NOT Kitchen CRM. The connector sees only Kitchen; organization/cost calls
+for the actual CRM are denied, so verified Dashboard billing is used.
+
+[Exact Pro upgrade page](https://supabase.com/dashboard/org/btgxrccchaawdnkvzbpo/billing?panel=subscriptionPlan&source=org_plan_badge).
+Pro25 + existing Nano/Micro approximately10 + proposed Micro approximately10 -
+compute credit10 = approximately35 USD per full month before tax/overages.
+Compute is hourly0.01344 USD; exact invoice varies with hours/proration. Nano is
+not automatically resized, but is billed like Micro on Pro; a resize has downtime
+and requires a separate window. Compute is not protected by spend cap.
+
+Proposed private project: legalhub-mcp-private, same organization, Micro/1GB,
+eu-west-1, no PITR/IPv4/log-drain/replica/custom-domain/branch add-ons. No project/
+ref/credentials exists yet; no cost confirmation or paid provisioning performed.
+Exact review-only plan and account evidence are maintained in Draft33
+mcp-private-project-plan-20261215.json and supabase-legalhub-verification-20261215.md.
+
+[Official compute billing](https://supabase.com/docs/guides/platform/manage-your-usage/compute).
+CRM model API cost stays0; own ChatGPT/Claude subscriptions unchanged.
 
 ## Isolated verification and remaining gates
 
