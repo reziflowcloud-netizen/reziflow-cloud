@@ -2,7 +2,7 @@ name: Analytics MVP (synthetic databases only)
 on:
   pull_request:
     branches: [main]
-    paths: ['src/lib/analytics/**', 'tests/analytics-mvp.mjs', 'tests/setup-analytics.mjs', '.github/workflows/analytics-mvp.yml']
+    paths: ['src/lib/analytics/**', 'tests/analytics*.mjs', 'tests/setup-analytics.mjs', '.github/workflows/analytics-mvp.yml']
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx prisma generate
       - run: npx tsc --noEmit
+      - name: Offline refresh reconstruction counterexamples (no activation path)
+        run: node --test tests/analytics-refresh-review.mjs
       - name: Initialize fresh synthetic CRM and separate aggregate ledger
         env:
           ANALYTICS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/analytics_qa
