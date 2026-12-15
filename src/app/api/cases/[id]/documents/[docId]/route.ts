@@ -19,7 +19,7 @@ export async function DELETE(_: NextRequest, { params }: { params: { id: string;
       if (!parent) return null
       const doc = await tx.caseDocument.findFirst({ where: caseChildWhere(params.id, parseInt(params.docId)) })
       if (!doc) return null
-      const jobs = await queueDocumentCleanup(tx, organizationId, [doc], parent.organization.settings, 'document')
+      const jobs = await queueDocumentCleanup(tx, organizationId, [doc], parent.organization?.settings, 'document')
       await tx.caseDocument.delete({ where: { id: doc.id } })
       return jobs
     }, { timeout: 30000, maxWait: 1000 })
