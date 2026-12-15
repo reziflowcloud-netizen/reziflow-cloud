@@ -2,7 +2,7 @@ name: Restricted role preparation (synthetic only)
 on:
   pull_request:
     branches: [main]
-    paths: ['tests/restricted-role-qa.mjs', 'tests/fixtures/runtime-role-profile.json', 'tests/helpers/route-client.mjs', 'tests/cases-leads-qa/postgres.mjs', '.github/workflows/restricted-role-qa.yml']
+    paths: ['tests/restricted-role-qa.mjs', 'tests/fixtures/runtime-role-profile.json', 'tests/fixtures/crm-rls-baseline.json', 'scripts/security/crm-runtime-rls-profile.sql', 'tests/helpers/route-client.mjs', 'tests/cases-leads-qa/postgres.mjs', '.github/workflows/restricted-role-qa.yml']
 permissions:
   contents: read
 jobs:

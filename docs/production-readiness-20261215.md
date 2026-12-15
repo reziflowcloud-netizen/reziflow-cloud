@@ -142,6 +142,27 @@ artifact exclusion pass. CI additionally runs Linux17.12 and Windows17.11/17.12/
 18.6/18.7 and cross-version restores. Final exact-head conclusions must be green
 before release; a green synthetic suite does not establish Production Pooler trust.
 
+## Observed legacy RLS and final role contract
+
+Catalog-only verification found32 existing RLS-enabled tables with zero policies;
+31 are CRM and one is _prisma_migrations. A plain GRANT-only role switch would
+silently hide rows/reject writes, including the seven-column-set Analytics reader.
+The isolated role suite now proves that refusal before policies, then tests the
+same endpoints/bulk/history/cascades with31 exact-runtime policies and unchanged
+grants. Hosted SDK QA reproduces the same baseline with7 exact-reader SELECT
+policies. These are shared application/reader identities as already reviewed:
+API authorization/scoped queries enforce tenant isolation; this is not per-tenant
+DB RLS and does not add PUBLIC table privileges or BYPASSRLS.
+
+The review-only scripts/security/crm-role-rls-bundle.sql creates the38 CRM policies
+transactionally; outbox3 policies remain in their reviewed owner profile. Nothing
+is applied to Production. Installed Runner stays unchanged. Draft Runner requires
+explicit protected crmPolicyProfile v1/runtimeRole/readerRole and matching
+cleanupPolicyProfile; exact41 definitions/flags are restored/fingerprinted.
+Unknown, missing, broader and source-role-OID policies still refuse. Migration
+metadata has neither application policy nor grant.11 additional actual restore/
+mutation checks PASS locally;14 outbox/role-identity checks remain PASS.
+
 ## Exact future release order — all Production steps require later authorization
 
 1. Before provisioning, obtain explicit organization Pro/new Micro cost approval
@@ -168,16 +189,17 @@ before release; a green synthetic suite does not establish Production Pooler tru
    worker before web file-delete operations use the queue; prove retry/drain and
    manual-review handling. Retain the queue on rollback; never remove files first.
 6. In a separate role window provision/review actual effective privileges, create
-   exact outbox policies, update the protected Runner applicationRole/profile and
+   the reviewed38 CRM and3 outbox policies, update the protected Runner applicationRole/profile and
    web runtime connection coherently, and invalidate old plans. `cleanupPolicyProfile`
-   is version1 with exact runtimeRole/workerRole; applicationRole must match.
+   is version1 with exact runtimeRole/workerRole; applicationRole must match. Also pin crmPolicyProfile version1/runtimeRole/readerRole; do not switch on GRANTs alone.
    Confirm existing history SI, parent cascades, raw/sequence/bulk/notifications,
    worker isolation and no admin memberships. Owner DDL identity stays separate.
    New-sequence migrations with different owner/runtime roles remain refused.
 7. Release34, bootstrap the approved separate private store with operator/publisher
    identity, obtain named owner's sharing consent and publish/pin its initial
    immutable release under reviewed policy. No recurring refresh activation.
-8. Release35 with global and organization integration OFF, preregister the exact
+8. After34 is merged, retarget35 from its dependent34 branch to main and recheck
+   the reduced diff and CI. Release35 with global and organization integration OFF, preregister the exact
    ChatGPT/Claude clients/callbacks, persistent keys and approved manifest. Prove
    hosted discovery/401 challenge, same-origin cookies/PKCE, target role binding,
    log redaction, restart, restore and revocation in approved synthetic staging.

@@ -23,7 +23,7 @@ private store/key/backup/staging and explicit pilot consent remain gates.
   Initial pin/privacy CI49571822015/49571822077 PASS; latest CI on PR. Immutable v2/k5/joint suppression unchanged;
   pinned release refuses missing/tampered data. Offline longitudinal review and
   once-only closed-month flow proposal remain unactivated, with small-org limits.
-- Dependent Draft35 MCP: `9deaac148189ad6c6d38f6383a559a1ecaae60fe`.
+- Dependent Draft35 MCP: `b7a533604663a45f0e3676d6e5adb95bc6a83da4`.
   Prepared `https://legalhubcrm.com/api/legalhub/mcp`, default OFF, same-origin
   owner consent, strict SQL identities, separate private store, persistent keys,
   resource/PKCE/revocation, immutable pins, no preview/Production fallback.
@@ -58,6 +58,13 @@ private store/key/backup/staging and explicit pilot consent remain gates.
   sequence and schema DDL grants across the full public schema.11/11 PostgreSQL
   tests with added drift negatives PASS. Runner seals role OID; recreating a
   same-name/same-grants role invalidates old plans;14 profile checks PASS.
+
+- Existing CRM RLS32/no-policy baseline is now modeled:31 exact runtime and7
+  column-reader policies are review-only, with no grant widening/BYPASSRLS/RLS
+  disabling. Pre-policy denial and post-policy real restricted CRM/bulk PASS.
+  Runner optional crmPolicyProfile plus cleanupPolicyProfile accepts exactly41
+  known policy definitions;11 extra actual restore/mutation checks PASS.
+  Migration metadata remains inaccessible. No Production policies applied.
 
 Feature and integrated final exact-head CI links are maintained on Draft33-37;
 never treat earlier heads/accepted vendor receipts as approval to deploy new code.

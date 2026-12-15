@@ -13,6 +13,13 @@ installed package/configuration or Production role changed. The operator must
 review/install a pinned package before the separately authorized migration and
 coherent role/profile cutover. New sequences with split owner/runtime still STOP.
 
+The observed existing32-table RLS/no-policy baseline additionally needs the
+explicit crmPolicyProfile version1/runtimeRole/readerRole. The exact31 runtime
+and7 column-reader policies plus3 outbox policies have a closed contract, with
+11 real restore/mutation checks. No generic policy parser, PUBLIC privileges,
+BYPASSRLS or RLS disabling. This preserves the existing shared-role/API tenant
+boundary; Production policy installation still requires its own authorization.
+
 The following earlier proposal is historical context, not executable configuration
 or a requirement to add a broad new profile/grant. Current implementation retains
 existing owner and application identities and extends only the proved contracts.

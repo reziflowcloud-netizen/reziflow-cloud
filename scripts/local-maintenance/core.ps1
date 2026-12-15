@@ -2,6 +2,7 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'session-pooler.ps1')
 . (Join-Path $PSScriptRoot 'structure-proof.ps1')
 . (Join-Path $PSScriptRoot 'cleanup-policy-contract.ps1')
+. (Join-Path $PSScriptRoot 'crm-policy-contract.ps1')
 . (Join-Path $PSScriptRoot 'application-capabilities.ps1')
 . (Join-Path $PSScriptRoot 'lock-safety.ps1')
 

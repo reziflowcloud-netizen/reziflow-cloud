@@ -13,7 +13,7 @@ assert.match(decodeURIComponent(target.username),/^[A-Za-z0-9_]+$/)
 const root=new PrismaClient({datasourceUrl:target.href}),role='lh_app_qa_'+randomUUID().replaceAll('-','')
 assert.match(role,/^lh_app_qa_[a-f0-9]{32}$/)
 let app
-test.after(async()=>{await app?.$disconnect();await root.$executeRawUnsafe(`DROP OWNED BY "${role}"`);await root.$executeRawUnsafe(`DROP ROLE "${role}"`);await root.$disconnect()})
+test.after(async()=>{await app?.$disconnect();for(const name of JSON.parse(readFileSync(new URL('./fixtures/crm-rls-baseline.json',import.meta.url),'utf8')).tables.filter(x=>x!=='_prisma_migrations'))await root.$executeRawUnsafe('DROP POLICY IF EXISTS legalhub_runtime_v1 ON public."'+name+'"');await root.$executeRawUnsafe(`DROP OWNED BY "${role}"`);await root.$executeRawUnsafe(`DROP ROLE "${role}"`);await root.$disconnect()})
 test('disposable PostgreSQL application capability matrix: normal DML and denied administration',async t=>{
   await root.$executeRawUnsafe(`CREATE ROLE "${role}" LOGIN PASSWORD 'synthetic-role-qa-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
   await root.$executeRawUnsafe(`GRANT CONNECT ON DATABASE role_qa TO "${role}"`)
@@ -27,6 +27,12 @@ test('disposable PostgreSQL application capability matrix: normal DML and denied
   await root.$executeRawUnsafe(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO "${role}"`)
   const appUrl=new URL(target);appUrl.username=role;appUrl.password='synthetic-role-qa-only'
   app=new PrismaClient({datasourceUrl:appUrl.href})
+  const legacy=JSON.parse(readFileSync(new URL('./fixtures/crm-rls-baseline.json',import.meta.url),'utf8'))
+  for(const name of legacy.tables){assert.match(name,/^[A-Za-z_][A-Za-z0-9_]*$/);await root.$executeRawUnsafe('ALTER TABLE public."'+name+'" ENABLE ROW LEVEL SECURITY')}
+  await assert.rejects(app.organization.create({data:{name:'Synthetic denied before policy',slug:'denied-'+randomUUID()}}),/row-level security/i)
+  const policy=readFileSync(new URL('../scripts/security/crm-runtime-rls-profile.sql',import.meta.url),'utf8').replaceAll(":'runtime_role'","'"+role+"'").replace(/^\s*--.*$/gm,'')
+  for(const sql of policy.split(';').map(x=>x.trim()).filter(Boolean))await root.$executeRawUnsafe(sql)
+  t.diagnostic('LEGACY_RLS_PROFILE_PASS baseline32 enabled/no-policy reproduced; before-policy write refused; reviewed exact-runtime policies used without new grants or BYPASSRLS')
   const [capability]=await app.$queryRaw`SELECT rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls FROM pg_roles WHERE rolname=current_user`
   for(const value of Object.values(capability))assert.equal(value,false)
   const org=await app.organization.create({data:{name:'Synthetic role',slug:'role-'+randomUUID()}})

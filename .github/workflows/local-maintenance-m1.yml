@@ -31,6 +31,9 @@ jobs:
       - name: Exact outbox migration, closed RLS restore and restricted-role capability proof
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/cleanup-profile-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
+      - name: Observed CRM RLS baseline and exact runtime/reader policy restore
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/crm-policy-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
   cross-version:
     runs-on: windows-2025
     timeout-minutes: 20

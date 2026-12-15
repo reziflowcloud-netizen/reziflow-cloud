@@ -30,6 +30,23 @@ now prepares closed outbox SQL/RLS restore proof and sealed role-capability drif
 no installed guard is changed. Future new-sequence split-role migrations still
 STOP. See [unified release plan](production-readiness-20261215.md).
 
+Actual read-only catalog verification found32 RLS-enabled tables with no policies:
+31 CRM tables and _prisma_migrations. A GRANT-only limited-role switch would fail.
+The reviewed runtime31/reader7 exact-current-user policy files authorize only the
+already reviewed shared role envelope; they add NO grants, PUBLIC privileges,
+BYPASSRLS, RLS disabling or migration-table access. Per-organization isolation
+continues in the authenticated/scoped API, not a claim of per-tenant DB RLS.
+The role tests now reproduce that baseline, prove pre-policy refusal, and pass
+CRM/notifications/raw/sequence/history/bulk with the exact policies. Production
+policy changes still require explicit review/authorization before switching.
+
+Runner crmPolicyProfile version1/runtimeRole/readerRole plus cleanupPolicyProfile
+accepts exactly38 CRM +3 outbox definitions, preserves all definitions in restore
+fingerprints and rejects missing/broader/unknown/role-OID-dependent policies.
+Default no-profile behavior still refuses policies. The existing migration table
+remains RLS-enabled with no application policy/grant. Role OID is separately sealed
+into effective capability identity; same-name recreation invalidates old plans.
+
 The older source-derived inventory below is historical/review context, not a list
 of grants to apply. Parent cascades and raw SQL require explicit review.
 

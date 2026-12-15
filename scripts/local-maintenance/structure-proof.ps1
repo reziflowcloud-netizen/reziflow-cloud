@@ -177,7 +177,7 @@ function Get-PortableColumnDefinition([string]$Definition, [int]$ServerVersionNu
   return ConvertTo-Json -InputObject $column -Depth 8 -Compress
 }
 
-function Assert-StructureProof([object]$Proof, [object]$CleanupProfile = $null) {
+function Assert-StructureProof([object]$Proof, [object]$CleanupProfile = $null, [object]$CrmProfile = $null) {
   $code = 'STRUCTURE_EXTENSION_DEPENDENCY_UNPROVEN'
   foreach ($name in @('version','serverMajor','serverVersionNum','serverUtf8','contractExpected','unknownRoots','unsafeDependencies','publicExtensions','inheritance','abnormalInternalTriggers',
       'unsupportedRelations','unsupportedTypes','policies','routines','triggers','descriptors')) {
@@ -192,7 +192,7 @@ function Assert-StructureProof([object]$Proof, [object]$CleanupProfile = $null) 
   foreach ($name in @('unknownRoots','unsafeDependencies','publicExtensions','inheritance','abnormalInternalTriggers','unsupportedRelations','unsupportedTypes')) {
     if (($Proof.$name -isnot [int] -and $Proof.$name -isnot [long]) -or $Proof.$name -ne 0) { Stop-Maintenance $code }
   }
-  Assert-CleanupPolicyContract $Proof $CleanupProfile
+  Assert-PublicPolicyContracts $Proof $CleanupProfile $CrmProfile
   $routines = @($Proof.routines)
   $triggers = @($Proof.triggers)
   foreach ($descriptor in @($Proof.descriptors)) {
@@ -261,7 +261,9 @@ function Get-StructureProof([object]$Config, [Uri]$Uri, [string]$SnapshotId = ''
     $proof = Invoke-ReadOnlyQuery $Config $Uri (Get-StructureProofSql $Config.applicationRole) 'STRUCTURE_PROOF_QUERY_FAILED' $SnapshotId | ConvertFrom-Json
     $profile = if ($Config.PSObject.Properties['cleanupPolicyProfile']) { $Config.cleanupPolicyProfile } else { $null }
     if ($profile -and $profile.runtimeRole -cne $Config.applicationRole) { Stop-Maintenance 'CLEANUP_PROFILE_APPLICATION_ROLE_MISMATCH' }
-    Assert-StructureProof $proof $profile
+    $crmProfile = if ($Config.PSObject.Properties['crmPolicyProfile']) { $Config.crmPolicyProfile } else { $null }
+    if ($crmProfile -and $crmProfile.runtimeRole -cne $Config.applicationRole) { Stop-Maintenance 'CRM_PROFILE_APPLICATION_ROLE_MISMATCH' }
+    Assert-StructureProof $proof $profile $crmProfile
     return $proof
   } catch {
     if ($_.Exception.Message -like 'LMR:*') { throw }

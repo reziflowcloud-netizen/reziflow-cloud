@@ -20,9 +20,15 @@
     "compute": "Micro",
     "memoryGB": 1,
     "database": "postgres",
-    "allowedPostgresMajor": [17, 18],
+    "allowedPostgresMajor": [
+      17,
+      18
+    ],
     "versionSelection": "supported GA offered by Dashboard; verify before creation",
-    "schemas": ["analytics_private", "mcp_private"],
+    "schemas": [
+      "analytics_private",
+      "mcp_private"
+    ],
     "dataApi": "disabled before serving; private schemas never exposed",
     "auth": "unused; LegalHub CRM OAuth remains the identity source",
     "storageBuckets": [],
@@ -48,7 +54,12 @@
     "privateRuntime": "legalhub_mcp_runtime",
     "publisher": "legalhub_analytics_publisher",
     "bootstrapOwner": "separately protected operator identity; never in web runtime",
-    "sqlProfiles": ["scripts/security/mcp-crm-reader.sql", "scripts/security/mcp-private-store.sql"]
+    "sqlProfiles": [
+      "scripts/security/mcp-crm-reader.sql",
+      "scripts/security/mcp-private-store.sql"
+    ],
+    "crmReaderRlsProfile": "scripts/security/crm-analytics-reader-rls-profile.sql",
+    "separateCrmRoleWindow": "38 CRM +3 outbox exact-role policies; explicit protected Runner crmPolicyProfile and cleanupPolicyProfile; never part of private project creation"
   },
   "security": {
     "physicalSeparation": "new project/cluster identity and database OID checked against CRM",
@@ -60,7 +71,15 @@
     "runtimes": "existing Vercel Pro project only; no fallback to CRM owner connection",
     "privateRelease": "prepublished/pinned immutable bundle; no tool-call computation"
   },
-  "excludedPaidAddons": ["PITR", "IPv4", "read replicas", "custom domain", "log drains", "branching", "new Vercel project"],
+  "excludedPaidAddons": [
+    "PITR",
+    "IPv4",
+    "read replicas",
+    "custom domain",
+    "log drains",
+    "branching",
+    "new Vercel project"
+  ],
   "existingCrmChanges": {
     "computeResize": false,
     "databaseVersionUpgrade": false,
