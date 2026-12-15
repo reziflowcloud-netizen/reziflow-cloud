@@ -27,7 +27,7 @@ function safeLeadBackHref(value: string | null) {
 }
 
 export default function LeadDetailPage() {
-  const { id } = useParams()
+  const { id } = (useParams() ?? {})
   const router = useRouter()
   const { lang: currentLang } = useLanguage()
   const { restrictedAccess } = useLeadMobileAccess()
@@ -43,7 +43,7 @@ export default function LeadDetailPage() {
   const [messages, setMessages] = useState<any[]>([])
   const [messageEnvelope, setMessageEnvelope] = useState<{ leadId: string; snapshot: string | null } | null>(null)
   const messageSnapshot = messageEnvelope?.leadId === String(id) ? messageEnvelope.snapshot : null
-  const conversationSearch = useSearchParams().toString()
+  const conversationSearch = (useSearchParams() ?? new URLSearchParams()).toString()
   const [reminders, setReminders] = useState<any[]>([])
   const [messageForm, setMessageForm] = useState({
     text: '',

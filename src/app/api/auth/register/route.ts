@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     const isFreePlan = plan === 'free'
     const referralCode = body.referralCode ? String(body.referralCode) : null
     const landingPath = body.landingPath ? String(body.landingPath) : null
-    const cookieStore = cookies()
+    const cookieStore = await cookies()
     const conferenceAttribution = await verifyConferenceAttribution(
       cookieStore.get(CONFERENCE_ATTRIBUTION_COOKIE)?.value,
     )

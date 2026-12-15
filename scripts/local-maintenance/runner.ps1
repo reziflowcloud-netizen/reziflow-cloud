@@ -109,6 +109,7 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
   }
   $appUri = Get-PreflightApplicationUri $Config ([bool]$Synthetic)
   $appState = Get-ApplicationRoleState $Config $appUri $snapshot
+  $appCapabilityDigest = Get-ApplicationCapabilityDigest $Config $appUri
   $indexed = @($audits | ForEach-Object { $_.audit.BlockingIndexTables })
   Assert-LockSafety $Config $Uri $snapshot $indexed
   $transport = if (Test-SessionPoolerMode $Config) {
@@ -121,7 +122,7 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
     snapshot = $snapshot
     applicationRole = $appState.role
     fingerprint = Get-Sha256Text ((Get-TargetFingerprint $Uri $snapshot) + '|' +
-      $appUri.Host + '|' + $appState.role + '|' + $transport + '|structure-proof-v1|' + $structureProofDigest)
+      $appUri.Host + '|' + $appState.role + '|' + $transport + '|structure-proof-v1|' + $structureProofDigest + '|app-capabilities-v1|' + $appCapabilityDigest)
   }
 }
 

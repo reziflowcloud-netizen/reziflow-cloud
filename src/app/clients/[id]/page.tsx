@@ -445,9 +445,9 @@ const CLIENT_DETAIL_TEXT: Record<string, Record<string, string>> = {
 export default function ClientDetailPage() {
   const { lang } = useLanguage()
   const text = CLIENT_DETAIL_TEXT[lang] || CLIENT_DETAIL_TEXT.ru
-  const { id } = useParams()
+  const { id } = (useParams() ?? {})
   const router = useRouter()
-  const searchParams = useSearchParams()
+  const searchParams = (useSearchParams() ?? new URLSearchParams())
   const backTo = searchParams.get('backTo') || '/clients'
   const [client, setClient] = useState<any>(null)
   const [form, setFormState] = useState<any>({})

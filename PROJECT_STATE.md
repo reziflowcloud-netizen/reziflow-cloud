@@ -1,5 +1,79 @@
 # Project State
 
+## Production readiness - 2026-12-15
+
+Production remains `3bfbb18f0af614d6849667308f046679eb95000e`. No Production
+changes, merge/deployment, migrations/PREFLIGHT/APPLY, Vercel environment,
+SSL Enforcement, roles/grants, paid service or installed Runner change. PR30 and
+other backlog preserved. Historical audit remains CLOSED/PASS1379/330/329,
+foreign/dangling links0; two same-tenant differences untouched, no repeat audit.
+Accepted actual ChatGPT/A10 and Claude/B5 trial was not repeated; old environment
+remains stopped. New localhost SDK tests cover only the new permanent adapter.
+
+[Unified readiness/release/rollback/owner decisions](docs/production-readiness-20261215.md)
+is the current report. Production is **not GO**: announced Next Dec15 patch,
+deployed-client trust inventory/Pooler backend Enforcement-on proof,
+private store/key/backup/staging and explicit pilot consent remain gates.
+
+- Draft37 security baseline: `06dc6f1a5f635359583d2bcfe1ce4c08b5299f3e`.
+  Next16.5.1/React19.3.1, known dependency audit0, real CRM login/browser,
+  async API compatibility and private artifact exclusion; separate release first.
+  Official scheduled security patch is not yet published at the last check.
+- Draft34 Analytics: `aeb69f65ad0e746f387a436931ad0c74a1c2d306`,
+  Initial pin/privacy CI49571822015/49571822077 PASS; latest CI on PR. Immutable v2/k5/joint suppression unchanged;
+  pinned release refuses missing/tampered data. Offline longitudinal review and
+  once-only closed-month flow proposal remain unactivated, with small-org limits.
+- Dependent Draft35 MCP: `b7a533604663a45f0e3676d6e5adb95bc6a83da4`.
+  Prepared `https://legalhubcrm.com/api/legalhub/mcp`, default OFF, same-origin
+  owner consent, strict SQL identities, separate private store, persistent keys,
+  resource/PKCE/revocation, immutable pins, no preview/Production fallback.
+  New hosted built-Next SDK QA PASS A10/B5, restart, grants/pins/isolation/revoke;
+  this is not another vendor trial. Exact latest CI is on the Draft PR.
+- Draft36 atomic deletion: `77c1e33bc120299ba9e926cef83eba080404daea`,
+  Initial CI49579369471/49579369392 PASS; final Next16-compatible CI on PR. Actual restricted PostgreSQL11/11. Client/
+  Case/Organization and individual document/comment attachments enqueue encrypted
+  cleanup atomically; web never removes files inline. Separate worker/RLS profile;
+  no direct history DELETE or blanket outbox grants. Existing FK history policy
+  retained. New additive migration is unapplied; exact bytes retained on Windows.
+- Draft33 integrates all feature code for final CI and prepares the operator/docs
+  diff, to release last. Runner closed exact SQL/RLS contract, privilege-drift
+  sealing and real restricted-role/restore14 checks PASS; existing structure
+  mutation/restore129 checks PASS locally. Installed Runner/config untouched.
+  Future new-sequence split-role migrations still fail closed.
+- Actual approved Direct strict Prisma5.22 cold/warm own-connection metadata PASS;
+  actual SAME Pooler strict Prisma now PASS16:38UTC with explicit approved Supabase
+  CA, cold/warm read-only and0 CRM table reads/persistent writes. Native/default
+  trust caused P1001; verified chain uses the existing Supabase root. Public CA
+  pinned/packaged in actual API/standalone artifacts. Pooler backend TLS=false
+  while Enforcement OFF: approved synthetic Enforcement-on/recycle and deployed
+  Sensitive URL/client inventory are still gates; no server/environment change.
+- Actual Dashboard billing verified Free for organization btgxrccchaawdnkvzbpo,
+  named reziflowcloud-netizen's, single CRM eojgsvgopngkmhhfdcbd/Nano/eu-west-1.
+  Protected CRM hostname binding matches, not Kitchen CRM. Vercel Pro confirmed by
+  owner; no new Vercel project/plan. Proposed same-org legalhub-mcp-private Micro:
+  approximately35 USD/month total Supabase before tax/overages (25+10+10-10),
+  hourly compute/proration; existing Nano is not automatically resized. Nothing
+  purchased/created. [Exact verification and plan](docs/supabase-legalhub-verification-20261215.md).
+- Worker guard now rejects column-only CRM/password, outbox identity UPDATE,
+  sequence and schema DDL grants across the full public schema.11/11 PostgreSQL
+  tests with added drift negatives PASS. Runner seals role OID; recreating a
+  same-name/same-grants role invalidates old plans;14 profile checks PASS.
+
+- Existing CRM RLS32/no-policy baseline is now modeled:31 exact runtime and7
+  column-reader policies are review-only, with no grant widening/BYPASSRLS/RLS
+  disabling. Pre-policy denial and post-policy real restricted CRM/bulk PASS.
+  Runner optional crmPolicyProfile plus cleanupPolicyProfile accepts exactly41
+  known policy definitions;11 extra actual restore/mutation checks PASS.
+  Migration metadata remains inaccessible. No Production policies applied.
+
+Feature and integrated final exact-head CI links are maintained on Draft33-37;
+never treat earlier heads/accepted vendor receipts as approval to deploy new code.
+Current owner decisions: explicit Pro/new Micro cost approval, private keys/backup/
+retention, reviewed publication privacy contract, separate Production windows and
+named pilot owner's explicit provider/data-sharing consent. No secrets needed.
+
+## Historical production rollout notes
+
 NOTIFICATIONS — PRODUCTION COMPLETE
 
 Development 12 completed on 2026-10-11. Application merge `4adbf2f3e73aa54c38ee7e84e2f4ca266e0454e2`, Production deployment `dpl_He27oNwevfbt1KDc4sB2XyjUV7uU` READY. This documentation follow-up records the verified rollout; application code is unchanged. Canonical evidence: [notifications-production-complete.md](docs/notifications-production-complete.md).

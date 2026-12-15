@@ -8,7 +8,8 @@ function canManageTemplates(user: any) {
   return user?.role === 'admin' || user?.role === 'owner'
 }
 
-export async function DELETE(_: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!canManageTemplates(user)) {

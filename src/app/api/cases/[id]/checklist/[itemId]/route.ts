@@ -3,7 +3,11 @@ import { withCaseChecklist, expectedChecklistVersion } from '@/lib/checklistApi'
 import { updateChecklistReadiness, checklistPayload } from '@/lib/documentChecklist'
 import { CHECKLIST_STATUSES, ChecklistError, checklistDate } from '@/lib/documentChecklistPolicy'
 
-export async function PATCH(request: NextRequest, { params }: { params: { id: string; itemId: string } }) {
+export async function PATCH(
+  request: NextRequest,
+  props: { params: Promise<{ id: string; itemId: string }> }
+) {
+  const params = await props.params;
   const body = await request.json().catch(() => ({}))
   return withCaseChecklist(params.id, true, async (db, record) => {
     const item = await db.caseChecklistItem.findFirst({ where: { id: params.itemId, caseId: record.id, active: true } })
@@ -34,7 +38,11 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   })
 }
 // Archive is an explicit action; uploaded files and historical timestamps remain intact.
-export async function DELETE(request: NextRequest, { params }: { params: { id: string; itemId: string } }) {
+export async function DELETE(
+  request: NextRequest,
+  props: { params: Promise<{ id: string; itemId: string }> }
+) {
+  const params = await props.params;
   const body = await request.json().catch(() => ({}))
   return withCaseChecklist(params.id, true, async (db, record) => {
     const item = await db.caseChecklistItem.findFirst({ where: { id: params.itemId, caseId: record.id } })

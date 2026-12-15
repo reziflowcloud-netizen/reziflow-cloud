@@ -5,13 +5,13 @@ import { getOrganizationId, getUser } from '@/lib/auth'
 import { isOrganizationAdmin } from '@/lib/security'
 import { isConferenceDemoSession } from '@/lib/conferenceDemo'
 
-type RouteContext = { params: { id: string } }
+type RouteContext = { params: Promise<{ id: string }> }
 
 function authorized(user: unknown) {
   return isOrganizationAdmin(user) && !isConferenceDemoSession(user)
 }
 
-function employeeIdFrom(params: RouteContext['params']) {
+function employeeIdFrom(params: Awaited<RouteContext['params']>) {
   const id = Number(params.id)
   return Number.isInteger(id) && id > 0 ? id : null
 }
@@ -28,7 +28,8 @@ async function impact(client: any, organizationId: string, employeeId: number, c
   return { routingRules, leads, cases, restrictedAccess: currentUser?.restrictedAccess === true }
 }
 
-export async function GET(_: NextRequest, { params }: RouteContext) {
+export async function GET(_: NextRequest, props: RouteContext) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!authorized(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -43,7 +44,8 @@ export async function GET(_: NextRequest, { params }: RouteContext) {
   return NextResponse.json({ employeeId, userId: employee.userId, impact: await impact(prisma, organizationId, employeeId, employee.userId) })
 }
 
-export async function PUT(request: NextRequest, { params }: RouteContext) {
+export async function PUT(request: NextRequest, props: RouteContext) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!authorized(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

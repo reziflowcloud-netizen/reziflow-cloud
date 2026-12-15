@@ -373,7 +373,8 @@ function metaChangeSummary(change: MetaChangeEvent) {
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: { slug: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const organization = await prisma.organization.findUnique({
     where: { slug: params.slug },
     select: { settings: true },
@@ -392,7 +393,8 @@ export async function GET(request: NextRequest, { params }: { params: { slug: st
   return new NextResponse('Invalid verify token', { status: 403 })
 }
 
-export async function POST(request: NextRequest, { params }: { params: { slug: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const signature = await verifyMetaWebhookRequestSignature(request, 'messages')
   if (!signature.verified) {
     return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 })

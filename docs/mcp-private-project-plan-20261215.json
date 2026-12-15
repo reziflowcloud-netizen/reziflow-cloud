@@ -1,0 +1,98 @@
+{
+  "kind": "review-only provisioning plan; not an API request",
+  "provisioningAuthorized": false,
+  "created": false,
+  "organization": {
+    "id": "btgxrccchaawdnkvzbpo",
+    "dashboardName": "reziflowcloud-netizen's",
+    "currentPlan": "Free",
+    "requiredPlanBeforeCreation": "Pro",
+    "crmProjectRef": "eojgsvgopngkmhhfdcbd",
+    "verifiedAgainstProtectedCrmHost": true,
+    "excludedKitchenOrganization": "cgozihcpqhrhkabmnmqx",
+    "upgradeUrl": "https://supabase.com/dashboard/org/btgxrccchaawdnkvzbpo/billing?panel=subscriptionPlan&source=org_plan_badge",
+    "createUrl": "https://supabase.com/dashboard/new/btgxrccchaawdnkvzbpo"
+  },
+  "project": {
+    "name": "legalhub-mcp-private",
+    "ref": null,
+    "region": "eu-west-1",
+    "compute": "Micro",
+    "memoryGB": 1,
+    "database": "postgres",
+    "allowedPostgresMajor": [
+      17,
+      18
+    ],
+    "versionSelection": "supported GA offered by Dashboard; verify before creation",
+    "schemas": [
+      "analytics_private",
+      "mcp_private"
+    ],
+    "dataApi": "disabled before serving; private schemas never exposed",
+    "auth": "unused; LegalHub CRM OAuth remains the identity source",
+    "storageBuckets": [],
+    "realCrmCopies": false,
+    "initialPilotOrganizations": [],
+    "integrationEnabled": false
+  },
+  "costUSD": {
+    "subscriptionMonthly": 25,
+    "crmNanoOrMicroHourly": 0.01344,
+    "newMicroHourly": 0.01344,
+    "organizationComputeCreditMonthly": 10,
+    "estimatedFullMonthTotal": 35,
+    "formula": "25 + max(0, 0.01344 * crm_running_hours + 0.01344 * mcp_running_hours - 10)",
+    "additionalVercelProjectOrPlan": 0,
+    "taxAndUsageOveragesIncluded": false,
+    "firstInvoice": "subscription upfront plus actual hourly/prorated usage; confirm live checkout",
+    "spendCap": "retain enabled; compute is not covered by the cap",
+    "liveApiQuote": "unavailable: connected Supabase app cannot access this organization"
+  },
+  "identities": {
+    "crmReader": "legalhub_analytics_reader",
+    "privateRuntime": "legalhub_mcp_runtime",
+    "publisher": "legalhub_analytics_publisher",
+    "bootstrapOwner": "separately protected operator identity; never in web runtime",
+    "sqlProfiles": [
+      "scripts/security/mcp-crm-reader.sql",
+      "scripts/security/mcp-private-store.sql"
+    ],
+    "crmReaderRlsProfile": "scripts/security/crm-analytics-reader-rls-profile.sql",
+    "separateCrmRoleWindow": "38 CRM +3 outbox exact-role policies; explicit protected Runner crmPolicyProfile and cleanupPolicyProfile; never part of private project creation"
+  },
+  "security": {
+    "physicalSeparation": "new project/cluster identity and database OID checked against CRM",
+    "sslEnforcementNewPrivateProject": "enable and verify both Pooler legs before private data; requires authorized provisioning",
+    "clientTls": "require + strict hostname/CA validation; use verified project CA",
+    "keys": "persistent signing/cookie/AEAD keys in server-only Sensitive configuration and protected recovery material",
+    "backup": "included daily backup, 7 days; rehearsal plus protected disclosure pins and key recovery required",
+    "restore": "integration OFF, revoke all, rotate keys, verify release pins before fresh consent",
+    "runtimes": "existing Vercel Pro project only; no fallback to CRM owner connection",
+    "privateRelease": "prepublished/pinned immutable bundle; no tool-call computation"
+  },
+  "excludedPaidAddons": [
+    "PITR",
+    "IPv4",
+    "read replicas",
+    "custom domain",
+    "log drains",
+    "branching",
+    "new Vercel project"
+  ],
+  "existingCrmChanges": {
+    "computeResize": false,
+    "databaseVersionUpgrade": false,
+    "endpointOrCredentialChange": false,
+    "sslEnforcement": false,
+    "rolesOrGrants": false,
+    "migrationOrDeployment": false
+  },
+  "creationGates": [
+    "owner explicitly approves Pro subscription and new Micro project cost",
+    "Dashboard confirms exact organization and live quote before purchase",
+    "do not resize/restart the existing Nano CRM as part of the subscription step",
+    "new owner password/credentials remain outside Git, chat, logs and frontend",
+    "no CRM roles/grants/environment changes without their separate release authorization"
+  ]
+}

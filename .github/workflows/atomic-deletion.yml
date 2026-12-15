@@ -1,0 +1,40 @@
+name: Atomic deletion (synthetic restricted PostgreSQL)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['src/lib/documentCleanup*.ts','scripts/document-cleanup-worker.mjs','scripts/security/cleanup-role-profile.sql','src/app/api/clients/**','src/app/api/cases/**','src/app/api/organizations/**','prisma/**','tests/atomic-deletion.mjs','tests/route-client-qa.mjs','tests/fixtures/runtime-role-profile.json','.github/workflows/atomic-deletion.yml']
+permissions:
+  contents: read
+jobs:
+  deletion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: deletion_qa
+        ports: ['5432/tcp']
+        options: --health-cmd "pg_isready -U synthetic -d deletion_qa" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npx tsc --noEmit
+      - run: node tests/setup-deletion.mjs
+        env:
+          DELETION_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/deletion_qa
+      - run: node --test tests/atomic-deletion.mjs
+        env:
+          DELETION_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/deletion_qa

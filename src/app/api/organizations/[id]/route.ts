@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { unlink } from 'fs/promises'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
-import { deleteCloudinaryDocumentResources } from '@/lib/cloudinary'
-import { deleteDropboxFile, getDropboxSettings } from '@/lib/dropbox'
+import { queueDocumentCleanup,queuedDocumentCleanup } from '@/lib/documentCleanup'
 import { attachOrganizationUsageStats, isSystemAdmin, organizationInclude } from '@/lib/organizationProvisioning'
-import { resolveLocalDocumentPath } from '@/lib/documentSecurity'
 import { normalizeEmail } from '@/lib/identity'
 import { hasOrganizationEditCredentialFields } from '@/lib/adminPasswordReset'
 
@@ -38,62 +35,8 @@ function normalizeBillingLimits(value: unknown) {
   return limits
 }
 
-async function deleteLocalDocument(publicId: string | null | undefined) {
-  if (!publicId || !String(publicId).startsWith('local:')) return false
-
-  try {
-    const filePath = resolveLocalDocumentPath(`${process.cwd()}/public`, publicId)
-    await unlink(filePath)
-    return true
-  } catch {
-    return false
-  }
-}
-
-async function cleanupOrganizationDocumentFiles(organizationId: string, organizationSettings: unknown) {
-  const documents = await (prisma as any).caseDocument.findMany({
-    where: { case: { organizationId } },
-    select: {
-      publicId: true,
-      fileType: true,
-      storageProvider: true,
-      storageId: true,
-      storagePath: true,
-      dropboxStorageId: true,
-      dropboxPath: true,
-    },
-  })
-
-  const [deletedCloudinaryFiles, localResults] = await Promise.all([
-    deleteCloudinaryDocumentResources(documents),
-    Promise.all(documents.map((doc: any) => deleteLocalDocument(doc.publicId))),
-  ])
-
-  const dropbox = getDropboxSettings(organizationSettings)
-  let deletedDropboxFiles = 0
-  if (dropbox.accessToken) {
-    for (const doc of documents as any[]) {
-      const isDropboxOnly = doc.storageProvider === 'dropbox'
-      const dropboxPathOrId = doc.dropboxStorageId || doc.dropboxPath || doc.storageId || doc.storagePath || (isDropboxOnly ? doc.publicId : null)
-      if (!dropboxPathOrId) continue
-      try {
-        await deleteDropboxFile(dropbox.accessToken, dropboxPathOrId)
-        deletedDropboxFiles += 1
-      } catch (error) {
-        console.error('Dropbox organization document delete error:', error instanceof Error ? error.name : 'UnknownError')
-      }
-    }
-  }
-
-  return {
-    documentsFound: documents.length,
-    deletedCloudinaryFiles,
-    deletedDropboxFiles,
-    deletedLocalFiles: localResults.filter(Boolean).length,
-  }
-}
-
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!(user.role === 'admin' || user.role === 'owner')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -188,7 +131,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!isSystemAdmin(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -199,22 +143,18 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   }
 
   try {
-    const organization = await prisma.organization.findUnique({
-      where: { id: params.id },
-      select: { id: true, name: true, settings: true },
-    })
-    if (!organization) {
-      return NextResponse.json({ error: 'Организация не найдена' }, { status: 404 })
-    }
-
-    const organizationCount = await prisma.organization.count()
-    if (organizationCount <= 1) {
-      return NextResponse.json({ error: 'Нельзя удалить последнюю организацию' }, { status: 400 })
-    }
-
-    const fileCleanup = await cleanupOrganizationDocumentFiles(params.id, organization.settings)
-
-    await prisma.$transaction(async tx => {
+    const outcome=await prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('legalhub-organization-delete',0))`
+      await tx.$queryRaw`SELECT id FROM "Organization" WHERE id=${params.id} FOR UPDATE`
+      const organization=await tx.organization.findUnique({where:{id:params.id},select:{id:true,name:true,settings:true}})
+      if(!organization)return {error:'Организация не найдена',status:404} as const
+      if(await tx.organization.count()<=1)return {error:'Нельзя удалить последнюю организацию',status:400} as const
+      await tx.$queryRaw`SELECT id FROM "Client" WHERE "organizationId"=${params.id} FOR UPDATE`
+      await tx.$queryRaw`SELECT c.id FROM "Case" c LEFT JOIN "Client" cl ON cl.id=c."clientId" WHERE c."organizationId"=${params.id} OR cl."organizationId"=${params.id} FOR UPDATE OF c`
+      if(await tx.case.count({where:{client:{organizationId:params.id},OR:[{organizationId:{not:params.id}},{organizationId:null}]}}))throw new Error('TENANT_LINK_CONFLICT')
+      await tx.$queryRaw`SELECT d.id FROM "CaseDocument" d JOIN "Case" c ON c.id=d."caseId" WHERE c."organizationId"=${params.id} FOR UPDATE OF d`
+      const documents=await tx.caseDocument.findMany({where:{case:{organizationId:params.id}},select:{publicId:true,fileType:true,storageProvider:true,storageId:true,storagePath:true,dropboxStorageId:true,dropboxPath:true}})
+      const cleanupJobs=await queueDocumentCleanup(tx,params.id,documents,organization.settings,'organization')
       const cases = await tx.case.findMany({
         where: { organizationId: params.id },
         select: { id: true },
@@ -225,7 +165,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
         await tx.caseCustomDate.deleteMany({ where: { caseId: { in: caseIds } } })
         await tx.docUpdate.deleteMany({ where: { caseId: { in: caseIds } } })
         await tx.caseDocument.deleteMany({ where: { caseId: { in: caseIds } } })
-        await tx.statusHistory.deleteMany({ where: { caseId: { in: caseIds } } })
+        // History keeps its existing parent-delete cascade policy; no direct DELETE.
         await tx.comment.deleteMany({ where: { caseId: { in: caseIds } } })
         await tx.document.deleteMany({ where: { caseId: { in: caseIds } } })
         await tx.payment.deleteMany({ where: { caseId: { in: caseIds } } })
@@ -262,7 +202,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
 
       if (leadIds.length) {
         await tx.leadPhone.deleteMany({ where: { organizationId: params.id } })
-        await tx.leadContactHistory.deleteMany({ where: { organizationId: params.id } })
+        // Existing Lead/Organization FK cascades retain the same deletion result.
         await tx.leadMessage.deleteMany({ where: { organizationId: params.id } })
         await tx.leadWebhookLog.deleteMany({ where: { organizationId: params.id } })
         await tx.lead.deleteMany({ where: { id: { in: leadIds } } })
@@ -295,11 +235,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
       await tx.referralAttribution.deleteMany({ where: { organizationId: params.id } })
       await tx.user.deleteMany({ where: { organizationId: params.id } })
       await tx.organization.delete({ where: { id: params.id } })
-    })
-
-    return NextResponse.json({ success: true, id: organization.id, name: organization.name, fileCleanup })
-  } catch (e: any) {
-    console.error('Organization delete error:', e)
-    return NextResponse.json({ error: e.message || 'Ошибка удаления организации' }, { status: 500 })
-  }
+      return {id:organization.id,name:organization.name,cleanupJobs}
+    },{timeout:60000,maxWait:1000})
+    if('error' in outcome)return NextResponse.json({error:outcome.error},{status:outcome.status})
+    const fileCleanup=queuedDocumentCleanup(outcome.cleanupJobs)
+    return NextResponse.json({success:true,id:outcome.id,name:outcome.name,fileCleanup})
+  }catch{return NextResponse.json({error:'ORGANIZATION_DELETE_FAILED'},{status:500})}
 }
