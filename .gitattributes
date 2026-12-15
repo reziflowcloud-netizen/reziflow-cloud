@@ -1,0 +1,2 @@
+# Keep the reviewed dollar-quoted migration byte-exact on Windows too.
+prisma/migrations/20261215000100_document_cleanup_outbox/migration.sql -text
