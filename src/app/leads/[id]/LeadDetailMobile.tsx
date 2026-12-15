@@ -138,7 +138,7 @@ export default function LeadDetailMobile(props: LeadDetailMobileProps) {
   const overflowRef = useRef<HTMLDivElement>(null)
   const messageListRef = useRef<HTMLDivElement>(null)
   useMetaMessageAck(messageListRef, props.lead.id, props.messageSnapshot, activeTab === 'dialog')
-  const conversationSearch = useSearchParams().toString()
+  const conversationSearch = (useSearchParams() ?? new URLSearchParams()).toString()
   useEffect(() => { setActiveTab(new URLSearchParams(conversationSearch).get('conversation') === '1' ? 'dialog' : 'overview') }, [props.lead.id, conversationSearch])
   const statuses = props.leadStatuses.length ? props.leadStatuses : DEFAULT_LEAD_STATUSES
   const statusConfig = statuses.find(status => status.name === props.form.status)

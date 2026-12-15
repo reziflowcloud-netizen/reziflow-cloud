@@ -52,7 +52,7 @@ export default function Sidebar({
   userAvatarUrl?: string
   organizationName?: string
 }) {
-  const pathname = usePathname()
+  const pathname = (usePathname() ?? '/')
   const router = useRouter()
   const [theme, setTheme] = useState<Theme>('light')
   const [lang, setLang] = useState<Lang>('ru')

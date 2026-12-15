@@ -4,7 +4,11 @@ import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
 import { findScopedClient } from '@/lib/apiScope'
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string; travelId: string } }) {
+export async function DELETE(
+  _: NextRequest,
+  props: { params: Promise<{ id: string; travelId: string }> }
+) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)

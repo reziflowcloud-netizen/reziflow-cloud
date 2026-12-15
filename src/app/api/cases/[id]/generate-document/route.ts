@@ -60,7 +60,8 @@ async function loadPlannedPayments(caseRecord: any, organizationId: string) {
     .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')) || Number(a.index) - Number(b.index))
 }
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)

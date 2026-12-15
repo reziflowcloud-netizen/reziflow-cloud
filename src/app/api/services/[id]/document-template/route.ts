@@ -7,7 +7,8 @@ import { effectiveDocumentTemplate } from '@/lib/documentChecklist'
 import { checklistErrorResponse, expectedChecklistVersion } from '@/lib/checklistApi'
 import { ChecklistError, checklistName, documentNameKey } from '@/lib/documentChecklistPolicy'
 
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!isOrganizationAdmin(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -17,7 +18,8 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
     return NextResponse.json({ items: template.items, legacy: template.legacy, version: template.service?.documentTemplateVersion || 0 })
   } catch (error) { return checklistErrorResponse(error) }
 }
-export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!isOrganizationAdmin(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

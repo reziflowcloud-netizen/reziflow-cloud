@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict'
+import {spawn,spawnSync} from 'node:child_process'
+import {randomUUID,randomBytes,createHash,generateKeyPairSync} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {PrismaClient} from '@prisma/client'
+import bcrypt from 'bcryptjs'
+import {request} from 'playwright'
+import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
+import {databaseBinding,mcpHostingConfig,hostedDiscovery} from '../src/lib/mcp/hostingConfig.mjs'
+import {createAnalyticsService} from '../src/lib/analytics/service.ts'
+import {PostgresAnalyticsReleaseStore} from '../src/lib/analytics/releaseStore.ts'
+import {releaseDigest} from '../src/lib/analytics/releaseIdentity.ts'
+
+const target=new URL(process.env.ANALYTICS_QA_URL||'about:blank')
+assert.equal(target.hostname,'127.0.0.1');assert.ok(target.port&&target.port!=='5432');assert.equal(target.pathname,'/analytics_qa');assert.equal(target.search+target.hash,'')
+const origin='http://127.0.0.1:3124',issuer=origin+'/api/legalhub',resource=issuer+'/mcp',callback='http://127.0.0.1:19092/callback'
+const db=new PrismaClient({datasourceUrl:target.href}),privateTarget=new URL(target),roles=[],orgs=[],contexts=[]
+privateTarget.pathname='/hosting_private_qa'
+let ledger,reader,privateApp,publisher,server
+const inherited=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(path|systemroot|windir|temp|tmp|localappdata|userprofile|home)$/i.test(k)))
+function psql(url,file,variable){const env={...inherited,PGHOST:url.hostname,PGPORT:url.port,PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGDATABASE:url.pathname.slice(1)};const vars=(Array.isArray(variable)?variable:[variable]).flatMap(v=>['-v',v]);const r=spawnSync(process.platform==='win32'?'C:/Program Files/PostgreSQL/18/bin/psql.exe':'psql',['-X','-v','ON_ERROR_STOP=1',...vars,'-f',file],{env,encoding:'utf8',timeout:20000});assert.equal(r.status,0,'Reviewed SQL profile must apply in isolated QA: '+r.stderr)}
+async function stop(){if(!server)return;const p=server;server=undefined;await new Promise(resolve=>{p.once('exit',resolve);p.kill()})}
+async function start(env){server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3124'],{env:{...inherited,...env,NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1'},windowsHide:true,stdio:'ignore'});for(let n=0;n<100;n++){try{if((await fetch(origin+'/login')).status===200)return}catch{}await new Promise(r=>setTimeout(r,200))}throw Error('HOSTED_QA_SERVER_NOT_READY')}
+try{
+  assert.equal(mcpHostingConfig({}),null)
+  const [present]=await db.$queryRaw`SELECT 1 FROM pg_database WHERE datname='hosting_private_qa'`
+  assert.equal(present,undefined,'Requires fresh separate disposable hosting database')
+  await db.$executeRawUnsafe('CREATE DATABASE hosting_private_qa')
+  ledger=new PrismaClient({datasourceUrl:privateTarget.href})
+  const readerRole='lh_reader_qa_'+randomUUID().replaceAll('-',''),privateRole='lh_private_qa_'+randomUUID().replaceAll('-',''),publisherRole='lh_publisher_qa_'+randomUUID().replaceAll('-','');roles.push(readerRole,privateRole,publisherRole)
+  for(const name of roles)await db.$executeRawUnsafe(`CREATE ROLE "${name}" LOGIN PASSWORD 'synthetic-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
+  await db.$executeRawUnsafe(`GRANT CONNECT ON DATABASE analytics_qa TO "${readerRole}"`)
+  await ledger.$executeRawUnsafe(`GRANT CONNECT ON DATABASE hosting_private_qa TO "${privateRole}"`)
+  await ledger.$executeRawUnsafe(`GRANT CONNECT ON DATABASE hosting_private_qa TO "${publisherRole}"`)
+  psql(target,'scripts/security/mcp-crm-reader.sql','reader_role='+readerRole)
+  psql(privateTarget,'scripts/security/mcp-private-store.sql',['runtime_role='+privateRole,'publisher_role='+publisherRole])
+  const readerUrl=new URL(target);readerUrl.username=readerRole;readerUrl.password='synthetic-only'
+  const privateUrl=new URL(privateTarget);privateUrl.username=privateRole;privateUrl.password='synthetic-only'
+  reader=new PrismaClient({datasourceUrl:readerUrl.href});privateApp=new PrismaClient({datasourceUrl:privateUrl.href})
+  const publisherUrl=new URL(privateUrl);publisherUrl.username=publisherRole;publisher=new PrismaClient({datasourceUrl:publisherUrl.href})
+  for(const sql of ['SELECT password FROM "User"','SELECT * FROM "Payment"','INSERT INTO "Lead" (id) VALUES (\'forbidden\')','CREATE TABLE public.forbidden (id int)'])await assert.rejects(reader.$executeRawUnsafe(sql),e=>e.meta?.code==='42501')
+  for(const sql of ['UPDATE analytics_private."Release" SET payload=\'{}\' WHERE false','DELETE FROM analytics_private."Release" WHERE false','DELETE FROM mcp_private."Journal" WHERE false','SELECT * FROM mcp_private."ControlAudit"'])await assert.rejects(privateApp.$executeRawUnsafe(sql),e=>e.meta?.code==='42501')
+  const owners=[]
+  const hashes=new Map()
+  for(const count of [10,5]){
+    const org=await db.organization.create({data:{name:'ARTIFICIAL HOSTED QA',slug:'hosted-'+randomUUID()}});orgs.push(org.id)
+    const password=randomBytes(24).toString('base64url'),u=await db.user.create({data:{organizationId:org.id,role:'owner',name:'Synthetic owner',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10)}})
+    await db.lead.createMany({data:Array.from({length:count},()=>({organizationId:org.id,fullName:'Synthetic only',createdAt:new Date('2026-11-10Z'),source:'manual',status:'Новый'}))})
+    owners.push({...u,password,expected:count})
+    await createAnalyticsService(reader,new PostgresAnalyticsReleaseStore(publisher),()=>new Date('2026-12-15T12:00Z')).query({id:u.id,organizationId:org.id,sessionVersion:0},{month:'2026-11',metric:'summary'})
+    const [release]=await ledger.$queryRaw`SELECT payload FROM analytics_private."Release" WHERE organization=${org.id} AND month='organization-v2'`
+    hashes.set(org.id,releaseDigest(org.id,'organization-v2',release.payload))
+  }
+  const key=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'});Object.assign(key,{kid:randomUUID(),alg:'RS256',use:'sig'})
+  const manifest={version:1,issuer,projectId:'prj_gMUViebCat7Kp7c9WuvMZiiCNQFe',crmBinding:databaseBinding(readerUrl.href),privateBinding:databaseBinding(privateUrl.href),crmRole:readerRole,privateRole,pilots:owners.map(u=>({organization:u.organizationId,consentReference:'synthetic-explicit-owner-consent',releaseHash:hashes.get(u.organizationId)})),clients:['hosted-chatgpt-qa','hosted-claude-qa'].map(client_id=>({client_id,redirect_uris:[callback],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))}
+  const raw=JSON.stringify(manifest),env={DATABASE_URL:target.href,JWT_SECRET:'synthetic-hosting-'+randomBytes(48).toString('base64url'),MCP_ENABLED:'true',MCP_HOSTING_MODE:'vercel',MCP_DATA_MODE:'synthetic',MCP_ANALYTICS_DATABASE_URL:readerUrl.href,MCP_PRIVATE_DATABASE_URL:privateUrl.href,MCP_DEPLOYMENT_MANIFEST:raw,MCP_DEPLOYMENT_MANIFEST_SHA256:createHash('sha256').update(raw).digest('hex'),MCP_COOKIE_KEYS:JSON.stringify([randomBytes(48).toString('base64url')]),MCP_JWKS:JSON.stringify({keys:[key]}),MCP_PRIVATE_KEY:randomBytes(32).toString('base64')}
+  assert.equal(mcpHostingConfig(env).issuer,issuer)
+  assert.throws(()=>mcpHostingConfig({...env,MCP_DEPLOYMENT_MANIFEST_SHA256:'0'.repeat(64)}),/CONFIGURATION_REFUSED/)
+  assert.throws(()=>mcpHostingConfig({...env,VERCEL:'1'}),/CONFIGURATION_REFUSED/)
+  await start({...env,MCP_ENABLED:'false'})
+  assert.equal((await fetch(resource)).status,404)
+  assert.equal((await fetch(origin+'/.well-known/oauth-authorization-server/api/legalhub')).status,404)
+  await stop();await start(env)
+  const discovery=await (await fetch(origin+'/.well-known/oauth-authorization-server/api/legalhub')).json()
+  assert.equal(discovery.issuer,issuer);assert.equal(discovery.token_endpoint,hostedDiscovery(mcpHostingConfig(env)).token_endpoint)
+  const unauth=await fetch(resource,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize'})})
+  assert.equal(unauth.status,401,'Bearer challenge must not redirect to CRM login');assert.match(unauth.headers.get('www-authenticate'),/resource_metadata=/)
+  async function login(owner){const ctx=await request.newContext();contexts.push(ctx);assert.equal((await ctx.post(origin+'/api/auth/login',{headers:{Origin:origin},data:{email:owner.email,password:owner.password}})).status(),200);return ctx}
+  async function authorize(ctx,client){
+    const verifier=randomBytes(32).toString('base64url'),state=randomUUID(),params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,scope:'analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
+    let response=await ctx.get(issuer+'/oauth/authorize?'+params,{maxRedirects:0});assert.equal(response.status(),303)
+    const consent=new URL(response.headers().location,origin).href;assert.ok(new URL(consent).pathname.startsWith('/api/legalhub/consent/'))
+    response=await ctx.get(consent);assert.equal(response.status(),200)
+    const csrf=(await response.text()).match(/name="csrf" value="([^"]+)"/)[1]
+    response=await ctx.post(consent,{headers:{Origin:origin},form:{csrf,decision:'allow'},maxRedirects:0});assert.equal(response.status(),303)
+    response=await ctx.get(new URL(response.headers().location,origin).href,{maxRedirects:0});assert.equal(response.status(),303)
+    const returned=new URL(response.headers().location);assert.equal(returned.searchParams.get('iss'),issuer);assert.equal(returned.searchParams.get('state'),state)
+    response=await ctx.post(issuer+'/oauth/token',{form:{grant_type:'authorization_code',code:returned.searchParams.get('code'),code_verifier:verifier,redirect_uri:callback,client_id:client,resource}})
+    assert.equal(response.status(),200);const tokens=await response.json();assert.ok(tokens.access_token);return tokens
+  }
+  async function call(token,name,args){const client=new Client({name:'isolated-hosting-QA-not-vendor',version:'1'});try{await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+token}}}));return await client.callTool({name,arguments:args})}finally{await client.close()}}
+  const sessions=[];const tokens=[]
+  for(let i=0;i<owners.length;i++){
+    const ctx=await login(owners[i]);sessions.push(ctx)
+    assert.equal((await ctx.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true}})).status(),403,'Owner acknowledgement mandatory')
+    assert.equal((await ctx.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true,acknowledged:true}})).status(),200)
+    tokens.push(await authorize(ctx,manifest.clients[i].client_id))
+    assert.equal((await call(tokens[i].access_token,'analytics_catalog',{})).isError,undefined)
+    const output=await call(tokens[i].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})
+    assert.equal(output.structuredContent.metrics.leads_created.value,owners[i].expected)
+  }
+  await stop();await start(env)
+  assert.equal((await call(tokens[0].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})).structuredContent.metrics.leads_created.value,10,'Durable tokens/releases survive process restart')
+  const [aRelease]=await ledger.$queryRaw`SELECT payload FROM analytics_private."Release" WHERE organization=${owners[0].organizationId}`
+  await ledger.$executeRaw`UPDATE analytics_private."Release" SET payload=jsonb_set(payload,'{asOf}','"2026-12-15T12:00:01.000Z"') WHERE organization=${owners[0].organizationId}`
+  assert.equal((await call(tokens[0].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})).isError,true,'Tampered/older backup payload must not be served')
+  await ledger.$executeRaw`DELETE FROM analytics_private."Release" WHERE organization=${owners[0].organizationId}`
+  assert.equal((await call(tokens[0].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})).isError,true,'Missing disclosure must not be recreated')
+  assert.equal((await ledger.$queryRaw`SELECT count(*)::int AS n FROM analytics_private."Release" WHERE organization=${owners[0].organizationId}`)[0].n,0)
+  await ledger.$executeRaw`INSERT INTO analytics_private."Release" (organization,month,payload) VALUES (${owners[0].organizationId},'organization-v2',${JSON.stringify(aRelease.payload)}::jsonb)`
+  const bConnections=await (await sessions[1].get(origin+'/api/mcp-connections')).json();assert.ok(bConnections.connections.every(c=>c.client===manifest.clients[1].client_id))
+  await sessions[1].post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'revoke',id:bConnections.connections[0].id}})
+  await assert.rejects(call(tokens[1].access_token,'analytics_catalog',{}))
+  assert.equal(await privateApp.$executeRaw`UPDATE mcp_private."Connection" SET revoked=false WHERE id=${bConnections.connections[0].id}`,0,'RLS cannot resurrect a revoked connection')
+  await assert.rejects(privateApp.$executeRaw`UPDATE mcp_private."Connection" SET organization=${owners[0].organizationId} WHERE id=${bConnections.connections[0].id}`,e=>e.meta?.code==='42501')
+  assert.equal((await call(tokens[0].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})).structuredContent.metrics.leads_created.value,10)
+  // Expired grants cannot permanently consume the20-active-connection budget.
+  for(let i=0;i<20;i++)await ledger.$executeRaw`INSERT INTO mcp_private."Connection" (id,organization,actor,session,client,created,expires) VALUES (${randomUUID()},${owners[0].organizationId},${owners[0].id},0,${manifest.clients[0].client_id},statement_timestamp()-interval '2 hours',statement_timestamp()-interval '1 hour')`
+  const freshA=await login(owners[0]),extra=await authorize(freshA,manifest.clients[0].client_id)
+  assert.equal((await call(extra.access_token,'analytics_catalog',{})).isError,undefined)
+  await sessions[0].post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:false}})
+  await assert.rejects(call(tokens[0].access_token,'analytics_catalog',{}))
+  const audit=await ledger.$queryRaw`SELECT kind,policy_version FROM mcp_private."ControlAudit"`
+  assert.ok(audit.some(r=>r.kind==='org_enabled'&&r.policy_version==='aggregate-v1'));assert.ok(audit.some(r=>r.kind==='connection_revoked'))
+  console.log('HOSTED_MCP_QA_PASS disabled404; strict reader/private roles; canonical prefixed discovery/OAuth/PKCE; actual CRM password login/owner consent; tools10/5; process restart; isolation/revocation. SDK integration only, not a repeated vendor trial. No Production.')
+}finally{
+  for(const c of contexts)await c.dispose()
+  await stop();await reader?.$disconnect();await privateApp?.$disconnect();await publisher?.$disconnect();await ledger?.$disconnect()
+  for(const id of orgs)await db.organization.delete({where:{id}})
+  if(ledger)await db.$executeRawUnsafe('DROP DATABASE hosting_private_qa')
+  for(const name of roles){await db.$executeRawUnsafe(`DROP OWNED BY "${name}"`);await db.$executeRawUnsafe(`DROP ROLE "${name}"`)}
+  await db.$disconnect()
+}
