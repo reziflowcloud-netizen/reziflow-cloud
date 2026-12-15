@@ -52,3 +52,7 @@ Release this security baseline first, integration OFF. Then build/test the union
 with Analytics34, MCP35 and atomic deletion36. Feature rollback should return to
 this patched baseline once approved, preserving additive schema/private ledgers;
 neither an automatic rollback nor a destructive down-migration is prepared.
+
+## Public CA packaging follow-up
+
+The official Supabase prod-ca-2021 public root certificate is now pinned in certs/supabase-prod-ca-2021.pem, exactly matching the already approved protected Direct CA (SHA256 fingerprint807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA, valid through2031-04-26). No private key or protected profile is copied. Narrow outputFileTracingIncludes explicitly packages this file; actual source and standalone auth/MCP API traces must contain the same pinned certificate. Environment URLs and TLS policy are unchanged. The absolute runtime CA path, native public-root chain for Pooler and any newly created private project CA still require approved staging verification before changing Sensitive URLs.
