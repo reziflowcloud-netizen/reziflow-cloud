@@ -30,10 +30,10 @@ in this cycle. PR30 remains unreleased; all other backlog is preserved.
   Temporary harness excludes the vulnerable Next network server; Next14.2.35
   Production advisories remain a separate security backlog item.
 - **[Independent Draft36](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/36):**
-  HEAD8019a54b2cd707d760bbe16a43816da9ff358c5b from released main. Atomic Client,
+  HEADcfec0eb2c1b639d289e9964e35c69fc459936bff from released main. Atomic Client,
   Case and Organization deletion; encrypted durable post-commit file cleanup.
-  Actual restricted PostgreSQL LOGIN tests9/9 locally; exact-head CI49510504769 and release
-  gates49510505030 tracked on the PR. One Draft-only outbox migration, key/ACL/RLS/worker review
+  Actual restricted PostgreSQL LOGIN tests9/9 locally; exact-head CI49510828953 and release
+  gates49510828941 tracked on the PR. One Draft-only outbox migration, key/ACL/RLS/worker review
   required before release. Grants/history policy unchanged; protected refusals
   are atomic, not silently granted. No Production migration or storage action.
 - **[SSL readiness](docs/ssl-cutover-readiness-20261215.md):** actual Prisma5.22

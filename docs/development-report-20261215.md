@@ -54,11 +54,14 @@ Independent privacy review is mandatory before implementation/activation.
 ## Atomic deletion and roles
 
 Independent [Draft36](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/36),
-base released main, HEAD 8019a54b2cd707d760bbe16a43816da9ff358c5b. Actual PostgreSQL
-atomic deletion CI49510504769 and release gates49510505030 tracked on the PR.
+base released main, HEAD cfec0eb2c1b639d289e9964e35c69fc459936bff. Actual PostgreSQL
+atomic deletion CI49510828953 and release gates49510828941 tracked on the PR.
 Local9/9 includes actual restricted LOGIN,42501 refusal and a real concurrent
 Case tenant-change/cascade isolation regression. Previous7/7 exact-head CI logs
-were inspected before the extra concurrency guards.
+were inspected before the extra concurrency guards. The first new Linux
+concurrency probe needed pg_stat_clear_snapshot to observe live activity inside
+its polling transaction; that test observer was corrected without changing the
+row lock, grants or application behavior. Latest exact-head status is on the PR.
 Client, Case and Organization DB effects are transactional; external file cleanup
 starts only after commit with encrypted durable outbox, lease/retry/manual-review
 handling. DB refusal preserves all children/files. Tenant/admin/archive rules and
@@ -105,7 +108,7 @@ evidence remains in security-preparation-20261214.md.
   confirm Analytics8/MCP7/password1, TypeScript and disabled build. Initial
   run49509064066 exposed a test crossing a minute boundary, now fixed in34 and
   incorporated into35; no runtime quota or privacy weakening.
-- Atomic36:8019a54b2cd707d760bbe16a43816da9ff358c5b; green runs above.
+- Atomic36:cfec0eb2c1b639d289e9964e35c69fc459936bff; green runs above.
 - Security33: documentation commit/CI recorded on the PR; no application change.
 
 Real blockers: final account consent/vendor tool results; temporary deadline;
