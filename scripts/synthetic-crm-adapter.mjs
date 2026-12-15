@@ -16,6 +16,7 @@ export function syntheticCrmAdapter({db,store,analytics,issuer}){
     if(key==='src/lib/prisma')return {prisma:db}
     if(key==='src/lib/mcp/runtime')return {mcpRuntime:async()=>({store,analytics})}
     if(key==='next/headers')return {cookies:()=>({get:name=>({value:context.getStore().cookies[name]}),set:(name,value,options)=>context.getStore().setCookies.push({name,value,options}),delete:name=>context.getStore().setCookies.push({name,value:'',options:{maxAge:0}})})}
+    if(key.endsWith('.mjs'))return require(resolve(root,key))
     if(cache.has(key))return cache.get(key)
     const exports={};cache.set(key,exports)
     const {outputText}=ts.transpileModule(readFileSync(resolve(root,key+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}})
