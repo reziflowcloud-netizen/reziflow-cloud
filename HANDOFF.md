@@ -16,7 +16,8 @@ in this cycle. PR30 remains unreleased; all other backlog is preserved.
   User consent and actual vendor tool calls remain unverified. Immediate revoke/
   disable and owned supervisor hard shutdown are provided; no automatic restart.
 - **[Draft34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34):**
-  HEAD999fb4ed78d738ce9bd9ffcaef18f802395a3f19; application unchanged from9b21bdf,
+  HEAD999fb4ed78d738ce9bd9ffcaef18f802395a3f19; CI49509591940 /49509592486 PASS.
+  Application unchanged from9b21bdf,
   real PostgreSQL quota regression now handles database-minute rollover correctly.
   Immutable v2, k=5 and suppression remain. [Refresh design](docs/analytics-refresh-proposal-20261215.md)
   is review-only: monthly immutable publication, complete prior-disclosure ledger,
@@ -25,14 +26,14 @@ in this cycle. PR30 remains unreleased; all other backlog is preserved.
   HEADbdffbe7284b47191f680fd7460821b5dc8892002 includes current34. HTTPS proxy,
   consent destination and actual password-handler tests added. Prior exact code
   CI49506392925 passed Analytics8/MCP7/password1, TypeScript and disabled build;
-  latest exact-head CI is tracked on the PR and unified report.
+  latest exact-head CI49509599437 PASS.
   Temporary harness excludes the vulnerable Next network server; Next14.2.35
   Production advisories remain a separate security backlog item.
 - **[Independent Draft36](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/36):**
-  HEADe20ca2a2e71f0e1713c6bfc343326e5ccfec5d6a from released main. Atomic Client,
+  HEAD8019a54b2cd707d760bbe16a43816da9ff358c5b from released main. Atomic Client,
   Case and Organization deletion; encrypted durable post-commit file cleanup.
-  Actual restricted PostgreSQL LOGIN tests7/7 and CI49505792729 PASS; release
-  gates49505791518 PASS. One Draft-only outbox migration, key/ACL/RLS/worker review
+  Actual restricted PostgreSQL LOGIN tests9/9 locally; exact-head CI49510504769 and release
+  gates49510505030 tracked on the PR. One Draft-only outbox migration, key/ACL/RLS/worker review
   required before release. Grants/history policy unchanged; protected refusals
   are atomic, not silently granted. No Production migration or storage action.
 - **[SSL readiness](docs/ssl-cutover-readiness-20261215.md):** actual Prisma5.22
