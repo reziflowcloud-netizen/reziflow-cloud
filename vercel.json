@@ -20,6 +20,7 @@
       "feature/autosave-leads-clients-tasks": false,
       "codex/analytics-security-plan-20261214": false,
       "codex/lead-multiselect-20261214": false,
+      "codex/atomic-deletion-20261215": false,
       "codex/notification-pagination-20261214": false
     }
   }
