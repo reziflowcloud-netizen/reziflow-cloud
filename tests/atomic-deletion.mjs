@@ -117,6 +117,28 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
     const response=await restricted('cases/[id]',{method:'DELETE',params:{id:x.item.id}});assert.equal(response.status,500);assert.deepEqual(await snapshot(x),before);assert.equal(effects,count)
     await assert.rejects(limited.$queryRawUnsafe('SELECT * FROM "DocumentCleanupJob"'),error=>error.meta?.code==='42501')
   })
+  await t.test('single document and comment attachment deletion is atomic and never removes files before commit',async()=>{
+    const x=await fixture(a.id,{file:true}),foreign=await fixture(b.id,{file:true}),count=effects,beforeJobs=await db.documentCleanupJob.count()
+    for(const kind of ['documents','comments']){
+      const path='cases/[id]/'+kind+'/[docId]'
+      assert.equal((await admin(path,{method:'DELETE',params:{id:foreign.item.id,docId:String(x.doc.id)}})).status,404)
+      assert.equal((await restricted(path,{method:'DELETE',params:{id:x.item.id,docId:String(x.doc.id)}})).status,500)
+      assert.equal(await db.caseDocument.count({where:{id:x.doc.id}}),1)
+    }
+    await db.$executeRawUnsafe(`CREATE FUNCTION public.synthetic_deny_document_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic late denial' USING ERRCODE='42501'; END $$`)
+    await db.$executeRawUnsafe('CREATE TRIGGER synthetic_deny_document_delete BEFORE DELETE ON "CaseDocument" FOR EACH ROW EXECUTE FUNCTION public.synthetic_deny_document_delete()')
+    try{for(const kind of ['documents','comments']){
+      assert.equal((await admin('cases/[id]/'+kind+'/[docId]',{method:'DELETE',params:{id:x.item.id,docId:String(x.doc.id)}})).status,500)
+      assert.equal(await db.caseDocument.count({where:{id:x.doc.id}}),1);assert.equal(await db.documentCleanupJob.count(),beforeJobs);assert.equal(effects,count)
+    }}finally{await db.$executeRawUnsafe('DROP TRIGGER synthetic_deny_document_delete ON "CaseDocument"');await db.$executeRawUnsafe('DROP FUNCTION public.synthetic_deny_document_delete()')}
+    for(const kind of ['documents','comments']){
+      const y=await fixture(a.id,{file:true})
+      const response=await admin('cases/[id]/'+kind+'/[docId]',{method:'DELETE',params:{id:y.item.id,docId:String(y.doc.id)}})
+      assert.equal(response.status,200);assert.equal(response.body.fileCleanup.status,'pending');assert.equal(await db.caseDocument.count({where:{id:y.doc.id}}),0);assert.equal(effects,count)
+      const jobs=await db.documentCleanupJob.findMany({where:{organizationId:a.id,status:'pending'}})
+      assert.equal((await admin.module('src/lib/documentCleanup').processDocumentCleanup(db,jobs.map(x=>x.id),async()=>true)).pending,0)
+    }
+  })
   await t.test('reviewed enqueue-only web RLS and separate cleanup worker succeed without history grants',async()=>{
     workerRole='lh_cleanup_qa_'+randomUUID().replaceAll('-','')
     await db.$executeRawUnsafe(`CREATE ROLE "${workerRole}" LOGIN PASSWORD 'synthetic-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)

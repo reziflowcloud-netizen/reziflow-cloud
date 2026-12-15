@@ -71,3 +71,7 @@ manual-review ownership. The migration remains additive on feature rollback;
 disable new deletion entry points if needed, preserve encrypted pending work and
 the key, drain safely. Do not down-migrate/drop outbox or revert to pre-transaction
 file deletion. No automatic rollback or credentials/roles have been changed.
+
+## Final path review
+
+Single document DELETE and comment-attachment DELETE now use the same transaction, tenant/parent row lock and durable outbox. The document path preserves its local/Dropbox/Cloudinary cleanup behavior; the comment path preserves its existing Cloudinary-only cleanup policy. External storage is never called by these web handlers. An injected late CaseDocument DELETE refusal leaves both record and file intact and rolls back the queued work. Actual restricted PostgreSQL regression: 11/11 PASS. Cleanup keys must be canonical 32-byte base64. No history policy or grants widened.

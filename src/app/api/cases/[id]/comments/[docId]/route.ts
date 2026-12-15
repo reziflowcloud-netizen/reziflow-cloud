@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
 import { findScopedCase } from '@/lib/apiScope'
-import { deleteCloudinaryResource } from '@/lib/cloudinary'
+import { queueDocumentCleanup, queuedDocumentCleanup } from '@/lib/documentCleanup'
 import { caseChildWhere } from '@/lib/nestedResourceScope'
 import { editCaseComment } from '@/lib/caseCommentWrite'
 import { caseCommentErrorResponse, readCaseCommentBody } from '@/lib/caseCommentRequest'
@@ -33,15 +33,17 @@ export async function DELETE(_: NextRequest, { params }: { params: { id: string;
   const scopedCase = await findScopedCase(params.id, organizationId, { id: true })
   if (!scopedCase) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   try {
-    const doc = await (prisma as any).caseDocument.findFirst({ where: caseChildWhere(params.id, parseInt(params.docId)) })
-    if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (doc) {
-      await deleteCloudinaryResource(doc.publicId, {
-        authenticated: doc.storageProvider === 'cloudinary_authenticated',
-        resourceType: doc.storagePath === 'raw' || doc.fileType === 'pdf' ? 'raw' : 'image',
-      })
-      await (prisma as any).caseDocument.delete({ where: { id: doc.id } })
-    }
-    return NextResponse.json({ ok: true })
+    const result = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Case" WHERE id=${params.id} AND "organizationId"=${organizationId} FOR UPDATE`
+      const parent = await tx.case.findFirst({ where: { id: params.id, organizationId }, select: { organization: { select: { settings: true } } } })
+      if (!parent) return null
+      const doc = await tx.caseDocument.findFirst({ where: caseChildWhere(params.id, parseInt(params.docId)) })
+      if (!doc) return null
+      const jobs = await queueDocumentCleanup(tx, organizationId, [doc], parent.organization.settings, 'client')
+      await tx.caseDocument.delete({ where: { id: doc.id } })
+      return jobs
+    }, { timeout: 30000, maxWait: 1000 })
+    if (!result) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    return NextResponse.json({ ok: true, fileCleanup: queuedDocumentCleanup(result) })
   } catch { return NextResponse.json({ error: 'Document delete failed' }, { status: 500 }) }
 }

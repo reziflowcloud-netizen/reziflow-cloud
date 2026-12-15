@@ -7,15 +7,15 @@ import { resolveLocalDocumentPath } from './documentSecurity.ts'
 
 type Target={kind:'cloudinary';id:string;resourceType:'raw'|'image';authenticated:boolean}|{kind:'dropbox';id:string;accessToken:string}|{kind:'local';id:string}
 type Document={publicId?:string|null;fileType?:string|null;storageProvider?:string|null;storageId?:string|null;storagePath?:string|null;dropboxStorageId?:string|null;dropboxPath?:string|null}
-function key(){const raw=process.env.DOCUMENT_CLEANUP_ENCRYPTION_KEY||'',value=Buffer.from(raw,'base64');if(value.length!==32)throw new Error('DOCUMENT_CLEANUP_NOT_CONFIGURED');return value}
+function key(){const raw=process.env.DOCUMENT_CLEANUP_ENCRYPTION_KEY||'',value=Buffer.from(raw,'base64');if(value.length!==32||value.toString('base64')!==raw)throw new Error('DOCUMENT_CLEANUP_NOT_CONFIGURED');return value}
 function seal(target:Target,context:string){const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(),iv);cipher.setAAD(Buffer.from(context));const body=Buffer.concat([cipher.update(JSON.stringify(target),'utf8'),cipher.final()]);return ['v1',iv.toString('base64url'),body.toString('base64url'),cipher.getAuthTag().toString('base64url')].join('.')}
 function open(payload:string,context:string):Target{const [version,iv,body,tag]=payload.split('.');if(version!=='v1')throw new Error('INVALID_CLEANUP_PAYLOAD');const decipher=createDecipheriv('aes-256-gcm',key(),Buffer.from(iv,'base64url'));decipher.setAAD(Buffer.from(context));decipher.setAuthTag(Buffer.from(tag,'base64url'));return JSON.parse(Buffer.concat([decipher.update(Buffer.from(body,'base64url')),decipher.final()]).toString('utf8'))}
 
-export async function queueDocumentCleanup(tx:Prisma.TransactionClient,organizationId:string,documents:Document[],settings:unknown,mode:'client'|'case'|'organization'){
+export async function queueDocumentCleanup(tx:Prisma.TransactionClient,organizationId:string,documents:Document[],settings:unknown,mode:'client'|'case'|'organization'|'document'){
   const targets:Target[]=[],dropbox=mode==='client'?null:getDropboxSettings(settings)
   for(const doc of documents){
     if(doc.publicId&&!doc.publicId.startsWith('local:')&&doc.storageProvider!=='dropbox')targets.push({kind:'cloudinary',id:doc.publicId,authenticated:doc.storageProvider==='cloudinary_authenticated',resourceType:doc.storagePath==='raw'||doc.fileType==='pdf'?'raw':'image'})
-    if(mode==='organization'&&doc.publicId?.startsWith('local:'))targets.push({kind:'local',id:doc.publicId})
+    if((mode==='organization'||mode==='document')&&doc.publicId?.startsWith('local:'))targets.push({kind:'local',id:doc.publicId})
     if(mode!=='client'){
       const id=doc.dropboxStorageId||doc.dropboxPath||(doc.storageProvider==='dropbox'?(doc.storageId||doc.storagePath||doc.publicId):null)
       if(id&&dropbox?.accessToken)targets.push({kind:'dropbox',id,accessToken:dropbox.accessToken})
