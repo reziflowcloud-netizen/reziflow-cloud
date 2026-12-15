@@ -5,40 +5,64 @@ Production deployment, migration, PREFLIGHT/APPLY, role/grant, Vercel environmen
 SSL Enforcement or Maintenance Runner change. PR30 remains unreleased. Backlog
 including non-UTC push delivery and RESTORED_DATA_MISMATCH is preserved.
 
-## Synthetic HTTPS/MCP
+## Synthetic HTTPS/MCP — actual vendor acceptance PASS
 
-[Draft35](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/35) remains
-dependent on Analytics34. Focused security review and a single free,90-minute
-synthetic HTTPS endpoint were completed. Exact implementation/evidence and
-vendor instructions are in
-[synthetic HTTPS review](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/codex/mcp-20261214/docs/synthetic-https-review-20261215.md).
+[Dependent Draft35](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/35)
+HEAD 5517b1b435dbd9db8aef20ca568ebd48434cf93a. [Full completion report](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/5517b1b435dbd9db8aef20ca568ebd48434cf93a/docs/mcp-completion-20261215.md) and
+[sanitized private-PostgreSQL Journal evidence](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/5517b1b435dbd9db8aef20ca568ebd48434cf93a/docs/evidence/mcp-vendor-15242bee.json) preserve the actual
+browser/server correlation, failure fixes, authorization controls and shutdown.
+No browser-only Work handoff is needed: both actual vendor tests completed.
 
-MCP URL: https://veterans-higher-resolution-transition.trycloudflare.com/mcp .
-Hard expiry2026-12-15 10:50:09UTC /11:50:09Warsaw. Fresh artificial CRM and separate
-private databases, fresh secrets, no Production fallback or inherited credentials.
-Same-origin real password handlers, login, consent, OAuth and MCP; strict proxy,
-canonical issuer, secure cookies, allowlisted routes, rate limits and no sensitive
-request logging. Integration starts OFF; immediate disable/revoke and supervisor
-network shutdown at expiry are provided. No new paid service or Production store.
+| Actual vendor | Organization | analytics_catalog receipt | analytics_summary receipt | November2026 leads |
+|---|---|---|---|---:|
+| ChatGPT | A |15 at13:17:02.740UTC|16 at13:17:05.290UTC|10|
+| Claude | B |18 at13:18:39.286UTC|20 at13:18:43.420UTC|5|
 
-Public browser/protocol probe PASS for A/B: bad password401, real form login,
-secure host-only cookie, enable, consent+PKCE, MCP summary10/5 leads, revoke,
-token refusal and disable. This probe stopped before vendor callbacks; it is
-explicitly NOT a real ChatGPT/Claude success. Actual logged-in vendor accounts
-were tested separately: both performed real discovery with own preregistered
-clients. ChatGPT reached its final Connect/privacy dialog; Claude accepted the
-connector and redirected to synthetic CRM login. Final user consent/vendor tool
-calls remain unverified, with concrete prepared UI and instructions provided.
+Returned immutable asOf: A2026-12-15T13:03:13.663Z, B2026-12-15T13:11:31.218Z;
+these remain the original release times, not tool execution times. No refresh,
+privacy-threshold change or new disclosure mechanism was enabled.
 
-Next14.2.35 network-server advisories were found during review. The test endpoint
-does not start that server or expose RSC/image endpoints; a minimal HTML shell
-calls actual CRM login/settings route handlers. This is not a full Next UI smoke.
-source-map-js was updated to1.3.0. Production Next remediation is outstanding.
-Latest npm audit still reports4 affected modules: Next critical, Browserslist
-high, baseline-browser-mapping and postcss-selector-parser moderate. No clean
-dependency audit is claimed. The latter three handle build/browser-query/CSS
-inputs, which the allowlisted pilot does not accept or run from public requests;
-their repository upgrades remain separate remediation work.
+Consent Forbidden was caused by no-referrer producing Origin:null on native
+form POST, followed by callback CSP/provider account-switch and offline-grant
+issues. The fix preserves strict Origin/CSRF checks, exact preregistered callback
+URIs, library-generated script hashes without unsafe-inline, explicit background
+consent and normal provider session checks. No token, tenant or role bypass.
+Native Chromium A→B→A regression now proves the actual HTML/callback flow.
+
+Both artificial owners signed in through the real CRM password handler, not a
+pre-signed vendor session. Distinct grants gave A10/B5. B settings listed only B;
+automated PostgreSQL tests additionally reject forged tenants/foreign tokens.
+After B revocation while its organization stayed enabled, Claude's new tool
+attempt required authentication (MCP401 / denied receipt21 at13:21:15.090UTC).
+ChatGPT A then still returned10 without reauthorization (receipt22 at13:21:17.747).
+After A revocation while A stayed enabled, its fresh requested call failed during
+refresh (invalid_grant/reauthentication; OAuth POST400 at13:22:43.266UTC). No
+post-revocation allowed tool rows; no denied MCP row is claimed for A's failure
+before dispatch. Isolation and revocation PASS from real controls plus negative
+PostgreSQL regressions, not natural-language assertions alone.
+
+One free bounded HTTPS session stayed available during diagnosis. Gateway code
+reloads preserved the issuer, keys and original six-hour deadline. Separate
+artificial loopback CRM/private databases, no Production credentials/data/fallback.
+Same-origin login/consent/MCP, secure cookies, canonical issuer, trusted proxy,
+strict schemas, current permissions, quotas and safe fixed-field journal retained.
+No SDK probe used these live vendor-trial databases. Current official OpenAI,
+Anthropic and MCP OAuth requirements were reviewed; preregistered public clients
+with PKCE/resource binding worked in both actual products.
+
+All six diagnostic-session grants revoked and both organizations disabled through
+real CRM controls. Operator Stop13:27:15.404UTC verified revocation; supervisor
+rechecked and killed gateway/tunnel at13:27:20.649UTC. Owned PostgreSQL cluster
+port55471 stopped cleanly. All three owned process IDs absent and public health
+HTTP530 at13:28:18.702UTC. No live endpoint remains. Private keys/source receipts
+are locally protected outside git; sanitized evidence is committed, no erasure of
+local source evidence is claimed. Vendor test entries may remain configured with
+revoked grants to the stopped disposable issuer.
+
+The temporary allowlisted HTML adapter called real CRM route handlers; it never
+started the existing vulnerable Next14.2.35 network server/RSC/image routes. This
+is not a complete Next UI smoke or Production dependency clearance. Existing
+Next/build dependency remediation remains separate backlog work.
 
 ## Analytics refresh and small organizations
 
@@ -104,14 +128,17 @@ evidence remains in security-preparation-20261214.md.
 
 - Analytics34:999fb4ed78d738ce9bd9ffcaef18f802395a3f19; Analytics CI49509591940
   PASS8/8. Release gates49509592486 PASS.
-- MCP35:bdffbe7284b47191f680fd7460821b5dc8892002; CI49509599437 PASS, raw logs
-  confirm Analytics8/MCP7/password1, TypeScript and disabled build. Initial
-  run49509064066 exposed a test crossing a minute boundary, now fixed in34 and
-  incorporated into35; no runtime quota or privacy weakening.
+- MCP35:5517b1b435dbd9db8aef20ca568ebd48434cf93a; code f6b39880142b001edb166f61eb0b0e7e88477836
+  CI49549569550 PASS: Analytics8/MCP8/password1/lifecycle1 (18/18), native browser
+  consent/callback/account switching, TypeScript and disabled build; raw logs
+  checked. Final documentation-head CI is recorded on Draft35.
 - Atomic36:cfec0eb2c1b639d289e9964e35c69fc459936bff; green runs above.
 - Security33: documentation commit/CI recorded on the PR; no application change.
 
-Real blockers: final account consent/vendor tool results; temporary deadline;
-Production Next upgrade; formal refresh privacy review; outbox/key/worker and
-history permission decisions; Runner compatibility implementation/review; deployed
-TLS/client inventory and staging proof. None authorizes a Production action.
+Requested synthetic acceptance has no remaining blocker: both actual vendors,
+both tools, correct A10/B5, isolation, revocation and application CI PASS; final
+documentation-head CI is recorded on the PRs. Production Next remediation,
+private-store hosting/key/ACL/retention review, official directory submission,
+formal Analytics refresh privacy review, outbox/key/worker/history decisions,
+Runner compatibility and deployed TLS/client inventory remain release gates.
+No Production action is authorized by these results.

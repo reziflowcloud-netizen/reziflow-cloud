@@ -7,14 +7,16 @@ No Production changes, PR merges, deployment, migrations, APPLY/PREFLIGHT,
 role/grant changes, Vercel environment changes, SSL Enforcement or Runner changes
 in this cycle. PR30 remains unreleased; all other backlog is preserved.
 
-- **Synthetic HTTPS:** one free artificial endpoint, hard expiry15 December
-  10:50:09UTC /11:50:09Warsaw. Fresh loopback CRM and separate private databases,
-  no Production secrets/data/fallback. Real password-form login, secure cookies,
-  strict proxy/canonical issuer and public OAuth/PKCE/MCP/revocation A/B probe PASS.
-  The probe is NOT a vendor success. Actual ChatGPT and Claude discovery passed;
-  ChatGPT reached final Connect consent, Claude redirected to synthetic CRM login.
-  User consent and actual vendor tool calls remain unverified. Immediate revoke/
-  disable and owned supervisor hard shutdown are provided; no automatic restart.
+- **Real synthetic vendor acceptance PASS:** actual ChatGPT/A returned10 leads;
+  Claude/B returned5, both ran analytics_catalog and analytics_summary. Server
+  Journal receipts15/16 (A),18/20 (B),22 (A after B revocation) correlate actual
+  browser tool cards, fresh grants and timestamps. Real CRM password login,
+  independent offline grants, isolation and both revocations PASS. No live SDK
+  probe substituted for vendor testing. All six session grants revoked, both
+  artificial organizations OFF; operator Stop13:27:15.404UTC, supervisor network
+  shutdown13:27:20.649UTC, owned synthetic PostgreSQL stopped, public health530.
+  No active endpoint or manual vendor action remains. [Report](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/5517b1b435dbd9db8aef20ca568ebd48434cf93a/docs/mcp-completion-20261215.md) /
+  [sanitized server evidence](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/5517b1b435dbd9db8aef20ca568ebd48434cf93a/docs/evidence/mcp-vendor-15242bee.json).
 - **[Draft34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34):**
   HEAD999fb4ed78d738ce9bd9ffcaef18f802395a3f19; CI49509591940 /49509592486 PASS.
   Application unchanged from9b21bdf,
@@ -23,12 +25,13 @@ in this cycle. PR30 remains unreleased; all other backlog is preserved.
   is review-only: monthly immutable publication, complete prior-disclosure ledger,
   joint longitudinal guards; small-org freshness remains limited. Not activated.
 - **[Dependent Draft35](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/35):**
-  HEADbdffbe7284b47191f680fd7460821b5dc8892002 includes current34. HTTPS proxy,
-  consent destination and actual password-handler tests added. Prior exact code
-  CI49506392925 passed Analytics8/MCP7/password1, TypeScript and disabled build;
-  latest exact-head CI49509599437 PASS.
-  Temporary harness excludes the vulnerable Next network server; Next14.2.35
-  Production advisories remain a separate security backlog item.
+  HEAD5517b1b435dbd9db8aef20ca568ebd48434cf93a, based on current34. Consent Forbidden fixed through same-origin
+  Referrer-Policy, exact callback CSP/provider auto-form hashes, and explicitly
+  consented offline grants that survive A/B account switching. Origin:null still
+  forbidden; tenant/current-role checks unchanged. Code f6b3988 CI49549569550
+  PASS18/18, native Chromium A→B→A regression, TypeScript and disabled build.
+  Final documentation-head CI is recorded on Draft35. Existing Next14.2.35
+  Production advisories remain; no Next network server was exposed by the trial.
 - **[Independent Draft36](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/36):**
   HEADcfec0eb2c1b639d289e9964e35c69fc459936bff from released main. Atomic Client,
   Case and Organization deletion; encrypted durable post-commit file cleanup.
