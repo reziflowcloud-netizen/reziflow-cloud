@@ -3,6 +3,13 @@
 Independent Draft from released main3bfbb18f0af614d6849667308f046679eb95000e.
 No deployment, Production environment/schema/role change or migration.
 
+Turbopack also exposed a whole-workspace tracing hazard through the notification
+CLI's dynamic checkpoint path. The shared bounded scheduler core is now free of
+filesystem/CLI/environment access; only the operator CLI supplies its original
+atomic file adapter. QStash uses the same core through its in-memory adapter.
+Notification behavior/guards are unchanged. CI inspects real build traces and
+standalone output and rejects packaged .qa, secret env or maintenance files.
+
 Next14.2.35 is unsupported and its lockfile reports critical/high advisories.
 Prepared Next16.5.1 (current npm latest) with React/ReactDOM19.3.1, compatible
 React19 types and Node24 (existing Vercel runtime). Browserslist4.29.6,
