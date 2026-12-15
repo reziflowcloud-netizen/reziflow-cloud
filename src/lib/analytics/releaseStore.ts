@@ -19,11 +19,13 @@ export class PostgresAnalyticsReleaseStore implements AnalyticsReleaseStore {
     const identity=(client:PrismaClient)=>client.$transaction(async tx=>{
       await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY')
       await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '1000ms'")
-      return tx.$queryRaw<{name:string;host:string;port:number}[]>`SELECT current_database() AS name,inet_server_addr()::text AS host,inet_server_port() AS port`
+      return tx.$queryRaw<{name:string;databaseOid:string;clusterIdentity:string}[]>`
+        SELECT current_database() AS name,(SELECT oid::text FROM pg_database WHERE datname=current_database()) AS "databaseOid",
+          (SELECT system_identifier::text FROM pg_control_system()) AS "clusterIdentity"`
     },{timeout:2000,maxWait:500})
     try{
       const [a,b]=await Promise.all([identity(crm),identity(this.ledger)])
-      if(!a[0]||!b[0]||JSON.stringify(a[0])===JSON.stringify(b[0]))throw new AnalyticsError(503,'SEPARATE_LEDGER_REQUIRED')
+      if(!a[0]||!b[0]||!/^\d+$/.test(a[0].databaseOid)||!/^\d+$/.test(b[0].databaseOid)||!/^\d{10,20}$/.test(a[0].clusterIdentity)||!/^\d{10,20}$/.test(b[0].clusterIdentity)||(a[0].databaseOid===b[0].databaseOid&&a[0].clusterIdentity===b[0].clusterIdentity))throw new AnalyticsError(503,'SEPARATE_LEDGER_REQUIRED')
     }catch(error){if(error instanceof AnalyticsError)throw error;throw new AnalyticsError(503,'ANALYTICS_UNAVAILABLE')}
   }
   async getOrCreate(org:string,user:number,month:string,create:()=>Promise<AnalyticsSnapshot>) {
