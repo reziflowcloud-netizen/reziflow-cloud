@@ -1,5 +1,11 @@
 # Analytics refresh proposal — review only, 2026-12-15
 
+Current Production-readiness work supersedes previous pending/hosting/role claims:
+[unified readiness and exact release/rollback order](production-readiness-20261215.md).
+Earlier sections below retain evidence from their original cycle; no historical
+Production audit, accepted vendor trial or Production change was repeated.
+
+
 Status: design, not activated. PR34 v2 remains one immutable bundle; this proposal
 does not block the synthetic MCP trial, lower k=5, disable suppression, add a
 release epoch or change an existing release. No Production storage or publisher

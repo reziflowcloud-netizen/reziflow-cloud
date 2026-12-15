@@ -1,40 +1,37 @@
-# Runtime grants â€” fixed candidate profile and source inventory
+# Runtime grants — reviewed fixed envelope, not Production SQL
 
-Source: released main `3bfbb18f0af614d6849667308f046679eb95000e`, all 52 Prisma models.
+Current union has53 models:49 explicit CRUD tables,3 direct SELECT/INSERT-only
+history tables, and DocumentCleanupJob reserved from generic grants. The actual
+fixture is [runtime-role-profile.json](../tests/fixtures/runtime-role-profile.json).
+Existing required sequences get USAGE, never UPDATE/setval. No migration metadata,
+DDL/TRUNCATE/owner/admin membership. New/unknown tables fail matrix review.
 
-Final conservative **candidate**, not authorized Production GRANT SQL:
-[`runtime-role-profile.json`](../tests/fixtures/runtime-role-profile.json)
-explicitly lists49 CRUD tables and3 direct SELECT/INSERT-only history tables.
-Every listed table has SELECT; required public sequences have USAGE (nextval/
-currval), not UPDATE/setval. No migration metadata, DDL, TRUNCATE, ownership,
-admin membership or role elevation. Tests fail when the application-table set
-differs from this fixed list. This prevents silently granting future tables.
+Restricted-login CRM/list/create/task/notifications/raw SQL/nextval/bulk and
+atomic deletion now PASS; Client DELETE no longer needs StatusHistory DELETE.
+Existing FK history cascade on parent deletion is preserved; SI is not indefinite
+history retention. No grants were widened to make tests pass. Explicit separate
+outbox profile: web INSERT only with organization/initial-state RLS; worker SELECT
+and eight lifecycle-column UPDATE only, no CRM/INSERT/DELETE/TRUNCATE. FORCE RLS
+and revocation of PUBLIC/managed default privileges are in the draft migration.
+The reviewed worker uses exact current/session identity, no memberships/admin flags.
 
-Actual restricted-login tests now cover main CRM list/create handlers, raw SQL,
-sequence-backed inserts/RETURNING, notifications, history and Lead/Case bulk
-transactions through1000 records. This profile remains a conservative capability
-envelope, not certified least privilege or an exhaustive endpoint certification.
-Source-derived reductions below are evidence for future review, **not** the
-rights actually granted by the harness. No Production privileges were changed.
+| Role | Reviewed authority |
+|---|---|
+| CRM runtime |49 CRUD +3 SI; separately authorized outbox INSERT only |
+| Cleanup worker |Outbox SELECT and lifecycle-column UPDATE only; no CRM |
+| Analytics reader |Required columns on7 CRM tables only; no secret/financial/contact columns, writes or sequences |
+| Private MCP runtime |Private OAuth lifecycle/quotas/consent/revocation/audit; immutable release SELECT only |
+| Publisher |Private release SELECT/INSERT and publication quotas only; no grants, CRM writes or web credential |
+| Migration/operator |Existing explicit protected owner identity; separate approval, never app fallback |
 
-**Cutover is blocked:** the actual Client DELETE handler needs StatusHistory
-DELETE and can partially delete Payment before failing; Organization DELETE
-also calls history DELETE. Direct SI protection is retained. Parent/FK cascades
-mean SI is not tamper-proof retention. Maintenance Runner's existing identity
-guard also expects the old protected application role. Resolve deletion/
-retention/atomicity and Runner compatibility in separately reviewed work before
-any switch; do not broaden history privileges to make a smoke test pass.
+Actual candidate capabilities/default/PUBLIC ACL and installed Runner configuration
+still require separate Production authorization and staging verification. Draft33
+now prepares closed outbox SQL/RLS restore proof and sealed role-capability drift;
+no installed guard is changed. Future new-sequence split-role migrations still
+STOP. See [unified release plan](production-readiness-20261215.md).
 
-2026-12-15: independent Draft36 fixes atomicity for Client/Case/Organization,
-including safe rollback under this exact unchanged restricted profile. The
-Production handler is unchanged until an approved release. Its new private
-DocumentCleanupJob outbox is intentionally absent from the52-table fixture;
-ACL/RLS/key/worker review is required. Explicit history DELETE remains refused.
-See [current report](development-report-20261215.md) and the separate
-[Runner compatibility proposal](maintenance-role-compatibility-proposal-20261215.md).
-
-Final role split, Analytics column/read requirements, private ledger/MCP rights,
-client inventory and cutover sequence: [security preparation](security-preparation-20261214.md).
+The older source-derived inventory below is historical/review context, not a list
+of grants to apply. Parent cascades and raw SQL require explicit review.
 
 This is a reviewable operation inventory, not executable GRANT SQL or a certified
 least-privilege profile. Explicit model calls below were extracted from `src`;

@@ -1,59 +1,55 @@
 # Project State
 
-## Current release and development — 2026-12-15
+## Production readiness � 2026-12-15
 
-Production main remains `3bfbb18f0af614d6849667308f046679eb95000e` (released PR32).
-No Production changes, PR merges, deployment, migrations, APPLY/PREFLIGHT,
-role/grant changes, Vercel environment changes, SSL Enforcement or Runner changes
-in this cycle. PR30 remains unreleased; all other backlog is preserved.
+Production remains `3bfbb18f0af614d6849667308f046679eb95000e`. No Production
+changes, merge/deployment, migrations/PREFLIGHT/APPLY, Vercel environment,
+SSL Enforcement, roles/grants, paid service or installed Runner change. PR30 and
+other backlog preserved. Historical audit remains CLOSED/PASS1379/330/329,
+foreign/dangling links0; two same-tenant differences untouched, no repeat audit.
+Accepted actual ChatGPT/A10 and Claude/B5 trial was not repeated; old environment
+remains stopped. New localhost SDK tests cover only the new permanent adapter.
 
-- **Real synthetic vendor acceptance PASS:** actual ChatGPT/A returned10 leads;
-  Claude/B returned5, both ran analytics_catalog and analytics_summary. Server
-  Journal receipts15/16 (A),18/20 (B),22 (A after B revocation) correlate actual
-  browser tool cards, fresh grants and timestamps. Real CRM password login,
-  independent offline grants, isolation and both revocations PASS. No live SDK
-  probe substituted for vendor testing. All six session grants revoked, both
-  artificial organizations OFF; operator Stop13:27:15.404UTC, supervisor network
-  shutdown13:27:20.649UTC, owned synthetic PostgreSQL stopped, public health530.
-  No active endpoint or manual vendor action remains. [Report](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/5517b1b435dbd9db8aef20ca568ebd48434cf93a/docs/mcp-completion-20261215.md) /
-  [sanitized server evidence](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/5517b1b435dbd9db8aef20ca568ebd48434cf93a/docs/evidence/mcp-vendor-15242bee.json).
-- **[Draft34](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/34):**
-  HEAD999fb4ed78d738ce9bd9ffcaef18f802395a3f19; CI49509591940 /49509592486 PASS.
-  Application unchanged from9b21bdf,
-  real PostgreSQL quota regression now handles database-minute rollover correctly.
-  Immutable v2, k=5 and suppression remain. [Refresh design](docs/analytics-refresh-proposal-20261215.md)
-  is review-only: monthly immutable publication, complete prior-disclosure ledger,
-  joint longitudinal guards; small-org freshness remains limited. Not activated.
-- **[Dependent Draft35](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/35):**
-  HEAD5517b1b435dbd9db8aef20ca568ebd48434cf93a, based on current34. Consent Forbidden fixed through same-origin
-  Referrer-Policy, exact callback CSP/provider auto-form hashes, and explicitly
-  consented offline grants that survive A/B account switching. Origin:null still
-  forbidden; tenant/current-role checks unchanged. Code f6b3988 CI49549569550
-  PASS18/18, native Chromium A→B→A regression, TypeScript and disabled build.
-  Final documentation-head CI is recorded on Draft35. Existing Next14.2.35
-  Production advisories remain; no Next network server was exposed by the trial.
-- **[Independent Draft36](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/36):**
-  HEADcfec0eb2c1b639d289e9964e35c69fc459936bff from released main. Atomic Client,
-  Case and Organization deletion; encrypted durable post-commit file cleanup.
-  Actual restricted PostgreSQL LOGIN tests9/9 locally; exact-head CI49510828953 and release
-  gates49510828941 tracked on the PR. One Draft-only outbox migration, key/ACL/RLS/worker review
-  required before release. Grants/history policy unchanged; protected refusals
-  are atomic, not silently granted. No Production migration or storage action.
-- **[SSL readiness](docs/ssl-cutover-readiness-20261215.md):** actual Prisma5.22
-  synthetic CA/wrong-CA/hostname controls PASS. Approved Direct/Pooler pre-auth
-  TLS1.3 hostname/CA handshakes PASS without credentials or DB SQL. Enforcement
-  read-only check OFF. Deployed Vercel Sensitive URL parameters, packaged trust,
-  pooler backend leg and complete client inventory remain unverified; NO-GO.
-- **[Roles/Runner proposal](docs/maintenance-role-compatibility-proposal-20261215.md):**
-  fixed conservative52-table matrix preserved. Atomicity fixed in Draft36;
-  explicit history DELETE and new outbox rights still block role cutover.
-  Separate versioned owner/runtime Runner design retains every guard; not applied.
-- **Historical audit CLOSED/PASS:** previous1379 Leads /330 Clients /329 Cases;
-  checked cross-tenant/dangling links0. No repeated audit or repair of the two
-  same-tenant assignment differences in this cycle.
-- **Decision A only:** own ChatGPT/Claude → MCP → Analytics. No AI chat/analyst UI,
-  API-key settings, model calls, Production MCP or real-data provider transfer.
-- **[Unified report and concrete blockers](docs/development-report-20261215.md).**
+[Unified readiness/release/rollback/owner decisions](docs/production-readiness-20261215.md)
+is the current report. Production is **not GO**: announced Next Dec15 patch,
+actual Pooler strict Prisma P2024/availability, deployed-client trust inventory,
+private store/key/backup/staging and explicit pilot consent remain gates.
+
+- Draft37 security baseline: `97802b883738b4bfe64715ac77254b46dd9ee22a`.
+  Next16.5.1/React19.3.1, known dependency audit0, real CRM login/browser,
+  async API compatibility and private artifact exclusion; separate release first.
+  Official scheduled security patch is not yet published at the last check.
+- Draft34 Analytics: `c5a2537be3e3b06974b81185402feb37526808c0`,
+  CI49571822015/49571822077 PASS. Immutable v2/k5/joint suppression unchanged;
+  pinned release refuses missing/tampered data. Offline longitudinal review and
+  once-only closed-month flow proposal remain unactivated, with small-org limits.
+- Dependent Draft35 MCP: `a4477526adf66898f7319168b0f4adfbcf1da396`.
+  Prepared `https://legalhubcrm.com/api/legalhub/mcp`, default OFF, same-origin
+  owner consent, strict SQL identities, separate private store, persistent keys,
+  resource/PKCE/revocation, immutable pins, no preview/Production fallback.
+  New hosted built-Next SDK QA PASS A10/B5, restart, grants/pins/isolation/revoke;
+  this is not another vendor trial. Exact latest CI is on the Draft PR.
+- Draft36 atomic deletion: `9cdaf913e8f5dc33214f464d1ffbc28522b5b0ad`,
+  CI49579369471/49579369392 PASS, actual restricted PostgreSQL11/11. Client/
+  Case/Organization and individual document/comment attachments enqueue encrypted
+  cleanup atomically; web never removes files inline. Separate worker/RLS profile;
+  no direct history DELETE or blanket outbox grants. Existing FK history policy
+  retained. New additive migration is unapplied; exact bytes retained on Windows.
+- Draft33 integrates all feature code for final CI and prepares the operator/docs
+  diff, to release last. Runner closed exact SQL/RLS contract, privilege-drift
+  sealing and real restricted-role/restore13 checks PASS; existing structure
+  mutation/restore129 checks PASS locally. Installed Runner/config untouched.
+  Future new-sequence split-role migrations still fail closed.
+- Actual approved Direct strict Prisma5.22 metadata probe PASS2026-12-15T14:38UTC,
+  TLS1.2/backend TLS true, cold/warm read-only, no CRM table reads/writes. Pooler
+  P2024; subsequent availability precheck failed so no second authentication or
+  endpoint/credential/trust substitution. Enforcement remains NO-GO.
+
+Feature and integrated final exact-head CI links are maintained on Draft33�37;
+never treat earlier heads/accepted vendor receipts as approval to deploy new code.
+Current owner decisions are consolidated in the unified report: store/cost/key/
+retention, privacy publication contract, pinned Production change windows and
+named pilot owner's explicit provider/data-sharing consent. No secrets needed.
 
 ## Historical production rollout notes
 

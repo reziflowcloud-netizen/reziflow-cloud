@@ -1,3 +1,22 @@
+# Maintenance Runner split-role compatibility — prepared, not installed
+
+Current implementation/evidence is in [Production readiness](production-readiness-20261215.md).
+Draft33 adds a closed exact-hash contract for the outbox migration, exact3-policy
+restore proof with explicit protected cleanupPolicyProfile version1/runtimeRole/
+workerRole, and a sealed effective application-capability fingerprint. Default
+policy rejection and unknown SQL/body/role rejection remain. Real restricted
+LOGIN proves the same cluster without extra GRANT; actual dump/restore needs no
+source role OIDs.13 new PostgreSQL checks and129 existing structure checks pass.
+Existing TLS/host/cluster, Git, ledger/checksum, lock, structure/data restore,
+plan/HMAC/time/consumption and future new-sequence guards are preserved. No
+installed package/configuration or Production role changed. The operator must
+review/install a pinned package before the separately authorized migration and
+coherent role/profile cutover. New sequences with split owner/runtime still STOP.
+
+The following earlier proposal is historical context, not executable configuration
+or a requirement to add a broad new profile/grant. Current implementation retains
+existing owner and application identities and extends only the proved contracts.
+
 # Maintenance Runner role split â€” separate proposal, no guard changes
 
 Current Runner, protected profile and Production roles remain unchanged. No

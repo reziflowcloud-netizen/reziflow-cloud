@@ -1,5 +1,11 @@
 # Security readiness — 2026-12-14
 
+Current Production-readiness work supersedes previous pending/hosting/role claims:
+[unified readiness and exact release/rollback order](production-readiness-20261215.md).
+Earlier sections below retain evidence from their original cycle; no historical
+Production audit, accepted vendor trial or Production change was repeated.
+
+
 **2026-12-15 update:** this report preserves the previous cycle's evidence.
 See [current unified report](development-report-20261215.md) and
 [SSL plan](ssl-cutover-readiness-20261215.md). Historical dangling/cross-tenant

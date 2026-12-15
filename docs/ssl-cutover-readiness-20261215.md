@@ -33,6 +33,22 @@ but background paths and all other operator/import/export/backup clients still
 need a signed inventory. Maintenance Runner keeps its existing strict protected
 Direct configuration and identity/CA guards.
 
+## Additional actual runtime evidence in this preparation
+
+At2026-12-15T14:38:36.851Z the actual locked Prisma5.22 Rust engine connected
+through the EXISTING approved Direct5432 target using an in-memory copy of the
+protected local profile with explicit strict TLS and its existing CA. Cold/warm
+read-only metadata transactions passed: backend TLS true/TLS1.2,0 CRM tables
+read and0 persistent writes. This is client/TLS evidence, not a historical audit
+or attestation of Vercel's unreadable Sensitive DATABASE_URL.
+
+The approved Pooler6543 strict Prisma profile returned P2024 (pool acquisition).
+An8-second candidate was prepared locally, but its TCP precheck at14:39:01.374Z
+failed; NO further authentication/SQL attempt was made and no fallback selected.
+The earlier successful pre-auth handshake does not override this failure.
+Pooler runtime/backend and deployed-client compatibility remain blocking gates.
+No protected installed profile, Production URL, credentials or TLS setting changed.
+
 ## Concrete future client preparation
 
 For this Rust Prisma connector, prepare the existing approved URL with explicit

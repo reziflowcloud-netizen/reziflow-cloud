@@ -1,5 +1,11 @@
 # Synthetic MCP and security completion — 2026-12-15
 
+Current Production-readiness work supersedes previous pending/hosting/role claims:
+[unified readiness and exact release/rollback order](production-readiness-20261215.md).
+Earlier sections below retain evidence from their original cycle; no historical
+Production audit, accepted vendor trial or Production change was repeated.
+
+
 Production main remains3bfbb18f0af614d6849667308f046679eb95000e. No merge,
 Production deployment, migration, PREFLIGHT/APPLY, role/grant, Vercel environment,
 SSL Enforcement or Maintenance Runner change. PR30 remains unreleased. Backlog
