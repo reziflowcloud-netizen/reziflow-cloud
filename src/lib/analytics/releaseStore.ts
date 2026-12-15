@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { AnalyticsError } from './policy.ts'
 import type { AnalyticsBundle } from './bundle.ts'
+import {releaseDigest} from './releaseIdentity.ts'
 export type AnalyticsSnapshot=AnalyticsBundle
 export interface AnalyticsReleaseStore {
   assertSeparateFrom(crm:PrismaClient):Promise<void>
@@ -12,7 +13,8 @@ export class PostgresAnalyticsReleaseStore implements AnalyticsReleaseStore {
   // This MUST be a separate private aggregate/ledger database, never CRM's
   // administrative client. Provisioning is out-of-band; there is no runtime DDL.
   private readonly ledger:PrismaClient
-  constructor(ledger:PrismaClient) {this.ledger=ledger}
+  private readonly pins?:ReadonlyMap<string,string>
+  constructor(ledger:PrismaClient,{pins}:{pins?:ReadonlyMap<string,string>}={}) {this.ledger=ledger;this.pins=pins}
   async assertSeparateFrom(crm:PrismaClient) {
     const identity=(client:PrismaClient)=>client.$transaction(async tx=>{
       await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY')
@@ -38,7 +40,13 @@ export class PostgresAnalyticsReleaseStore implements AnalyticsReleaseStore {
       }
       const [existing]=await tx.$queryRaw<{payload:AnalyticsSnapshot}[]>`
         SELECT payload FROM analytics_private."Release" WHERE organization=${org} AND month=${month}`
-      if(existing)return existing.payload
+      if(existing){
+        if(this.pins&&this.pins.get(org)!==releaseDigest(org,month,existing.payload))throw new AnalyticsError(503,'APPROVED_RELEASE_MISMATCH')
+        return existing.payload
+      }
+      // Hosted Production serves prepublished, approved immutable payloads only.
+      // A partial/old backup must never silently recompute a different disclosure.
+      if(this.pins)throw new AnalyticsError(503,'APPROVED_RELEASE_REQUIRED')
       const [legacy]=await tx.$queryRaw<{present:boolean}[]>`SELECT EXISTS (SELECT 1 FROM analytics_private."Release" WHERE organization=${org}) AS present`
       if(legacy?.present)throw new AnalyticsError(409,'PRIVACY_REVIEW_REQUIRED')
       const snapshot=await create()

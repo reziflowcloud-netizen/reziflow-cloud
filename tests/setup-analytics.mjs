@@ -16,3 +16,11 @@ const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>/^(path
 env.DATABASE_URL=url.href
 const result=spawnSync(process.execPath,['node_modules/prisma/build/index.js','migrate','deploy'],{env,stdio:'inherit'})
 if(result.status!==0)process.exit(result.status??1)
+const ledger=new PrismaClient({datasourceUrl:other.href})
+try{
+  for(const sql of [
+    'CREATE SCHEMA analytics_private',
+    'CREATE TABLE analytics_private."Release" (organization text NOT NULL,month text NOT NULL,payload jsonb NOT NULL,PRIMARY KEY(organization,month))',
+    'CREATE TABLE analytics_private."Quota" (scope text NOT NULL,minute timestamptz NOT NULL,count int NOT NULL,PRIMARY KEY(scope,minute))',
+  ])await ledger.$executeRawUnsafe(sql)
+}finally{await ledger.$disconnect()}
