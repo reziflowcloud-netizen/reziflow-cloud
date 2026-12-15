@@ -1,5 +1,10 @@
 # Work browser handoff v2 — artificial data only
 
+Historical handoff, superseded: this endpoint is stopped. A subsequent continuous
+cycle completed real ChatGPT and Claude calls, isolation and revocation. See
+[current completion report](mcp-completion-20261215.md). Do not reuse expired URLs
+or credentials from an earlier handoff.
+
 The preceding90-minute endpoint expired before owner completion. This replacement
 is built for a browser-only ChatGPT Work agent. No local terminal/files or model
 API keys are required. No Production change, paid service or PR merge.

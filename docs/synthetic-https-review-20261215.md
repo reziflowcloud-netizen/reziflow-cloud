@@ -1,5 +1,9 @@
 # Synthetic HTTPS security review and first vendor connection — 2026-12-15
 
+Historical initial review. Actual ChatGPT and Claude acceptance is now PASS and
+the replacement synthetic environment has been stopped; see
+[current completion report](mcp-completion-20261215.md).
+
 Scope: PR35 over Analytics PR34, artificial data only. Production main remains
 3bfbb18f0af614d6849667308f046679eb95000e. No Production environment, migration,
 deployment, role/grant, storage or MCP activation. Decision A remains exclusive.

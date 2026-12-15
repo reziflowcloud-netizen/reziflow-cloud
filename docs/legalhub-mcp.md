@@ -1,7 +1,11 @@
 # LegalHub MCP — dependent synthetic Draft
 
+Current acceptance status2026-12-15: real ChatGPT/A10 and Claude/B5, both tools,
+isolation and revocation PASS; the temporary environment is stopped.
+See [completion report and server receipts](mcp-completion-20261215.md).
+
 Exclusive architecture: ChatGPT / Claude → LegalHub MCP → unified Analytics
-service. This branch depends on Analytics PR #34 (9b21bdf50270530dd98ec911abfff2bfbde4c2d6),
+service. This branch depends on Analytics PR #34 (999fb4ed78d738ce9bd9ffcaef18f802395a3f19),
 which contains released main 3bfbb18f0af614d6849667308f046679eb95000e.
 No AI chat, analyst interface, provider API keys, model calls, Production
 endpoint, paid service or Production storage is introduced.
