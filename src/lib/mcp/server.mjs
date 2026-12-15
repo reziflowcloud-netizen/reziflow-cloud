@@ -12,12 +12,13 @@ const safeEqual=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLeng
 const principalOf=row=>({id:row.actor,organizationId:row.organization,sessionVersion:row.session})
 
 // Dedicated server; no Next.js MCP route, production wiring or model requests.
-export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[],cookieKeys,jwks,store,analytics,trustedProxySecret}){
+export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/** @type {any[]} */([]),cookieKeys,jwks,store,analytics,trustedProxySecret,pathPrefix='',ingressGuard}){
   const app=express();app.disable('x-powered-by')
   if(!enabled){app.use((_req,res)=>res.sendStatus(404));return {app}}
   const base=new URL(issuer)
-  if(base.origin!==issuer||base.username||base.password||!(base.protocol==='https:'||(syntheticHttp&&base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname))))throw new Error('Canonical HTTPS issuer required')
-  if(base.protocol==='https:'&&(!trustedProxySecret||trustedProxySecret.length<32))throw new Error('Explicit trusted loopback proxy required for HTTPS issuer')
+  if(!['','/api/legalhub'].includes(pathPrefix)||base.origin+pathPrefix!==issuer||base.username||base.password||!(base.protocol==='https:'||(syntheticHttp&&base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname))))throw new Error('Canonical HTTPS issuer required')
+  const origin=base.origin
+  if(base.protocol==='https:'&&(!trustedProxySecret||trustedProxySecret.length<32)&&typeof ingressGuard!=='function')throw new Error('Explicit trusted ingress required for HTTPS issuer')
   if(!Array.isArray(cookieKeys)||!cookieKeys.length||cookieKeys.some(key=>typeof key!=='string'||key.length<32)||!jwks?.keys?.length)throw new Error('Persistent signing and cookie keys required')
   if(!clients.length||clients.some(c=>!c.client_id||!c.redirect_uris?.length||c.redirect_uris.some(uri=>{const u=new URL(uri);return u.protocol!=='https:'&&!(syntheticHttp&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname))})))throw new Error('Exact preregistered clients required')
   const resource=issuer+'/mcp',scope='analytics:read'
@@ -26,7 +27,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
     // oidc-provider adds a hash for its own account-switch form script when a
     // script-src directive exists. Arbitrary inline scripts remain forbidden.
     res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':req.path.startsWith('/oauth/')?'same-origin':'no-referrer','Content-Security-Policy':`default-src 'none'; script-src 'none'; form-action 'self' ${callbackOrigins}; frame-ancestors 'none'; base-uri 'none'`})
-    if(req.headers.host!==base.host||req.headers.origin&&req.headers.origin!==issuer)return res.sendStatus(403)
+    if(req.headers.host!==base.host||req.headers.origin&&req.headers.origin!==origin)return res.sendStatus(403)
+    if(ingressGuard&&!ingressGuard(req))return res.sendStatus(403)
     if(trustedProxySecret&&(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!safeEqual(req.headers['x-legalhub-proxy'],trustedProxySecret)||req.headers['x-forwarded-proto']!=='https'||req.headers['x-forwarded-host']!==base.host))return res.sendStatus(403)
     try{await store.quota('ingress:'+issuer+':'+req.socket.remoteAddress,240);next()}catch(error){res.status(error.status===429?429:503).json({error:'REQUEST_UNAVAILABLE'})}
   })
@@ -54,7 +56,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
     revokeGrantPolicy:()=>true,
     loadExistingGrant:ctx=>ctx.oidc.result?.consent?.grantId?provider.Grant.find(ctx.oidc.result.consent.grantId):undefined,
     findAccount:async(_ctx,id)=>{try{await live(id);return {accountId:id,claims:async()=>({sub:id})}}catch(error){if([401,403].includes(error.status))return undefined;throw error}},
-    interactions:{url:(_ctx,interaction)=>'/consent/'+interaction.uid},
+    interactions:{url:(_ctx,interaction)=>pathPrefix+'/consent/'+interaction.uid},
     routes:{authorization:'/oauth/authorize',token:'/oauth/token',revocation:'/oauth/revoke',end_session:'/oauth/logout',end_session_confirm:'/oauth/logout/confirm'},
     renderError:(ctx,_out,error)=>{ctx.status=error.statusCode||400;ctx.type='text';ctx.body='OAuth request rejected'},
   })
@@ -62,7 +64,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
   provider.on('server_error',()=>{})
   provider.on('error',()=>{})
   // Forwarded headers are trusted only after the loopback + secret guard above.
-  provider.proxy=Boolean(trustedProxySecret)
+  provider.proxy=Boolean(trustedProxySecret||ingressGuard)
   async function live(id,tx){
     const row=await store.connection(id,tx)
     if(!row||row.revoked||!await store.enabled(row.organization,tx))throw new AnalyticsError(401,'INVALID_TOKEN')
@@ -95,9 +97,9 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
     res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
     const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection for up to one hour without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
     res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p><p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
-  }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent('/consent/'+req.params.uid));next(error)}})
+  }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent(pathPrefix+'/consent/'+req.params.uid));next(error)}})
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
-    if(req.headers.origin!==issuer)throw new AnalyticsError(403,'CSRF_REJECTED')
+    if(req.headers.origin!==origin)throw new AnalyticsError(403,'CSRF_REJECTED')
     const principal=await session(req),details=await provider.interactionDetails(req,res),pending=await consentAdapter.find(details.uid)
     if(details.uid!==req.params.uid||!pending||pending.consumed||!safeEqual(req.body.csrf,pending.csrf)||JSON.stringify(pending.principal)!==JSON.stringify(principal)||details.params.resource!==resource)throw new AnalyticsError(403,'CSRF_REJECTED')
     await consentAdapter.consume(details.uid)
@@ -136,7 +138,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=[
   }catch(error){if(error.status===401||error.status===403)return challenge(res);next(error)}})
   app.use(provider.callback())
   app.use((error,_req,res,_next)=>{if(!res.headersSent)res.status(error instanceof AnalyticsError?error.status:503).json({error:error instanceof AnalyticsError?error.code:'REQUEST_UNAVAILABLE'})})
-  return {app,provider,session,resource}
+  const entry=pathPrefix?express().use(pathPrefix,app):app
+  return {app:entry,provider,session,resource}
 }
 import { createHash } from 'node:crypto'
 const storeHash=value=>createHash('sha256').update(value).digest('hex')

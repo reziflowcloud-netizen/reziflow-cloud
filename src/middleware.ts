@@ -50,6 +50,9 @@ const PUBLIC_PREFIXES = ['/assets', '/api/webhooks/leads', '/api/webhooks/meta/l
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  // Protocol endpoints authenticate in the isolated MCP/OAuth handler. They do
+  // not accept CRM bearer-session substitutes; settings keep normal CRM guards.
+  if(pathname==='/api/legalhub'||pathname.startsWith('/api/legalhub/')||pathname==='/.well-known/oauth-authorization-server/api/legalhub'||pathname==='/.well-known/oauth-protected-resource/api/legalhub/mcp')return NextResponse.next()
   if (shouldEnforceSameOrigin(pathname, request.method) && !isSameOriginRequest(request)) {
     return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 })
   }

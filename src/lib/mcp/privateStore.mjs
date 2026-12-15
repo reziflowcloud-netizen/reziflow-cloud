@@ -5,8 +5,8 @@ import { errors as oauthErrors } from 'oidc-provider'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
 export class McpPrivateStore {
-  constructor(db,key){
-    this.db=db;this.key=Buffer.from(key,'base64')
+  constructor(db,key,{requireConsent=false}={}){
+    this.db=db;this.key=Buffer.from(key,'base64');this.requireConsent=requireConsent
     if(this.key.length!==32)throw new Error('MCP_PRIVATE_KEY must be 32 random bytes, base64 encoded')
   }
   seal(value){const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',this.key,iv);const body=Buffer.concat([cipher.update(JSON.stringify(value),'utf8'),cipher.final()]);return Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64')}
@@ -39,22 +39,24 @@ export class McpPrivateStore {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${org},1))`
     return fn(tx)
   },{timeout:10000,maxWait:500})}
-  async enabled(org,tx=this.db){const [row]=await tx.$queryRaw`SELECT enabled FROM mcp_private."Organization" WHERE organization=${org}`;return row?.enabled===true}
-  async configure(principal,enabled){return this.locked(principal.organizationId,async tx=>{
+  async enabled(org,tx=this.db){const [row]=await tx.$queryRaw`SELECT enabled,consent_actor,consent_version,consent_reference FROM mcp_private."Organization" WHERE organization=${org}`;return row?.enabled===true&&(!this.requireConsent||Boolean(row.consent_actor>0&&row.consent_version==='aggregate-v1'&&row.consent_reference))}
+  /** @param {any} principal @param {boolean} enabled @param {{version:string,reference:string}|null} [consent] */
+  async configure(principal,enabled,consent=null){return this.locked(principal.organizationId,async tx=>{
     await tx.$executeRaw`INSERT INTO mcp_private."Organization" (organization,enabled) VALUES (${principal.organizationId},${enabled}) ON CONFLICT(organization) DO UPDATE SET enabled=excluded.enabled`
+    if(enabled&&consent)await tx.$executeRaw`UPDATE mcp_private."Organization" SET consent_actor=${principal.id},consent_version=${consent.version},consent_reference=${consent.reference},consent_at=statement_timestamp() WHERE organization=${principal.organizationId}`
     if(!enabled)await tx.$executeRaw`UPDATE mcp_private."Connection" SET revoked=true WHERE organization=${principal.organizationId}`
   })}
   async connect(principal,client){return this.locked(principal.organizationId,async tx=>{
     if(!await this.enabled(principal.organizationId,tx))throw new AnalyticsError(403,'INTEGRATION_DISABLED')
-    const [active]=await tx.$queryRaw`SELECT count(*)::int AS n FROM mcp_private."Connection" WHERE organization=${principal.organizationId} AND actor=${principal.id} AND revoked=false`
+    const [active]=await tx.$queryRaw`SELECT count(*)::int AS n FROM mcp_private."Connection" WHERE organization=${principal.organizationId} AND actor=${principal.id} AND revoked=false AND expires>statement_timestamp()`
     if(active.n>=20)throw new AnalyticsError(429,'CONNECTION_LIMIT')
     const id=randomUUID()
     await tx.$executeRaw`INSERT INTO mcp_private."Connection" (id,organization,actor,session,client,revoked) VALUES (${id},${principal.organizationId},${principal.id},${principal.sessionVersion},${client},false)`
     return id
   })}
-  async connection(id,tx=this.db){const [row]=await tx.$queryRaw`SELECT id,organization,actor,session,client,revoked FROM mcp_private."Connection" WHERE id=${id}`;return row}
+  async connection(id,tx=this.db){const [row]=await tx.$queryRaw`SELECT id,organization,actor,session,client,revoked FROM mcp_private."Connection" WHERE id=${id} AND expires>statement_timestamp()`;return row}
   async revoke(principal,id){return this.locked(principal.organizationId,async tx=>{await tx.$executeRaw`UPDATE mcp_private."Connection" SET revoked=true WHERE id=${id} AND organization=${principal.organizationId} AND actor=${principal.id}`})}
-  async list(principal){return this.db.$queryRaw`SELECT id,client,revoked,created FROM mcp_private."Connection" WHERE organization=${principal.organizationId} AND actor=${principal.id} ORDER BY created DESC LIMIT 50`}
+  async list(principal){return this.db.$queryRaw`SELECT id,client,revoked,created,expires FROM mcp_private."Connection" WHERE organization=${principal.organizationId} AND actor=${principal.id} ORDER BY created DESC LIMIT 50`}
   async quota(scope,limit){const rows=await this.db.$queryRaw`INSERT INTO mcp_private."Quota" (scope,minute,count) VALUES (${hash(scope)},date_trunc('minute',statement_timestamp()),1) ON CONFLICT(scope,minute) DO UPDATE SET count="Quota".count+1 WHERE "Quota".count<${limit} RETURNING count`;if(!rows.length)throw new AnalyticsError(429,'RATE_LIMITED')}
   async journal(connection,tool,outcome){await this.db.$executeRaw`INSERT INTO mcp_private."Journal" (connection,tool,outcome) VALUES (${hash(connection)},${tool},${outcome})`}
 }
