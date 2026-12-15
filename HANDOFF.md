@@ -29,8 +29,8 @@ private store/key/backup/staging and explicit pilot consent remain gates.
   resource/PKCE/revocation, immutable pins, no preview/Production fallback.
   New hosted built-Next SDK QA PASS A10/B5, restart, grants/pins/isolation/revoke;
   this is not another vendor trial. Exact latest CI is on the Draft PR.
-- Draft36 atomic deletion: `9cdaf913e8f5dc33214f464d1ffbc28522b5b0ad`,
-  CI49579369471/49579369392 PASS, actual restricted PostgreSQL11/11. Client/
+- Draft36 atomic deletion: `c8ffe636096c4316061a0c25244164ad4cf27a44`,
+  Initial CI49579369471/49579369392 PASS; final Next16-compatible CI on PR. Actual restricted PostgreSQL11/11. Client/
   Case/Organization and individual document/comment attachments enqueue encrypted
   cleanup atomically; web never removes files inline. Separate worker/RLS profile;
   no direct history DELETE or blanket outbox grants. Existing FK history policy
