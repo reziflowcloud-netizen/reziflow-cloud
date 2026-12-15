@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
-import { queueDocumentCleanup,processDocumentCleanup } from '@/lib/documentCleanup'
+import { queueDocumentCleanup,queuedDocumentCleanup } from '@/lib/documentCleanup'
 import { attachOrganizationUsageStats, isSystemAdmin, organizationInclude } from '@/lib/organizationProvisioning'
 import { normalizeEmail } from '@/lib/identity'
 import { hasOrganizationEditCredentialFields } from '@/lib/adminPasswordReset'
@@ -163,7 +163,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
         await tx.caseCustomDate.deleteMany({ where: { caseId: { in: caseIds } } })
         await tx.docUpdate.deleteMany({ where: { caseId: { in: caseIds } } })
         await tx.caseDocument.deleteMany({ where: { caseId: { in: caseIds } } })
-        await tx.statusHistory.deleteMany({ where: { caseId: { in: caseIds } } })
+        // History keeps its existing parent-delete cascade policy; no direct DELETE.
         await tx.comment.deleteMany({ where: { caseId: { in: caseIds } } })
         await tx.document.deleteMany({ where: { caseId: { in: caseIds } } })
         await tx.payment.deleteMany({ where: { caseId: { in: caseIds } } })
@@ -200,7 +200,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
 
       if (leadIds.length) {
         await tx.leadPhone.deleteMany({ where: { organizationId: params.id } })
-        await tx.leadContactHistory.deleteMany({ where: { organizationId: params.id } })
+        // Existing Lead/Organization FK cascades retain the same deletion result.
         await tx.leadMessage.deleteMany({ where: { organizationId: params.id } })
         await tx.leadWebhookLog.deleteMany({ where: { organizationId: params.id } })
         await tx.lead.deleteMany({ where: { id: { in: leadIds } } })
@@ -236,7 +236,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
       return {id:organization.id,name:organization.name,cleanupJobs}
     },{timeout:60000,maxWait:1000})
     if('error' in outcome)return NextResponse.json({error:outcome.error},{status:outcome.status})
-    const fileCleanup=await processDocumentCleanup(prisma,outcome.cleanupJobs)
+    const fileCleanup=queuedDocumentCleanup(outcome.cleanupJobs)
     return NextResponse.json({success:true,id:outcome.id,name:outcome.name,fileCleanup})
   }catch{return NextResponse.json({error:'ORGANIZATION_DELETE_FAILED'},{status:500})}
 }

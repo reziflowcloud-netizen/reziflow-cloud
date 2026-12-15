@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { entityWrite, entityWriteError, EntityWriteError, writeEntityCustomFields } from '@/lib/entityWrite'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
-import { queueDocumentCleanup,processDocumentCleanup } from '@/lib/documentCleanup'
+import { queueDocumentCleanup,queuedDocumentCleanup } from '@/lib/documentCleanup'
 import { normalizePhones, phonesWithLegacy, primaryPhone } from '@/lib/phones'
 import { DataAccessScope, caseWhereForScope, clientWhereForScope, getDataAccessScope } from '@/lib/apiScope'
 
@@ -353,7 +353,8 @@ export async function DELETE(_: NextRequest, { params }: { params: { id: string 
 
       await tx.payment.deleteMany({ where: { caseId: { in: caseIds } } })
       await tx.comment.deleteMany({ where: { caseId: { in: caseIds } } })
-      await tx.statusHistory.deleteMany({ where: { caseId: { in: caseIds } } })
+      // Existing Case FK cascade removes history only when its parent is deleted.
+      // Keep direct history UPDATE/DELETE unavailable to the runtime role.
       await tx.document.deleteMany({ where: { caseId: { in: caseIds } } })
       await tx.caseCustomDate.deleteMany({ where: { caseId: { in: caseIds } } })
       await tx.docUpdate.deleteMany({ where: { caseId: { in: caseIds } } })
@@ -376,7 +377,7 @@ export async function DELETE(_: NextRequest, { params }: { params: { id: string 
     return {cleanupJobs}
     },{timeout:30000,maxWait:1000})
     if(!outcome)return NextResponse.json({error:'Not found'},{status:404})
-    const fileCleanup=await processDocumentCleanup(prisma,outcome.cleanupJobs)
+    const fileCleanup=queuedDocumentCleanup(outcome.cleanupJobs)
     return NextResponse.json({ success: true, deletedCloudinaryFiles:fileCleanup.deletedCloudinaryFiles,fileCleanup })
   } catch (e: any) {
     return NextResponse.json({ error: 'CLIENT_DELETE_FAILED' }, { status: 500 })

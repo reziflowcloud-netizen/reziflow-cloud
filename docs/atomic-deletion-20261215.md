@@ -1,5 +1,10 @@
 # Atomic deletion preparation — 2026-12-15
 
+Historical first revision. The current [role/outbox readiness update](atomic-deletion-readiness-20261215.md)
+supersedes inline cleanup and the history-permission blocker below. Existing FK
+cascades now replace redundant direct history deletes, web is enqueue-only and
+the reviewed separate worker profile passes actual restricted-login tests10/10.
+
 Independent Draft from released main3bfbb18f0af614d6849667308f046679eb95000e.
 No merge, Production deployment/migration, role/grant/environment change or
 Maintenance Runner execution is authorized or performed.

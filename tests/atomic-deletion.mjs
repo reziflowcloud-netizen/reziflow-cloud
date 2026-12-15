@@ -10,9 +10,15 @@ assert.equal(target.hostname,'127.0.0.1');assert.ok(target.port&&target.port!=='
 const db=new PrismaClient({datasourceUrl:target.href}),role='lh_deletion_qa_'+randomUUID().replaceAll('-','')
 const profile=JSON.parse(readFileSync(new URL('./fixtures/runtime-role-profile.json',import.meta.url),'utf8'))
 process.env.DOCUMENT_CLEANUP_ENCRYPTION_KEY=randomBytes(32).toString('base64')
-let limited
-test.after(async()=>{await limited?.$disconnect();await db.$executeRawUnsafe(`DROP OWNED BY "${role}"`);await db.$executeRawUnsafe(`DROP ROLE "${role}"`);await db.$disconnect()})
+let limited,worker,workerRole
+test.after(async()=>{await limited?.$disconnect();await worker?.$disconnect();for(const name of ['cleanup_runtime_enqueue','cleanup_worker_select','cleanup_worker_update'])await db.$executeRawUnsafe('DROP POLICY IF EXISTS '+name+' ON public."DocumentCleanupJob"');if(workerRole){await db.$executeRawUnsafe(`DROP OWNED BY "${workerRole}"`);await db.$executeRawUnsafe(`DROP ROLE "${workerRole}"`)}await db.$executeRawUnsafe(`DROP OWNED BY "${role}"`);await db.$executeRawUnsafe(`DROP ROLE "${role}"`);await db.$disconnect()})
 test('real PostgreSQL atomic deletion, existing restricted grants and post-commit file cleanup',async t=>{
+  const [rls]=await db.$queryRaw`SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='public."DocumentCleanupJob"'::regclass`
+  assert.equal(rls.relrowsecurity,true);assert.equal(rls.relforcerowsecurity,true)
+  for(const name of ['anon','authenticated','service_role']){
+    const [present]=await db.$queryRaw`SELECT 1 FROM pg_roles WHERE rolname=${name}`
+    if(present){const [rights]=await db.$queryRaw`SELECT has_table_privilege(${name},'public."DocumentCleanupJob"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') AS accessible`;assert.equal(rights.accessible,false,'Managed Data API defaults must not expose outbox')}
+  }
   await db.$executeRawUnsafe(`CREATE ROLE "${role}" LOGIN PASSWORD 'synthetic-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
   await db.$executeRawUnsafe(`GRANT CONNECT ON DATABASE deletion_qa TO "${role}"`);await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${role}"`)
   for(const name of profile.crud)await db.$executeRawUnsafe(`GRANT SELECT,INSERT,UPDATE,DELETE ON public."${name}" TO "${role}"`)
@@ -37,16 +43,17 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
     return {client,item,doc,task}
   }
   const snapshot=async x=>Promise.all([db.client.count({where:{id:x.client.id}}),db.case.count({where:{id:x.item.id}}),db.payment.count({where:{caseId:x.item.id}}),db.statusHistory.count({where:{caseId:x.item.id}}),db.comment.count({where:{caseId:x.item.id}}),db.caseDocument.count({where:{caseId:x.item.id}})])
-  await t.test('restricted Client DELETE failure rolls back every child, with no external effect',async()=>{
-    const x=await fixture(),before=await snapshot(x),response=await restricted('clients/[id]',{method:'DELETE',params:{id:x.client.id}})
-    assert.equal(response.status,500);assert.deepEqual(await snapshot(x),before);assert.equal(effects,0)
+  await t.test('restricted Client deletion uses existing parent cascades without history DELETE rights',async()=>{
+    const x=await fixture(),response=await restricted('clients/[id]',{method:'DELETE',params:{id:x.client.id}})
+    assert.equal(response.status,200);assert.deepEqual(await snapshot(x),[0,0,0,0,0,0]);assert.equal(effects,0)
     await assert.rejects(limited.$executeRawUnsafe('DELETE FROM "StatusHistory" WHERE false'),error=>error.meta?.code==='42501')
   })
   await t.test('success commits all DB changes before cleanup; failures are durable and encrypted',async()=>{
     const x=await fixture(a.id,{file:true});onRemove=async()=>{assert.equal(await db.case.count({where:{id:x.item.id}}),0);assert.equal(await db.client.count({where:{id:x.client.id}}),0);throw Error('SECRET_PROVIDER_ERROR')}
     const response=await admin('clients/[id]',{method:'DELETE',params:{id:x.client.id}})
-    assert.equal(response.status,200);assert.equal(response.body.fileCleanup.status,'pending');assert.deepEqual(await snapshot(x),[0,0,0,0,0,0])
+    assert.equal(response.status,200);assert.equal(response.body.fileCleanup.status,'pending');assert.deepEqual(await snapshot(x),[0,0,0,0,0,0]);assert.equal(effects,0,'web runtime must never process files inline')
     const jobs=await db.documentCleanupJob.findMany({where:{organizationId:a.id,status:'pending'}});assert.equal(jobs.length,1);assert.ok(!jobs[0].encryptedPayload.includes(x.doc.publicId));assert.ok(!JSON.stringify(response.body).includes('SECRET'))
+    const failed=await admin.module('src/lib/documentCleanup').processDocumentCleanup(db,[jobs[0].id]);assert.equal(failed.pending,1)
     await db.documentCleanupJob.update({where:{id:jobs[0].id},data:{notBefore:new Date(0)}})
     const result=await admin.module('src/lib/documentCleanup').processDocumentCleanup(db,[jobs[0].id],async()=>true)
     assert.equal(result.completed,1);assert.equal((await db.documentCleanupJob.findUnique({where:{id:jobs[0].id}})).encryptedPayload,'')
@@ -71,7 +78,7 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
     assert.equal((await removing).status,500);assert.deepEqual(await snapshot(x),before);assert.equal(effects,count)
   })
   await t.test('Organization refuses a foreign Case pointing to its Client before any cascade',async()=>{
-    const org=await organization(),x=await fixture(org.id),before=await snapshot(x),count=effects
+    const org=await organization(),x=await fixture(org.id,{file:true}),before=await snapshot(x),count=effects
     await db.case.update({where:{id:x.item.id},data:{organizationId:b.id}})
     assert.equal((await admin('organizations/[id]',{method:'DELETE',params:{id:org.id}})).status,500)
     assert.deepEqual(await snapshot(x),before);assert.equal(await db.organization.count({where:{id:org.id}}),1);assert.equal(effects,count)
@@ -101,12 +108,51 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
     const org=await organization(),x=await fixture(org.id),before=await snapshot(x),count=effects
     assert.equal((await restricted('organizations/[id]',{method:'DELETE',params:{id:org.id}})).status,500);assert.deepEqual(await snapshot(x),before);assert.equal(effects,count)
     const remote=await fixture(org.id,{file:true});onRemove=async()=>{assert.equal(await db.organization.count({where:{id:org.id}}),0);return true}
-    const response=await admin('organizations/[id]',{method:'DELETE',params:{id:org.id}});assert.equal(response.status,200);assert.equal(response.body.fileCleanup.status,'complete');assert.equal(await db.case.count({where:{id:remote.item.id}}),0)
+    const response=await admin('organizations/[id]',{method:'DELETE',params:{id:org.id}});assert.equal(response.status,200);assert.equal(response.body.fileCleanup.status,'pending');assert.equal(await db.case.count({where:{id:remote.item.id}}),0)
+    const jobs=await db.documentCleanupJob.findMany({where:{organizationId:org.id}})
+    assert.equal((await admin.module('src/lib/documentCleanup').processDocumentCleanup(db,jobs.map(x=>x.id))).pending,0)
   })
   await t.test('outbox rights are not broadened; permission refusal preserves parent and files',async()=>{
     const x=await fixture(a.id,{file:true}),before=await snapshot(x),count=effects
     const response=await restricted('cases/[id]',{method:'DELETE',params:{id:x.item.id}});assert.equal(response.status,500);assert.deepEqual(await snapshot(x),before);assert.equal(effects,count)
     await assert.rejects(limited.$queryRawUnsafe('SELECT * FROM "DocumentCleanupJob"'),error=>error.meta?.code==='42501')
   })
-  console.log('ATOMIC_DELETE_QA_COMPLETED real restricted login; no Production; no grants widened; post-commit external mocks only')
+  await t.test('reviewed enqueue-only web RLS and separate cleanup worker succeed without history grants',async()=>{
+    workerRole='lh_cleanup_qa_'+randomUUID().replaceAll('-','')
+    await db.$executeRawUnsafe(`CREATE ROLE "${workerRole}" LOGIN PASSWORD 'synthetic-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
+    await db.$executeRawUnsafe(`GRANT CONNECT ON DATABASE deletion_qa TO "${workerRole}"`)
+    await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${workerRole}"`)
+    // Exactly the reviewed profile, rendered only with generated safe identifiers.
+    const sql=readFileSync(new URL('../scripts/security/cleanup-role-profile.sql',import.meta.url),'utf8')
+      .replaceAll(':"runtime_role"','"'+role+'"').replaceAll(':"worker_role"','"'+workerRole+'"')
+      .replace(/^\s*--.*$/gm,'')
+    for(const statement of sql.split(';').map(x=>x.trim()).filter(Boolean))await db.$executeRawUnsafe(statement)
+    const workerUrl=new URL(target);workerUrl.username=workerRole;workerUrl.password='synthetic-only';worker=new PrismaClient({datasourceUrl:workerUrl.href})
+    assert.equal((await worker.$queryRaw`SELECT current_user AS role`)[0].role,workerRole)
+    const guarded=admin.module('src/lib/documentCleanupWorker')
+    await assert.rejects(guarded.assertCleanupWorker(db,workerRole),/CLEANUP_WORKER_ROLE_REFUSED/)
+    for(const query of ['SELECT * FROM "Case"','SELECT * FROM "User"','SELECT * FROM "_prisma_migrations"','DELETE FROM "DocumentCleanupJob" WHERE false','INSERT INTO "DocumentCleanupJob" (id) VALUES (\'forbidden\')'])await assert.rejects(worker.$executeRawUnsafe(query),e=>e.meta?.code==='42501')
+    await assert.rejects(limited.$queryRawUnsafe('SELECT "encryptedPayload" FROM "DocumentCleanupJob"'),e=>e.meta?.code==='42501')
+    await assert.rejects(limited.$executeRawUnsafe('DELETE FROM "StatusHistory" WHERE false'),e=>e.meta?.code==='42501')
+    await assert.rejects(limited.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT set_config('legalhub.cleanup_organization',${a.id},true)`
+      await tx.$executeRaw`INSERT INTO "DocumentCleanupJob" (id,"organizationId","encryptedPayload","updatedAt") VALUES (${randomUUID()},${b.id},'forbidden',now())`
+    }),e=>e.meta?.code==='42501')
+    const x=await fixture(a.id,{file:true}),count=effects
+    const response=await restricted('cases/[id]',{method:'DELETE',params:{id:x.item.id}})
+    assert.equal(response.status,200);assert.equal(response.body.fileCleanup.status,'pending');assert.equal(effects,count)
+    assert.equal(await db.case.count({where:{id:x.item.id}}),0)
+    onRemove=async()=>{assert.equal(await db.case.count({where:{id:x.item.id}}),0);return true}
+    const completed=await guarded.runDocumentCleanupBatch(worker,workerRole)
+    assert.equal(completed.completed,1);assert.equal(completed.pending,0);assert.equal(effects,count+1)
+    const jobs=await worker.documentCleanupJob.findMany({where:{organizationId:a.id,status:'done'}})
+    assert.ok(jobs.length);assert.ok(jobs.every(x=>x.encryptedPayload===''))
+    await assert.rejects(worker.documentCleanupJob.updateMany({data:{organizationId:b.id}}),e=>e.meta?.code==='42501'||e.code==='P2010'||e.code==='P2004'||/permission denied/i.test(e.message))
+    const org=await organization(),y=await fixture(org.id,{file:true})
+    const deleted=await restricted('organizations/[id]',{method:'DELETE',params:{id:org.id}})
+    assert.equal(deleted.status,200);assert.equal(await db.organization.count({where:{id:org.id}}),0)
+    onRemove=async()=>{assert.equal(await db.case.count({where:{id:y.item.id}}),0);return true}
+    assert.equal((await guarded.runDocumentCleanupBatch(worker,workerRole)).completed,1)
+  })
+  console.log('ATOMIC_DELETE_QA_COMPLETED real restricted logins; original history cascades; explicit reviewed INSERT-only outbox profile; separate worker; no Production')
 })

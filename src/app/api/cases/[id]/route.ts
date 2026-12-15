@@ -5,7 +5,7 @@ import type { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
-import { queueDocumentCleanup,processDocumentCleanup } from '@/lib/documentCleanup'
+import { queueDocumentCleanup,queuedDocumentCleanup } from '@/lib/documentCleanup'
 import { caseWhereForScope, getDataAccessScope } from '@/lib/apiScope'
 import { resolveUserIdForEmployee } from '@/lib/employeeSync'
 import { shouldRetirePersonalAppearTask } from '@/lib/caseImportantDateTasks'
@@ -411,7 +411,7 @@ export async function DELETE(_: NextRequest, { params }: { params: { id: string 
       return {cleanupJobs,deletedTasks:deleted.count}
     },{timeout:30000,maxWait:1000})
     if('error' in outcome)return NextResponse.json({error:outcome.error},{status:outcome.status})
-    const fileCleanup=await processDocumentCleanup(prisma,outcome.cleanupJobs)
+    const fileCleanup=queuedDocumentCleanup(outcome.cleanupJobs)
     return NextResponse.json({success:true,deletedTasks:outcome.deletedTasks,deletedCloudinaryFiles:fileCleanup.deletedCloudinaryFiles,fileCleanup})
   }catch{return NextResponse.json({error:'CASE_DELETE_FAILED'},{status:500})}
 }

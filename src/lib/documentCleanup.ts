@@ -1,9 +1,9 @@
 import { createCipheriv,createDecipheriv,randomBytes,randomUUID } from 'node:crypto'
 import { unlink } from 'node:fs/promises'
 import type { Prisma,PrismaClient } from '@prisma/client'
-import { deleteCloudinaryResource } from './cloudinary'
-import { deleteDropboxFile,getDropboxSettings } from './dropbox'
-import { resolveLocalDocumentPath } from './documentSecurity'
+import { deleteCloudinaryResource } from './cloudinary.ts'
+import { deleteDropboxFile,getDropboxSettings } from './dropbox.ts'
+import { resolveLocalDocumentPath } from './documentSecurity.ts'
 
 type Target={kind:'cloudinary';id:string;resourceType:'raw'|'image';authenticated:boolean}|{kind:'dropbox';id:string;accessToken:string}|{kind:'local';id:string}
 type Document={publicId?:string|null;fileType?:string|null;storageProvider?:string|null;storageId?:string|null;storagePath?:string|null;dropboxStorageId?:string|null;dropboxPath?:string|null}
@@ -24,9 +24,17 @@ export async function queueDocumentCleanup(tx:Prisma.TransactionClient,organizat
   const unique=Array.from(new Map(targets.map(target=>[JSON.stringify(target),target])).values())
   if(!unique.length)return [] as string[]
   key() // Refuse BEFORE any file or DB deletion if encryption is unavailable.
+  // Transaction-local context is required by the reviewed INSERT-only RLS policy.
+  // It cannot leak to the next request through transaction pooling.
+  await tx.$queryRaw`SELECT set_config('legalhub.cleanup_organization',${organizationId},true)`
   const jobs=unique.map(target=>{const id=randomUUID();return {id,organizationId,encryptedPayload:seal(target,organizationId+':'+id)}})
   await tx.documentCleanupJob.createMany({data:jobs})
   return jobs.map(job=>job.id)
+}
+// Web runtime only enqueues. A separately authenticated, narrowly privileged
+// worker performs external cleanup; never fall back to the broad CRM login.
+export function queuedDocumentCleanup(jobIds:string[]){
+  return {completed:0,pending:jobIds.length,deletedCloudinaryFiles:0,status:jobIds.length?'pending':'complete'}
 }
 async function remove(target:Target){
   if(target.kind==='cloudinary')return deleteCloudinaryResource(target.id,{resourceType:target.resourceType,authenticated:target.authenticated})
