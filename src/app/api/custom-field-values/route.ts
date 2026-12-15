@@ -71,5 +71,5 @@ export async function PATCH(req: NextRequest) {
   const payload: any = { customFieldValues: values }
   if (Object.prototype.hasOwnProperty.call(body, 'expectedUpdatedAt')) payload.expectedUpdatedAt = body.expectedUpdatedAt
   const request = new NextRequest(req.url, { method: 'PATCH', headers: req.headers, body: JSON.stringify(payload) })
-  return (scope === 'case' ? patchCase : scope === 'lead' ? patchLead : patchClient)(request, { params: { id: recordId } })
+  return (scope === 'case' ? patchCase : scope === 'lead' ? patchLead : patchClient)(request, { params: Promise.resolve({ id: recordId }) })
 }
