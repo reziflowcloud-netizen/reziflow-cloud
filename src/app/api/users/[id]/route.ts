@@ -24,7 +24,7 @@ async function refreshUserCookie(updatedUser: any, currentUser: any) {
     organizationName: currentUser.organizationName || 'LegalHub',
     sessionVersion: updatedUser.sessionVersion,
   })
-  cookies().set('auth-token', token, {
+  ;(await cookies()).set('auth-token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -32,7 +32,8 @@ async function refreshUserCookie(updatedUser: any, currentUser: any) {
   })
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
@@ -85,7 +86,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!canManageUsers(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

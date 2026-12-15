@@ -7,7 +7,8 @@ import { getAuthenticatedCloudinaryDocumentUrl } from '@/lib/cloudinary'
 import { isApprovedCloudinaryUrl, resolveLocalDocumentPath } from '@/lib/documentSecurity'
 import { readFile } from 'fs/promises'
 
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 

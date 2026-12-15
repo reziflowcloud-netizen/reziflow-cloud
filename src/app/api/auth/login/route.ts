@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       sessionVersion: user.sessionVersion,
     })
 
-    const cookieStore = cookies()
+    const cookieStore = await cookies()
     cookieStore.set('auth-token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

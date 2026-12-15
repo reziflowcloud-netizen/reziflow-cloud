@@ -21,7 +21,7 @@ async function refreshUserCookie(updatedUser: any, currentUser: any) {
     organizationName: currentUser.organizationName || 'LegalHub',
     sessionVersion: updatedUser.sessionVersion,
   })
-  cookies().set('auth-token', token, {
+  ;(await cookies()).set('auth-token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -66,7 +66,8 @@ async function uploadAvatarToCloudinary(file: File, organizationId: string, user
   return data as { secure_url: string; public_id: string }
 }
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 

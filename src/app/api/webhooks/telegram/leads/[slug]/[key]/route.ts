@@ -10,7 +10,7 @@ import { resolveInboundLeadAssignment } from '@/lib/leadRouting'
 export const dynamic = 'force-dynamic'
 
 function compactText(value: string) {
-  return value.replace(/\s+/g, ' ').trim()
+  return value.replace(/\s+/g, ' ').trim();
 }
 
 function parseTelegramLeadText(text: string) {
@@ -62,7 +62,11 @@ export async function GET() {
   return NextResponse.json({ ok: true, message: 'ReziFlow Telegram lead webhook is active' })
 }
 
-export async function POST(request: NextRequest, { params }: { params: { slug: string, key: string } }) {
+export async function POST(
+  request: NextRequest,
+  props: { params: Promise<{ slug: string, key: string }> }
+) {
+  const params = await props.params;
   const body = await request.json().catch(() => ({}))
   const safePayload = sanitizeLeadWebhookPayload(body)
   const organization = await prisma.organization.findUnique({
