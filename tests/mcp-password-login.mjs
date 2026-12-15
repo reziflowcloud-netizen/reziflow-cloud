@@ -28,10 +28,13 @@ test('real CRM password login handler, secure cookies and live connection settin
     const wrong=await post('/api/auth/login',{email:user.email,password:'wrong'});assert.equal(wrong.status,401);assert.equal(wrong.headers.get('set-cookie'),null)
     const response=await post('/api/auth/login',{email:user.email,password});assert.equal(response.status,200)
     const header=response.headers.get('set-cookie');assert.match(header,/Secure/);assert.match(header,/HttpOnly/);assert.match(header,/SameSite=Lax/);assert.doesNotMatch(header,/Domain=/i)
-    const cookie=header.split(';')[0]
+    let cookie=header.split(';')[0]
     assert.equal((await post('/api/mcp-connections',{action:'configure',enabled:true})).status,403)
     assert.equal((await post('/api/mcp-connections',{action:'configure',enabled:true},cookie)).status,200)
     const status=await fetch(origin+'/api/mcp-connections',{headers:{Cookie:cookie}});assert.equal(status.status,200);assert.equal((await status.json()).enabled,true)
+    const logout=await post('/api/auth/logout',{},cookie);assert.equal(logout.status,200);assert.match(logout.headers.get('set-cookie'),/Max-Age=0/)
+    assert.equal((await fetch(origin+'/api/mcp-connections')).status,403)
+    const again=await post('/api/auth/login',{email:user.email,password});assert.equal(again.status,200);cookie=again.headers.get('set-cookie').split(';')[0]
     await db.user.update({where:{id:user.id},data:{sessionVersion:1}})
     assert.equal((await fetch(origin+'/api/mcp-connections',{headers:{Cookie:cookie}})).status,403)
     assert.equal((await fetch(origin+'/_next/image')).status,404)
