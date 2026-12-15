@@ -9,6 +9,7 @@ import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client
 import {databaseBinding,mcpHostingConfig,hostedDiscovery} from '../src/lib/mcp/hostingConfig.mjs'
 import {createAnalyticsService} from '../src/lib/analytics/service.ts'
 import {PostgresAnalyticsReleaseStore} from '../src/lib/analytics/releaseStore.ts'
+import {assertHostingRole} from '../src/lib/mcp/hostingRoles.ts'
 import {releaseDigest} from '../src/lib/analytics/releaseIdentity.ts'
 
 const target=new URL(process.env.ANALYTICS_QA_URL||'about:blank')
@@ -40,6 +41,14 @@ try{
   const publisherUrl=new URL(privateUrl);publisherUrl.username=publisherRole;publisher=new PrismaClient({datasourceUrl:publisherUrl.href})
   for(const sql of ['SELECT password FROM "User"','SELECT * FROM "Payment"','INSERT INTO "Lead" (id) VALUES (\'forbidden\')','CREATE TABLE public.forbidden (id int)'])await assert.rejects(reader.$executeRawUnsafe(sql),e=>e.meta?.code==='42501')
   for(const sql of ['UPDATE analytics_private."Release" SET payload=\'{}\' WHERE false','DELETE FROM analytics_private."Release" WHERE false','DELETE FROM mcp_private."Journal" WHERE false','SELECT * FROM mcp_private."ControlAudit"'])await assert.rejects(privateApp.$executeRawUnsafe(sql),e=>e.meta?.code==='42501')
+  await assertHostingRole(reader,readerRole,'crm')
+  await db.$executeRawUnsafe('GRANT SELECT(email) ON public."User" TO "'+readerRole+'"')
+  await assert.rejects(assertHostingRole(reader,readerRole,'crm'),/READ_ROLE_REQUIRED/)
+  await db.$executeRawUnsafe('REVOKE SELECT(email) ON public."User" FROM "'+readerRole+'"')
+  await assertHostingRole(reader,readerRole,'crm')
+  await ledger.$executeRawUnsafe('GRANT INSERT ON analytics_private."Release" TO "'+privateRole+'"')
+  await assert.rejects(assertHostingRole(privateApp,privateRole,'private'),/PRIVATE_ROLE_REFUSED/)
+  await ledger.$executeRawUnsafe('REVOKE INSERT ON analytics_private."Release" FROM "'+privateRole+'"')
   const owners=[]
   const hashes=new Map()
   for(const count of [10,5]){
