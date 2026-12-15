@@ -75,3 +75,7 @@ file deletion. No automatic rollback or credentials/roles have been changed.
 ## Final path review
 
 Single document DELETE and comment-attachment DELETE now use the same transaction, tenant/parent row lock and durable outbox. The document path preserves its local/Dropbox/Cloudinary cleanup behavior; the comment path preserves its existing Cloudinary-only cleanup policy. External storage is never called by these web handlers. An injected late CaseDocument DELETE refusal leaves both record and file intact and rolls back the queued work. Actual restricted PostgreSQL regression: 11/11 PASS. Cleanup keys must be canonical 32-byte base64. No history policy or grants widened.
+
+## Worker capability drift follow-up
+
+The runtime guard now checks every public CRM relation and column, forbidden outbox column updates, sequences, schema/database creation and executable public SECURITY DEFINER functions. An isolated real-role regression grants User.password SELECT, outbox organizationId UPDATE, Employee sequence USAGE or public CREATE one at a time: each is refused; restoring the exact profile succeeds. No reviewed grants are widened. CLI refuses verbose query-engine/debug logging and explicitly sets Prisma log[].11/11 PostgreSQL tests pass with these extra negative cases.
