@@ -1,5 +1,34 @@
 # Atomic deletion and role readiness — current revision
 
+December21 follow-up: the separate worker no longer infers local storage from its
+checkout/public directory. Local targets bind an explicit storage identity at
+enqueue; web and worker must validate DOCUMENT_CLEANUP_LOCAL_ROOT (absolute) and
+DOCUMENT_CLEANUP_LOCAL_STORAGE_ID against an operator-created storage marker.
+Wrong/missing storage proof refuses before DB deletion, or retains an already
+committed job for retry/manual review. ENOENT is success only after that proof;
+resolved parent paths cannot escape the root via symlinks. No legacy local-job
+fallback. This outbox has not been released, so no Production job migration.
+The marker is operator configuration on the actual persistent store, never a
+tracked/deployment asset or a file copied into a worker checkout to pass a guard.
+
+Actual restricted PostgreSQL regression now12/12: it enqueues/removes an actual
+synthetic file in an explicit temporary store, proves a wrong marker keeps both
+file and pending job, then completes on the correct root. An absent binding
+refuses atomically even for an absent file. Existing deletion/history policy and
+grant matrix unchanged. Both web/worker configuration must be reviewed together.
+
+Operating plan uses a separately approved bounded internal worker on an existing
+host with the required provider capabilities and exact pinned source, never CRM
+owner credentials. A scheduled invocation processes at most3 jobs; overlap and
+timeouts use the existing lease/retry/manual-review behavior. No public cleanup
+endpoint, new paid host or scheduler installed. Before release, prove the actual
+host/provider credentials and (if local files are in scope) the original persistent
+filesystem with a synthetic web-to-worker read/delete/restart rehearsal. A matching
+marker is a configuration check, not independent proof of a shared filesystem.
+Vercel ephemeral/read-only paths or a different checkout do not satisfy that gate.
+If the existing deployment has no suitable persistent store, local file cleanup
+remains refused; do not silently migrate files or change retention policy.
+
 No Production change. Draft36 stays independent from main; the Next security
 baseline must precede its release and the union is tested before approval.
 

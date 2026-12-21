@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomBytes,randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import {mkdtemp,writeFile,mkdir,readFile,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
 import { PrismaClient } from '@prisma/client'
 import { routeClient } from './route-client-qa.mjs'
 
@@ -10,7 +13,12 @@ assert.equal(target.hostname,'127.0.0.1');assert.ok(target.port&&target.port!=='
 const db=new PrismaClient({datasourceUrl:target.href}),role='lh_deletion_qa_'+randomUUID().replaceAll('-','')
 const profile=JSON.parse(readFileSync(new URL('./fixtures/runtime-role-profile.json',import.meta.url),'utf8'))
 process.env.DOCUMENT_CLEANUP_ENCRYPTION_KEY=randomBytes(32).toString('base64')
+const localStore=await mkdtemp(path.join(tmpdir(),'legalhub-outbox-local-'))
+process.env.DOCUMENT_CLEANUP_LOCAL_ROOT=localStore
+process.env.DOCUMENT_CLEANUP_LOCAL_STORAGE_ID=randomUUID()
+await writeFile(path.join(localStore,'.legalhub-cleanup-storage-id'),process.env.DOCUMENT_CLEANUP_LOCAL_STORAGE_ID)
 let limited,worker,workerRole
+test.after(async()=>{assert.ok(path.resolve(localStore).startsWith(path.resolve(tmpdir())+path.sep+'legalhub-outbox-local-'));await rm(localStore,{recursive:true,force:true})})
 test.after(async()=>{await limited?.$disconnect();await worker?.$disconnect();for(const name of ['cleanup_runtime_enqueue','cleanup_worker_select','cleanup_worker_update'])await db.$executeRawUnsafe('DROP POLICY IF EXISTS '+name+' ON public."DocumentCleanupJob"');if(workerRole){await db.$executeRawUnsafe(`DROP OWNED BY "${workerRole}"`);await db.$executeRawUnsafe(`DROP ROLE "${workerRole}"`)}await db.$executeRawUnsafe(`DROP OWNED BY "${role}"`);await db.$executeRawUnsafe(`DROP ROLE "${role}"`);await db.$disconnect()})
 test('real PostgreSQL atomic deletion, existing restricted grants and post-commit file cleanup',async t=>{
   const [rls]=await db.$queryRaw`SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='public."DocumentCleanupJob"'::regclass`
@@ -190,5 +198,35 @@ test('real PostgreSQL atomic deletion, existing restricted grants and post-commi
     onRemove=async()=>{assert.equal(await db.case.count({where:{id:y.item.id}}),0);return true}
     assert.equal((await guarded.runDocumentCleanupBatch(worker,workerRole)).completed,1)
   })
-  console.log('ATOMIC_DELETE_QA_COMPLETED real restricted logins; original history cascades; explicit reviewed INSERT-only outbox profile; separate worker; no Production')
+  await t.test('local worker proves the original store before treating a missing file as success',async()=>{
+    const root=await mkdtemp(path.join(tmpdir(),'legalhub-outbox-local-')),storage=randomUUID(),marker=path.join(root,'.legalhub-cleanup-storage-id')
+    const previousRoot=process.env.DOCUMENT_CLEANUP_LOCAL_ROOT,previousId=process.env.DOCUMENT_CLEANUP_LOCAL_STORAGE_ID
+    process.env.DOCUMENT_CLEANUP_LOCAL_ROOT=root;process.env.DOCUMENT_CLEANUP_LOCAL_STORAGE_ID=storage
+    try{
+      await mkdir(path.join(root,'uploads'));await writeFile(marker,storage)
+      const localFile=path.join(root,'uploads','synthetic.pdf');await writeFile(localFile,'synthetic-only')
+      const x=await fixture(a.id,{file:true});await db.caseDocument.update({where:{id:x.doc.id},data:{publicId:'local:uploads/synthetic.pdf',storageProvider:'local'}})
+      const response=await restricted('cases/[id]/documents/[docId]',{method:'DELETE',params:{id:x.item.id,docId:String(x.doc.id)}})
+      assert.equal(response.status,200);assert.equal(await db.caseDocument.count({where:{id:x.doc.id}}),0)
+      const job=await db.documentCleanupJob.findFirstOrThrow({where:{organizationId:a.id,status:'pending'},orderBy:{createdAt:'desc'}})
+      await writeFile(marker,'wrong-storage-identity')
+      const cleanup=admin.module('src/lib/documentCleanup')
+      assert.equal((await cleanup.processDocumentCleanup(worker,[job.id])).completed,0)
+      assert.equal(await readFile(localFile,'utf8'),'synthetic-only');assert.equal((await db.documentCleanupJob.findUniqueOrThrow({where:{id:job.id}})).status,'pending')
+      await writeFile(marker,storage);await db.documentCleanupJob.update({where:{id:job.id},data:{notBefore:new Date(0)}})
+      assert.equal((await cleanup.processDocumentCleanup(worker,[job.id])).completed,1)
+      await assert.rejects(readFile(localFile),e=>e.code==='ENOENT')
+      // Absent storage proof must refuse BEFORE DB deletion, even for an absent file.
+      const y=await fixture(a.id,{file:true});await db.caseDocument.update({where:{id:y.doc.id},data:{publicId:'local:uploads/missing.pdf',storageProvider:'local'}})
+      delete process.env.DOCUMENT_CLEANUP_LOCAL_STORAGE_ID
+      assert.equal((await restricted('cases/[id]/documents/[docId]',{method:'DELETE',params:{id:y.item.id,docId:String(y.doc.id)}})).status,500)
+      assert.equal(await db.caseDocument.count({where:{id:y.doc.id}}),1)
+    }finally{
+      if(previousRoot===undefined)delete process.env.DOCUMENT_CLEANUP_LOCAL_ROOT;else process.env.DOCUMENT_CLEANUP_LOCAL_ROOT=previousRoot
+      if(previousId===undefined)delete process.env.DOCUMENT_CLEANUP_LOCAL_STORAGE_ID;else process.env.DOCUMENT_CLEANUP_LOCAL_STORAGE_ID=previousId
+      assert.ok(path.resolve(root).startsWith(path.resolve(tmpdir())+path.sep+'legalhub-outbox-local-'))
+      await rm(root,{recursive:true,force:true})
+    }
+  })
+  console.log('ATOMIC_DELETE_QA_COMPLETED real restricted logins; original history cascades; explicit reviewed INSERT-only outbox profile; separate worker; bound local storage; no Production')
 })
