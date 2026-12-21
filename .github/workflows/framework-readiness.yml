@@ -1,7 +1,7 @@
 name: Framework security and actual CRM browser regression
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'codex/stripe-isolated-20261221']
     paths: ['tests/stripe-subscription-qa.mjs','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','.github/workflows/framework-readiness.yml']
 permissions:
   contents: read
