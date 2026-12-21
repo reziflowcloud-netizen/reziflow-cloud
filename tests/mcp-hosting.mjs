@@ -165,7 +165,37 @@ try{
     assert.equal(response.status,401,'Expected explicit bearer refusal')
     assert.equal((await response.json()).error,'invalid_token')
   }
-  const alsoClaude=await authorize(sessions[0],manifest.clients[1].client_id)
+  // OIDC account switching can return a browser continuation document instead
+  // of a 303. Exercise that document with the first client's existing cookies.
+  async function connectSecondProvider(ctx,client) {
+    const browser=await chromium.launch()
+    try {
+      const page=await browser.newPage({storageState:await ctx.storageState()})
+      page.setDefaultTimeout(12000)
+      const verifier=randomBytes(32).toString('base64url'),state=randomUUID()
+      const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,
+        scope:'openid analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),
+        code_challenge_method:'S256',state})
+      let returned
+      await page.route(callback+'?**',async route=>{
+        returned=new URL(route.request().url())
+        await route.fulfill({status:200,contentType:'text/html',body:'<h1>Local callback</h1>'})
+      })
+      await page.goto(issuer+'/oauth/authorize?'+params)
+      await page.getByRole('button',{name:'Allow analytics access',exact:true}).click()
+      await page.getByRole('heading',{name:'Local callback',exact:true}).waitFor()
+      assert.ok(returned?.searchParams.get('code'))
+      assert.equal(returned.searchParams.get('iss'),issuer)
+      assert.equal(returned.searchParams.get('state'),state)
+      const result=await ctx.post(issuer+'/oauth/token',{form:{grant_type:'authorization_code',
+        code:returned.searchParams.get('code'),code_verifier:verifier,redirect_uri:callback,client_id:client,resource}})
+      assert.equal(result.status(),200)
+      const grant=await result.json()
+      assert.ok(grant.access_token)
+      return grant
+    } finally { await browser.close() }
+  }
+  const alsoClaude=await connectSecondProvider(sessions[0],manifest.clients[1].client_id)
   assert.ok(alsoClaude.access_token!==tokens[0].access_token)
   const aRows=await grants(sessions[0]),bRows=await grants(sessions[1])
   assert.equal(aRows.length,2)
