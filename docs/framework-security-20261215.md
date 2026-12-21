@@ -11,7 +11,7 @@ Notification behavior/guards are unchanged. CI inspects real build traces and
 standalone output and rejects packaged .qa, secret env or maintenance files.
 
 Next14.2.35 is unsupported and its lockfile reports critical/high advisories.
-Prepared Next16.5.1 (current npm latest) with React/ReactDOM19.3.1, compatible
+Prepared Next16.5.3 (current npm latest on2026-12-21) with React/ReactDOM19.3.1, compatible
 React19 types and Node24 (existing Vercel runtime). Browserslist4.29.6,
 baseline-browser-mapping2.11.44, selector-parser6.1.6 and source-map-js1.3.0
 remove the reported related dependency findings. All are locked; npm audit after
@@ -35,16 +35,23 @@ for login. Existing release CI additionally exercises bulk atomicity, comments,
 MOS/checklists, restore/lock guards and54 theme/language/viewport combinations.
 Final exact-head workflow evidence is recorded on the Draft PR.
 
-Important release gate: the official team has announced a December15 security
-patch on16.5.x, with advisories to be published alongside it. At preparation time
-the published npm latest is16.5.1 and the patch is not yet available. Audit0 is
-not proof that an announced unpublished issue is fixed. Recheck the official
-release and npm/advisories immediately before approval; install and regression
-test the published patch before Production. Do not waive this gate or downgrade
-to the vulnerable old framework as the default application rollback target.
+December21 follow-up: the December15 security release is published in16.5.2;
+the current stable16.5.3 includes it and subsequent backports. The lockfile now
+pins16.5.3. The former unpublished-patch gate is closed by the actual dependency
+update, subject to the exact-head CI and separately approved release. Audit0 is
+supporting evidence rather than the patch proof. Default build output remains
+.next outside public; private-artifact/CA tracing is tested. No Server Actions,
+custom streaming GET producers or next/font imports were found in this CRM.
+The landing page uses next/image, so the image fixes remain applicable and are
+included rather than waived. Application handlers/layouts retain their own live
+authorization; middleware is not treated as the sole authorization boundary.
+No production exploitation probes were run. Recheck advisories before release;
+use this patched deployment as rollback baseline after approval.
 
 References:
 - [Official December notice](https://nextjs.org/blog/upcoming-nextjs-security-release-december-2026)
+- [Published December security release](https://nextjs.org/blog/december-2026-security-release)
+- [Stable16.5.3 backports](https://github.com/vercel/next.js/releases/tag/v16.5.3)
 - [Next support policy](https://nextjs.org/support-policy)
 - [Next16 migration](https://nextjs.org/docs/app/guides/upgrading/version-16)
 
