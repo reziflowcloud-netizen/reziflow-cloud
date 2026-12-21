@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {createHash,randomUUID} from 'node:crypto'
+import {randomUUID} from 'node:crypto'
 import {mkdirSync,readFileSync,rmSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {PrismaClient} from '@prisma/client'
 import {assertHostingRole} from '../src/lib/mcp/hostingRoles.ts'
+import {releaseDigest} from '../src/lib/analytics/releaseIdentity.ts'
 
 // Dedicated disposable fixtures only. Never accept a cloud host or default port.
 const base=new URL(process.env.ANALYTICS_QA_URL||'about:blank')
@@ -20,7 +21,6 @@ function invoke(name,url,args){
   const p=spawnSync(tool(name),args,{env,encoding:'utf8',timeout:30000,windowsHide:true})
   assert.equal(p.status,0,'Synthetic '+name+' must succeed; no connection details or tool output logged')
 }
-const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex')
 let source,target,restricted
 try{
   for(const name of names){
@@ -40,7 +40,7 @@ try{
   const pins=new Map()
   for(const [organization,leads] of [['synthetic-backup-A',10],['synthetic-backup-B',5]]){
     const payload={synthetic:true,organization,leads,asOf:'2026-12-01T00:00:00.000Z'}
-    pins.set(organization,digest(payload))
+    pins.set(organization,releaseDigest(organization,'2026-11',payload))
     await source.db.$executeRaw`INSERT INTO analytics_private."Release" (organization,month,payload) VALUES (${organization},'2026-11',${JSON.stringify(payload)}::jsonb)`
     await source.db.$executeRaw`INSERT INTO mcp_private."Organization" (organization,enabled,consent_actor,consent_version,consent_reference,consent_at) VALUES (${organization},true,1,'synthetic-only','backup-fixture',now())`
     await source.db.$executeRaw`INSERT INTO mcp_private."Connection" (id,organization,actor,session,client) VALUES (${organization},${organization},1,1,'synthetic-backup-client')`
@@ -60,8 +60,12 @@ try{
   })
   const rows=await target.db.$queryRaw`SELECT organization,payload FROM analytics_private."Release" ORDER BY organization`
   assert.equal(rows.length,2)
-  // PostgreSQL jsonb may reorder object keys; compare the canonical fixture fields.
-  for(const row of rows){const p=row.payload;assert.equal(digest({synthetic:p.synthetic,organization:p.organization,leads:p.leads,asOf:p.asOf}),pins.get(row.organization))}
+  // Use the actual serving/recovery canonical digest, including identity/month.
+  for(const row of rows){
+    assert.equal(releaseDigest(row.organization,'2026-11',row.payload),pins.get(row.organization))
+    assert.notEqual(releaseDigest('foreign-organization','2026-11',row.payload),pins.get(row.organization))
+    assert.notEqual(releaseDigest(row.organization,'2026-11',{...row.payload,leads:1}),pins.get(row.organization))
+  }
   const [state]=await target.db.$queryRaw`SELECT (SELECT count(*)::int FROM mcp_private."Organization" WHERE enabled) AS enabled,(SELECT count(*)::int FROM mcp_private."Connection" WHERE NOT revoked) AS live,(SELECT count(*)::int FROM mcp_private."Artifact") AS artifacts,(SELECT count(*)::int FROM mcp_private."Journal") AS audit`
   assert.deepEqual(state,{enabled:0,live:0,artifacts:0,audit:1})
   const runtimeUrl=new URL(target.url);runtimeUrl.username=roles[0];runtimeUrl.password='synthetic-only'

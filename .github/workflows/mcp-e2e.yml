@@ -6,6 +6,21 @@ on:
 permissions:
   contents: read
 jobs:
+  key-vault:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Current-user DPAPI, closed ACL, encrypted backup and repeat verification
+        shell: pwsh
+        run: |
+          pwsh -NoLogo -NoProfile -File scripts/mcp-key-vault.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoLogo -NoProfile -File scripts/mcp-key-vault.ps1 -VerifyOnly
+          exit $LASTEXITCODE
   mcp-oauth:
     runs-on: ubuntu-latest
     timeout-minutes: 12
