@@ -2,7 +2,7 @@ name: Notification regressions (synthetic PostgreSQL)
 on:
   pull_request:
     branches: [main]
-    paths: ['src/lib/notification*', 'src/lib/push*', 'src/app/api/notifications/**', 'tests/*notification*', 'tests/push*', '.github/workflows/notification-regressions.yml']
+    paths: ['package*.json', 'src/lib/notification*', 'src/lib/push*', 'src/app/api/notifications/**', 'tests/*notification*', 'tests/push*', '.github/workflows/notification-regressions.yml']
 permissions:
   contents: read
 jobs:
@@ -32,7 +32,10 @@ jobs:
       - run: npx prisma migrate deploy
         env:
           DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
-      - run: npm run test:notifications
+      - name: Run notification suites including database-backed scheduler and opt-in
+        run: |
+          npm run test:notifications
+          node --test --test-concurrency=1 tests/notification-{organization-opt-in,scheduled-phase3b,resume,general-rollout}.test.mjs
         env:
           DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa
           NOTIFICATIONS_TEST_DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/notifications_qa

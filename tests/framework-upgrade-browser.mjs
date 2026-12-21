@@ -16,6 +16,7 @@ try{
   orgs.push(a.id,b.id)
   const password=randomBytes(24).toString('base64url'),owner=await db.user.create({data:{organizationId:a.id,name:'Synthetic owner',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10),role:'owner'}})
   const foreign=await db.client.create({data:{organizationId:b.id,firstName:'Synthetic',lastName:'Foreign'}})
+  await db.client.create({data:{organizationId:a.id,firstName:'Synthetic',lastName:'Local'}})
   server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3119'],{env,stdio:'ignore',windowsHide:true})
   let ready=false
   for(let n=0;n<100;n++){try{if((await fetch(origin+'/login')).status===200){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200))}
@@ -32,8 +33,32 @@ try{
   const me=await context.request.get(origin+'/api/auth/me');assert.equal(me.status(),200)
   const cookies=await context.cookies(),cookie=cookies.find(x=>x.name==='auth-token')
   assert.ok(cookie?.httpOnly);assert.ok(cookie?.secure);assert.equal(cookie.sameSite,'Lax')
-  for(const path of ['/leads','/clients','/cases','/tasks','/settings/users']){
-    const r=await page.goto(origin+path);assert.equal(r.status(),200,path)
+  for (const width of [1440, 390, 360]) {
+    await page.setViewportSize({width, height: 844})
+    for (const path of ['/leads','/clients','/cases','/tasks','/settings/users']) {
+      if (width < 769 && path === '/settings/users') continue
+      const endpoint = path === '/settings/users' ? '/api/users' : '/api' + path
+      const [response, list] = await Promise.all([
+        page.goto(origin + path),
+        page.waitForResponse(r => new URL(r.url()).pathname === endpoint && r.request().method() === 'GET')
+      ])
+      assert.equal(response.status(), 200, path)
+      assert.equal(list.status(), 200, endpoint)
+      const records = await list.json()
+      const heading = page.locator(width < 769 ? 'h1:visible' : '.page-title:visible').first()
+      await heading.waitFor({state:'visible'})
+      assert.ok((await heading.innerText()).trim(), path)
+      if (path === '/clients') {
+        assert.ok(records.some(row => row.firstName === 'Synthetic' && row.lastName === 'Local'))
+        assert.ok(!records.some(row => row.id === foreign.id), 'Foreign client leaked into list')
+        await page.getByText('Synthetic Local', {exact:true}).filter({visible:true}).first().waitFor()
+        assert.equal(await page.getByText('Synthetic Foreign').count(), 0)
+      }
+      assert.equal(new URL(page.url()).pathname, path, 'Unexpected navigation')
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      assert.ok(overflow <= 1, path + ' at ' + width + ' overflows by ' + overflow)
+      console.log('CRM_PAGE_PASS', width, path)
+    }
   }
   const changed=await context.request.patch(origin+'/api/users/'+owner.id,{headers:{Origin:origin},data:{name:'Synthetic renamed'}})
   assert.equal(changed.status(),200,'Async cookies must refresh on actual profile write')
