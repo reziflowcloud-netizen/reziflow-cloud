@@ -100,6 +100,9 @@ try{
   const unlisted=await login({...other,password:secondPassword})
   assert.equal((await unlisted.get(origin+'/api/mcp-connections')).status(),403)
   assert.equal((await unlisted.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true,acknowledged:true}})).status(),403)
+  const otherSettings=await unlisted.get(origin+'/settings')
+  assert.equal(otherSettings.status(),200)
+  assert.ok(!(await otherSettings.text()).includes('/settings/ai-connections'))
   const sessions=[];const tokens=[]
   for(let i=0;i<owners.length;i++){
     const ctx=await login(owners[i]);sessions.push(ctx)
@@ -110,6 +113,9 @@ try{
     try {
       const page=await browser.newPage({storageState:await ctx.storageState(),viewport:{width:i?390:1440,height:840}})
       page.setDefaultTimeout(12000)
+      await page.goto(origin+'/settings')
+      const link=page.locator('a[href="/settings/ai-connections"]').first()
+      await link.waitFor({state:'attached'})
       await page.goto(origin+'/settings/ai-connections')
       const button=page.getByTestId('configure')
       await button.waitFor()
@@ -138,6 +144,13 @@ try{
     const output=await call(tokens[i].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})
     assert.equal(output.structuredContent.metrics.leads_created.value,owners[i].expected)
   }
+  const changed=structuredClone(manifest)
+  changed.pilots[0].consentReference='another-synthetic-reference'
+  const changedRaw=JSON.stringify(changed)
+  await stop();await start({...env,MCP_DEPLOYMENT_MANIFEST:changedRaw,MCP_DEPLOYMENT_MANIFEST_SHA256:createHash('sha256').update(changedRaw).digest('hex')})
+  assert.equal((await (await sessions[0].get(origin+'/api/mcp-connections')).json()).enabled,false)
+  await assert.rejects(call(tokens[0].access_token,'analytics_catalog',{}))
+  assert.equal((await call(tokens[1].access_token,'analytics_catalog',{})).isError,undefined)
   await stop();await start(env)
   assert.equal((await call(tokens[0].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})).structuredContent.metrics.leads_created.value,10,'Durable tokens/releases survive process restart')
   const [aRelease]=await ledger.$queryRaw`SELECT payload FROM analytics_private."Release" WHERE organization=${owners[0].organizationId}`
@@ -161,7 +174,7 @@ try{
   await assert.rejects(call(tokens[0].access_token,'analytics_catalog',{}))
   const audit=await ledger.$queryRaw`SELECT kind,policy_version FROM mcp_private."ControlAudit"`
   assert.ok(audit.some(r=>r.kind==='org_enabled'&&r.policy_version==='aggregate-v1'));assert.ok(audit.some(r=>r.kind==='connection_revoked'))
-  console.log('HOSTED_MCP_QA_PASS disabled404; strict reader/private roles; canonical prefixed discovery/OAuth/PKCE; actual CRM password login/owner consent; tools10/5; process restart; isolation/revocation. SDK integration only, not a repeated vendor trial. No Production.')
+  console.log('HOSTED_MCP_QA_PASS disabled404; strict reader/private roles; canonical prefixed discovery/OAuth/PKCE; actual CRM password login/designated admin consent; tools10/5; process restart; isolation/revocation. SDK integration only, not a repeated vendor trial. No Production.')
 }finally{
   for(const c of contexts)await c.dispose()
   await stop();await reader?.$disconnect();await privateApp?.$disconnect();await publisher?.$disconnect();await ledger?.$disconnect()
