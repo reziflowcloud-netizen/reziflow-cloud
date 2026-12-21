@@ -1,3 +1,4 @@
+import { isSameOriginRequest } from '@/lib/requestSecurity'
 import { NextRequest, NextResponse } from 'next/server'
 import { unlink } from 'fs/promises'
 import { prisma } from '@/lib/prisma'
@@ -109,6 +110,17 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     if (hasOrganizationEditCredentialFields(body)) {
       return NextResponse.json({ error: 'Пароль администратора изменяется только отдельным действием' }, { status: 400 })
     }
+    const manualEdit = 'billingStatus' in body || 'currentPeriodEndsAt' in body
+    if (manualEdit) {
+      if (!canManageAll || !isSameOriginRequest(req)) return NextResponse.json({error:'Forbidden'}, {status:403})
+      const invalid = () => NextResponse.json({error:'Invalid manual billing record'}, {status:400})
+      const iso = (value:unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
+        Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value
+      if (!['manual','active','past_due','canceled','expired','trialing'].includes(body.billingStatus) ||
+          (body.currentPeriodEndsAt !== null && !iso(body.currentPeriodEndsAt)) ||
+          (body.billingStatus === 'active' && !body.currentPeriodEndsAt) ||
+          !iso(body.expectedBillingVersion)) return invalid()
+    }
     const data: any = {}
     if (typeof body.name === 'string') data.name = body.name.trim()
     if (canManageAll) {
@@ -146,7 +158,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       }
 
       await tx.organization.update({
-        where: { id: params.id },
+        where: { id: params.id, ...(manualEdit ? {
+          billingProvider:'manual', updatedAt:new Date(body.expectedBillingVersion),
+        } : {}) },
         data: organizationData,
       })
 
@@ -185,6 +199,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
 
     return NextResponse.json(await attachOrganizationUsageStats(result))
   } catch (e: any) {
+    if (e?.code === 'P2025') return NextResponse.json({error:'Billing record changed'}, {status:409})
     return NextResponse.json({ error: e.message || 'Ошибка сохранения фирмы' }, { status: 500 })
   }
 }
