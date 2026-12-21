@@ -17,7 +17,7 @@ const guide = {
     start: 'Выберите один сервис или оба. В настройках своего аккаунта добавьте удалённый MCP-сервер LegalHub с авторизацией OAuth. Если такой возможности нет, уточните права у администратора сервиса.',
     next: 'Укажите URL и Client ID выбранного сервиса. Секрет клиента не нужен. Войдите в LegalHub, проверьте организацию и подтвердите доступ к отчётам. Затем вернитесь сюда и обновите список.',
     test: 'В новом чате выберите подключение LegalHub и спросите',
-    prompt: 'Вызови analytics_catalog. Какие показатели мне доступны и за какие месяцы? Укажи дату отчёта, если она доступна.',
+    prompt: 'Вызови analytics_catalog. Какие показатели доступны и что они означают?',
     refresh: 'Обновить список', expired: 'Срок истёк', active: 'Действует', mine: 'Мои подключения', missing: 'Параметры подключения пока недоступны.',
   },
   uk: {
@@ -26,7 +26,7 @@ const guide = {
     start: 'Виберіть один сервіс або обидва. У налаштуваннях свого облікового запису додайте віддалений MCP-сервер LegalHub з авторизацією OAuth. Якщо такої можливості немає, уточніть права в адміністратора сервісу.',
     next: 'Вкажіть URL і Client ID вибраного сервісу. Секрет клієнта не потрібен. Увійдіть у LegalHub, перевірте організацію й підтвердьте доступ до звітів. Потім поверніться сюди й оновіть список.',
     test: 'У новому чаті виберіть підключення LegalHub і запитайте',
-    prompt: 'Виклич analytics_catalog. Які показники мені доступні й за які місяці? Вкажи дату звіту, якщо вона доступна.',
+    prompt: 'Виклич analytics_catalog. Які показники доступні й що вони означають?',
     refresh: 'Оновити список', expired: 'Термін минув', active: 'Активне', mine: 'Мої підключення', missing: 'Параметри підключення поки недоступні.',
   },
   pl: {
@@ -35,7 +35,7 @@ const guide = {
     start: 'Wybierz jedną lub obie usługi. W ustawieniach konta dodaj zdalny serwer MCP LegalHub z autoryzacją OAuth. Jeśli ta opcja jest niedostępna, sprawdź uprawnienia u administratora usługi.',
     next: 'Podaj URL i Client ID wybranej usługi. Sekret klienta jest zbędny. Zaloguj się do LegalHub, sprawdź organizację i potwierdź dostęp do raportów. Wróć tutaj i odśwież listę.',
     test: 'W nowym czacie wybierz połączenie LegalHub i zapytaj',
-    prompt: 'Wywołaj analytics_catalog. Jakie wskaźniki i miesiące są dostępne? Podaj datę raportu, jeśli jest dostępna.',
+    prompt: 'Wywołaj analytics_catalog. Jakie wskaźniki są dostępne i co oznaczają?',
     refresh: 'Odśwież listę', expired: 'Wygasło', active: 'Aktywne', mine: 'Moje połączenia', missing: 'Parametry połączenia są jeszcze niedostępne.',
   },
 }

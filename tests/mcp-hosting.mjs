@@ -56,7 +56,7 @@ try{
   const hashes=new Map()
   for(const count of [10,5]){
     const org=await db.organization.create({data:{name:'ARTIFICIAL HOSTED QA',slug:'hosted-'+randomUUID()}});orgs.push(org.id)
-    const password=randomBytes(24).toString('base64url'),u=await db.user.create({data:{organizationId:org.id,role:'owner',name:'Synthetic owner',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10)}})
+    const password=randomBytes(24).toString('base64url'),u=await db.user.create({data:{organizationId:org.id,role:'admin',name:'Synthetic organization representative',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10)}})
     await db.lead.createMany({data:Array.from({length:count},()=>({organizationId:org.id,fullName:'Synthetic only',createdAt:new Date('2026-11-10Z'),source:'manual',status:'Новый'}))})
     owners.push({...u,password,expected:count})
     await createAnalyticsService(reader,new PostgresAnalyticsReleaseStore(publisher),()=>new Date('2026-12-15T12:00Z')).query({id:u.id,organizationId:org.id,sessionVersion:0},{month:'2026-11',metric:'summary'})
@@ -64,9 +64,13 @@ try{
     hashes.set(org.id,releaseDigest(org.id,'organization-v2',release.payload))
   }
   const key=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'});Object.assign(key,{kid:randomUUID(),alg:'RS256',use:'sig'})
-  const manifest={version:1,issuer,projectId:'prj_gMUViebCat7Kp7c9WuvMZiiCNQFe',crmBinding:databaseBinding(readerUrl.href),privateBinding:databaseBinding(privateUrl.href),crmRole:readerRole,privateRole,pilots:owners.map(u=>({organization:u.organizationId,consentReference:'synthetic-explicit-owner-consent',releaseHash:hashes.get(u.organizationId)})),clients:['hosted-chatgpt-qa','hosted-claude-qa'].map((client_id,i)=>({client_id,redirect_uris:[callback,i?'https://claude.ai/api/mcp/auth_callback':'https://chatgpt.com/connector_platform_oauth_redirect'],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))}
+  const manifest={version:1,issuer,projectId:'prj_gMUViebCat7Kp7c9WuvMZiiCNQFe',crmBinding:databaseBinding(readerUrl.href),privateBinding:databaseBinding(privateUrl.href),crmRole:readerRole,privateRole,pilots:owners.map(u=>({organization:u.organizationId,consentActorId:u.id,consentReference:'synthetic-explicit-owner-consent',releaseHash:hashes.get(u.organizationId)})),clients:['hosted-chatgpt-qa','hosted-claude-qa'].map((client_id,i)=>({client_id,redirect_uris:[callback,i?'https://claude.ai/api/mcp/auth_callback':'https://chatgpt.com/connector_platform_oauth_redirect'],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))}
   const raw=JSON.stringify(manifest),env={DATABASE_URL:target.href,JWT_SECRET:'synthetic-hosting-'+randomBytes(48).toString('base64url'),MCP_ENABLED:'true',MCP_HOSTING_MODE:'vercel',MCP_DATA_MODE:'synthetic',MCP_ANALYTICS_DATABASE_URL:readerUrl.href,MCP_PRIVATE_DATABASE_URL:privateUrl.href,MCP_DEPLOYMENT_MANIFEST:raw,MCP_DEPLOYMENT_MANIFEST_SHA256:createHash('sha256').update(raw).digest('hex'),MCP_COOKIE_KEYS:JSON.stringify([randomBytes(48).toString('base64url')]),MCP_JWKS:JSON.stringify({keys:[key]}),MCP_PRIVATE_KEY:randomBytes(32).toString('base64')}
   assert.equal(mcpHostingConfig(env).issuer,issuer)
+  const unsigned=structuredClone(manifest)
+  delete unsigned.pilots[0].consentActorId
+  const invalid=JSON.stringify(unsigned)
+  assert.throws(()=>mcpHostingConfig({...env,MCP_DEPLOYMENT_MANIFEST:invalid,MCP_DEPLOYMENT_MANIFEST_SHA256:createHash('sha256').update(invalid).digest('hex')}),/CONFIGURATION_REFUSED/)
   assert.throws(()=>mcpHostingConfig({...env,MCP_DEPLOYMENT_MANIFEST_SHA256:'0'.repeat(64)}),/CONFIGURATION_REFUSED/)
   assert.throws(()=>mcpHostingConfig({...env,VERCEL:'1'}),/CONFIGURATION_REFUSED/)
   await start({...env,MCP_ENABLED:'false'})
@@ -91,6 +95,11 @@ try{
     assert.equal(response.status(),200);const tokens=await response.json();assert.ok(tokens.access_token);return tokens
   }
   async function call(token,name,args){const client=new Client({name:'isolated-hosting-QA-not-vendor',version:'1'});try{await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+token}}}));return await client.callTool({name,arguments:args})}finally{await client.close()}}
+  const secondPassword=randomBytes(24).toString('base64url')
+  const other=await db.user.create({data:{organizationId:owners[0].organizationId,role:'admin',name:'Other admin',email:randomUUID()+'@example.test',password:await bcrypt.hash(secondPassword,10)}})
+  const unlisted=await login({...other,password:secondPassword})
+  assert.equal((await unlisted.get(origin+'/api/mcp-connections')).status(),403)
+  assert.equal((await unlisted.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true,acknowledged:true}})).status(),403)
   const sessions=[];const tokens=[]
   for(let i=0;i<owners.length;i++){
     const ctx=await login(owners[i]);sessions.push(ctx)

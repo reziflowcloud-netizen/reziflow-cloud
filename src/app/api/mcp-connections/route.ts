@@ -16,6 +16,9 @@ async function context(){
   if(!user||isConferenceDemoSession(user))throw new AnalyticsError(403,'FORBIDDEN')
   if(process.env.MCP_ENABLED!=='true'||!['synthetic','production'].includes(process.env.MCP_DATA_MODE||''))throw new AnalyticsError(404,'INTEGRATION_UNAVAILABLE')
   const principal={id:Number(user.id),organizationId:String(user.organizationId||''),sessionVersion:Number(user.sessionVersion??0)}
+  const hosted=mcpHostingConfig()
+  if(hosted && !hosted.manifest.pilots.some(p=>p.organization===principal.organizationId && p.consentActorId===principal.id))
+    throw new AnalyticsError(403,'FORBIDDEN')
   const runtime=await mcpRuntime();await runtime.analytics.catalog(principal)
   return {...runtime,principal,userRole:user.role}
 }
@@ -53,7 +56,7 @@ export async function POST(request:NextRequest){try{
     let consent=null
     if(parsed.data.enabled&&hosted){
       const pilot=hosted.manifest.pilots.find(p=>p.organization===principal.organizationId)
-      if(userRole!=='owner'||!pilot||parsed.data.acknowledged!==true)throw new AnalyticsError(403,'OWNER_CONSENT_REQUIRED')
+      if(!['owner','admin'].includes(String(userRole))||!pilot||pilot.consentActorId!==principal.id||parsed.data.acknowledged!==true)throw new AnalyticsError(403,'OWNER_CONSENT_REQUIRED')
       consent={version:'aggregate-v1',reference:pilot.consentReference}
     }
     await store.configure(principal,parsed.data.enabled,consent)

@@ -5,8 +5,9 @@ import { errors as oauthErrors } from 'oidc-provider'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
 export class McpPrivateStore {
-  constructor(db,key,{requireConsent=false}={}){
-    this.db=db;this.key=Buffer.from(key,'base64');this.requireConsent=requireConsent
+  /** @param {any} db @param {string} key @param {{requireConsent?:boolean,consentPins?:Map<string,{consentActorId:number,consentReference:string}>}} [options] */
+  constructor(db,key,{requireConsent=false,consentPins=undefined}={}){
+    this.db=db;this.key=Buffer.from(key,'base64');this.requireConsent=requireConsent;this.consentPins=consentPins
     if(this.key.length!==32)throw new Error('MCP_PRIVATE_KEY must be 32 random bytes, base64 encoded')
   }
   seal(value,context){if(!context)throw Error('ARTIFACT_CONTEXT_REQUIRED');const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',this.key,iv);cipher.setAAD(Buffer.from(context));const body=Buffer.concat([cipher.update(JSON.stringify(value),'utf8'),cipher.final()]);return 'v2.'+Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64')}
@@ -39,7 +40,14 @@ export class McpPrivateStore {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${org},1))`
     return fn(tx)
   },{timeout:10000,maxWait:500})}
-  async enabled(org,tx=this.db){const [row]=await tx.$queryRaw`SELECT enabled,consent_actor,consent_version,consent_reference FROM mcp_private."Organization" WHERE organization=${org}`;return row?.enabled===true&&(!this.requireConsent||Boolean(row.consent_actor>0&&row.consent_version==='aggregate-v1'&&row.consent_reference))}
+  async enabled(org,tx=this.db){const [row]=await tx.$queryRaw`SELECT enabled,consent_actor,consent_version,consent_reference FROM mcp_private."Organization" WHERE organization=${org}`
+    if (row?.enabled !== true) return false
+    if (!this.requireConsent) return true
+    if (!(row.consent_actor > 0 && row.consent_version === 'aggregate-v1' && row.consent_reference)) return false
+    if (!this.consentPins) return true
+    const pin = this.consentPins.get(org)
+    return Boolean(pin && pin.consentActorId === row.consent_actor && pin.consentReference === row.consent_reference)
+  }
   /** @param {any} principal @param {boolean} enabled @param {{version:string,reference:string}|null} [consent] */
   async configure(principal,enabled,consent=null){return this.locked(principal.organizationId,async tx=>{
     await tx.$executeRaw`INSERT INTO mcp_private."Organization" (organization,enabled) VALUES (${principal.organizationId},${enabled}) ON CONFLICT(organization) DO UPDATE SET enabled=excluded.enabled`

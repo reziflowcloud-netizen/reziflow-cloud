@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto'
 import {z} from 'zod'
 const role=z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),digest=z.string().regex(/^[a-f0-9]{64}$/)
 const client=z.strictObject({client_id:z.string().min(8).max(128),redirect_uris:z.array(z.url()).min(1).max(3),response_types:z.tuple([z.literal('code')]),grant_types:z.tuple([z.literal('authorization_code'),z.literal('refresh_token')]),token_endpoint_auth_method:z.literal('none')})
-const manifestSchema=z.strictObject({version:z.literal(1),issuer:z.url(),projectId:z.literal('prj_gMUViebCat7Kp7c9WuvMZiiCNQFe'),crmBinding:digest,privateBinding:digest,crmRole:role,privateRole:role,pilots:z.array(z.strictObject({organization:z.string().min(1).max(80),consentReference:z.string().min(8).max(128),releaseHash:digest})).min(1).max(5),clients:z.array(client).length(2)})
+const manifestSchema=z.strictObject({version:z.literal(1),issuer:z.url(),projectId:z.literal('prj_gMUViebCat7Kp7c9WuvMZiiCNQFe'),crmBinding:digest,privateBinding:digest,crmRole:role,privateRole:role,pilots:z.array(z.strictObject({organization:z.string().min(1).max(80),consentActorId:z.number().int().positive(),consentReference:z.string().min(8).max(128),releaseHash:digest})).min(1).max(5),clients:z.array(client).length(2)})
 export const databaseBinding=raw=>{const u=new URL(raw);return createHash('sha256').update([u.hostname,u.port||'5432',u.pathname,decodeURIComponent(u.username)].join('|')).digest('hex')}
 const local=(raw,name)=>{const u=new URL(raw);return Boolean(u.hostname==='127.0.0.1'&&u.port&&u.port!=='5432'&&u.pathname==='/'+name)}
 export function mcpHostingConfig(env=process.env){
