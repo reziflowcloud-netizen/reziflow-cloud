@@ -1,3 +1,4 @@
+import {createServer as createLoopbackReceiver} from 'node:http'
 import assert from 'node:assert/strict'
 import {spawn,spawnSync} from 'node:child_process'
 import {randomUUID,randomBytes,createHash,generateKeyPairSync} from 'node:crypto'
@@ -169,6 +170,15 @@ try{
   // of a 303. Exercise that document with the first client's existing cookies.
   async function connectSecondProvider(ctx,client) {
     const browser=await chromium.launch()
+    let returned
+    const receiver=createLoopbackReceiver((req,res)=>{
+      const uri=new URL(req.url,callback)
+      if(uri.pathname!=='/callback'){res.writeHead(404);res.end();return}
+      returned=uri
+      res.setHeader('Content-Type','text/html')
+      res.end('<h1>Local callback</h1>')
+    })
+    await new Promise((resolve,reject)=>{receiver.once('error',reject);receiver.listen(19092,'127.0.0.1',resolve)})
     try {
       const page=await browser.newPage({storageState:await ctx.storageState()})
       page.setDefaultTimeout(12000)
@@ -176,14 +186,24 @@ try{
       const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,
         scope:'openid analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),
         code_challenge_method:'S256',state})
-      let returned
-      await page.route(callback+'?**',async route=>{
-        returned=new URL(route.request().url())
-        await route.fulfill({status:200,contentType:'text/html',body:'<h1>Local callback</h1>'})
-      })
+      const classify=value=>{
+        const url=new URL(value)
+        if(url.origin===new URL(callback).origin)return 'loopback-callback'
+        if(url.origin!==origin)return 'unexpected-host'
+        const path=url.pathname
+        return (path.startsWith('/api/legalhub/')?'prefixed':'unprefixed')+
+          (path.includes('/oauth/logout')?'-logout':path.includes('/oauth/authorize')?'-authorize':path.includes('/consent/')?'-consent':path.includes('/login')?'-login':'-other')
+      }
+      page.on('response',r=>{if(r.request().isNavigationRequest())console.log('PILOT_NAV',classify(r.url()),r.status())})
+      page.on('console',m=>{if(m.type()==='error')console.log('PILOT_BROWSER',/content security policy/i.test(m.text())?'csp':'other')})
       await page.goto(issuer+'/oauth/authorize?'+params)
       await page.getByRole('button',{name:'Allow analytics access',exact:true}).click()
-      await page.getByRole('heading',{name:'Local callback',exact:true}).waitFor()
+      try { await page.getByRole('heading',{name:'Local callback',exact:true}).waitFor() }
+      catch {
+        const forms=await page.locator('form').evaluateAll(nodes=>nodes.map(f=>f.action))
+        console.log('PILOT_STOP',classify(page.url()),forms.map(classify),await page.locator('button').count())
+        throw Error('PILOT_CALLBACK_NOT_REACHED')
+      }
       assert.ok(returned?.searchParams.get('code'))
       assert.equal(returned.searchParams.get('iss'),issuer)
       assert.equal(returned.searchParams.get('state'),state)
@@ -193,7 +213,7 @@ try{
       const grant=await result.json()
       assert.ok(grant.access_token)
       return grant
-    } finally { await browser.close() }
+    } finally { await browser.close();receiver.close() }
   }
   const alsoClaude=await connectSecondProvider(sessions[0],manifest.clients[1].client_id)
   assert.ok(alsoClaude.access_token!==tokens[0].access_token)
