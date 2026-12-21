@@ -1,3 +1,4 @@
+import {createServer as createLoopbackReceiver} from 'node:http'
 import assert from 'node:assert/strict'
 import {spawn,spawnSync} from 'node:child_process'
 import {randomUUID,randomBytes,createHash,generateKeyPairSync} from 'node:crypto'
@@ -144,6 +145,113 @@ try{
     const output=await call(tokens[i].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})
     assert.equal(output.structuredContent.metrics.leads_created.value,owners[i].expected)
   }
+  // One approved admin uses two independent OAuth clients. No provider traffic.
+  const endpoint=origin+'/api/mcp-connections'
+  async function grants(ctx) {
+    const response=await ctx.get(endpoint)
+    assert.equal(response.status(),200)
+    return (await response.json()).connections
+  }
+  async function summary(grant,expected) {
+    const answer=await call(grant.access_token,'analytics_summary',{month:'2026-11',metric:'summary'})
+    assert.equal(answer.isError,undefined)
+    assert.equal(answer.structuredContent.metrics.leads_created.value,expected)
+    assert.ok(Number.isFinite(Date.parse(answer.structuredContent.asOf)))
+    return answer.structuredContent
+  }
+  async function denied(grant) {
+    const response=await fetch(resource,{method:'POST',redirect:'error',
+      headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream',Authorization:'Bearer '+grant.access_token},
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'pilot-fixture',version:'1'}}})})
+    assert.equal(response.status,401,'Expected explicit bearer refusal')
+    assert.equal((await response.json()).error,'invalid_token')
+  }
+  // OIDC account switching can return a browser continuation document instead
+  // of a 303. Exercise that document with the first client's existing cookies.
+  async function connectSecondProvider(ctx,client) {
+    const browser=await chromium.launch()
+    let returned
+    const receiver=createLoopbackReceiver((req,res)=>{
+      const uri=new URL(req.url,callback)
+      if(uri.pathname!=='/callback'){res.writeHead(404);res.end();return}
+      returned=uri
+      res.setHeader('Content-Type','text/html')
+      res.end('<h1>Local callback</h1>')
+    })
+    await new Promise((resolve,reject)=>{receiver.once('error',reject);receiver.listen(19092,'127.0.0.1',resolve)})
+    try {
+      const page=await browser.newPage({storageState:await ctx.storageState()})
+      page.setDefaultTimeout(12000)
+      const verifier=randomBytes(32).toString('base64url'),state=randomUUID()
+      const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,
+        scope:'openid analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),
+        code_challenge_method:'S256',state})
+      const classify=value=>{
+        const url=new URL(value)
+        if(url.origin===new URL(callback).origin)return 'loopback-callback'
+        if(url.origin!==origin)return 'unexpected-host'
+        const path=url.pathname
+        return (path.startsWith('/api/legalhub/')?'prefixed':'unprefixed')+
+          (path.includes('/oauth/logout')?'-logout':path.includes('/oauth/authorize')?'-authorize':path.includes('/consent/')?'-consent':path.includes('/login')?'-login':'-other')
+      }
+      page.on('response',r=>{if(r.request().isNavigationRequest())console.log('PILOT_NAV',classify(r.url()),r.status())})
+      page.on('console',m=>{if(m.type()==='error')console.log('PILOT_BROWSER',/content security policy/i.test(m.text())?'csp':'other')})
+      await page.goto(issuer+'/oauth/authorize?'+params)
+      await page.getByRole('button',{name:'Allow analytics access',exact:true}).click()
+      try { await page.getByRole('heading',{name:'Local callback',exact:true}).waitFor() }
+      catch {
+        const forms=await page.locator('form').evaluateAll(nodes=>nodes.map(f=>f.action))
+        console.log('PILOT_STOP',classify(page.url()),forms.map(classify),await page.locator('button').count())
+        throw Error('PILOT_CALLBACK_NOT_REACHED')
+      }
+      assert.ok(returned?.searchParams.get('code'))
+      assert.equal(returned.searchParams.get('iss'),issuer)
+      assert.equal(returned.searchParams.get('state'),state)
+      const result=await ctx.post(issuer+'/oauth/token',{form:{grant_type:'authorization_code',
+        code:returned.searchParams.get('code'),code_verifier:verifier,redirect_uri:callback,client_id:client,resource}})
+      assert.equal(result.status(),200)
+      const grant=await result.json()
+      assert.ok(grant.access_token)
+      return grant
+    } finally { await browser.close();receiver.close() }
+  }
+  const alsoClaude=await connectSecondProvider(sessions[0],manifest.clients[1].client_id)
+  assert.ok(alsoClaude.access_token!==tokens[0].access_token)
+  const aRows=await grants(sessions[0]),bRows=await grants(sessions[1])
+  assert.equal(aRows.length,2)
+  assert.equal(bRows.length,1)
+  assert.deepEqual(aRows.filter(row=>!row.revoked).map(row=>row.client).sort(),manifest.clients.map(row=>row.client_id).sort())
+  const toRevoke=aRows.find(row=>row.client===manifest.clients[1].client_id)
+  assert.ok(toRevoke && !bRows.some(row=>row.id===toRevoke.id))
+  assert.deepEqual(await summary(alsoClaude,10),await summary(tokens[0],10))
+  // Knowing a grant ID does not authorize another tenant to revoke it.
+  const revoke={headers:{Origin:origin},data:{action:'revoke',id:toRevoke.id}}
+  assert.equal((await sessions[1].post(endpoint,revoke)).status(),200)
+  assert.ok((await grants(sessions[0])).every(row=>!row.revoked))
+  await summary(alsoClaude,10)
+  // Same cookie and existing bearer grants must consult the current database role.
+  for(const restricted of [{role:'employee'},{restrictedAccess:true}]) {
+    const where={id:owners[0].id}
+    await db.user.update({where,data:restricted})
+    try {
+      assert.equal((await sessions[0].get(endpoint)).status(),403)
+      assert.equal((await sessions[0].post(endpoint,revoke)).status(),403)
+      await denied(alsoClaude)
+      await denied(tokens[0])
+      await summary(tokens[1],5)
+    } finally {
+      await db.user.update({where,data:{role:'admin',restrictedAccess:false}})
+    }
+  }
+  await summary(alsoClaude,10)
+  assert.equal((await sessions[0].post(endpoint,revoke)).status(),200)
+  await denied(alsoClaude)
+  const after=await grants(sessions[0])
+  assert.equal(after.filter(row=>row.revoked).length,1)
+  assert.ok(after.some(row=>row.id===toRevoke.id && row.revoked))
+  await summary(tokens[0],10)
+  await summary(tokens[1],5)
+  console.log('DUAL_PILOT_PASS A: two clients, same dated release; employee/restricted refusal; foreign revoke no-op; single revoke denied 401; A and B controls live')
   const changed=structuredClone(manifest)
   changed.pilots[0].consentReference='another-synthetic-reference'
   const changedRaw=JSON.stringify(changed)
@@ -153,6 +261,7 @@ try{
   assert.equal((await call(tokens[1].access_token,'analytics_catalog',{})).isError,undefined)
   await stop();await start(env)
   assert.equal((await call(tokens[0].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})).structuredContent.metrics.leads_created.value,10,'Durable tokens/releases survive process restart')
+  await denied(alsoClaude)
   const [aRelease]=await ledger.$queryRaw`SELECT payload FROM analytics_private."Release" WHERE organization=${owners[0].organizationId}`
   await ledger.$executeRaw`UPDATE analytics_private."Release" SET payload=jsonb_set(payload,'{asOf}','"2026-12-15T12:00:01.000Z"') WHERE organization=${owners[0].organizationId}`
   assert.equal((await call(tokens[0].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})).isError,true,'Tampered/older backup payload must not be served')
