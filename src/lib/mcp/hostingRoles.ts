@@ -24,7 +24,8 @@ export async function assertHostingRole(db:PrismaClient,expected:string,kind:'cr
     const [p]=await db.$queryRaw<{mutableRelease:boolean;mutableJournal:boolean;ddl:boolean}[]>`
       SELECT (has_table_privilege(current_user,'analytics_private."Release"','INSERT,UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege(current_user,'analytics_private."Release"','INSERT,UPDATE')) AS "mutableRelease",
       (has_table_privilege(current_user,'mcp_private."Journal"','UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege(current_user,'mcp_private."Journal"','UPDATE')) AS "mutableJournal",
-      (has_schema_privilege(current_user,'analytics_private','CREATE') OR has_schema_privilege(current_user,'mcp_private','CREATE')) AS ddl`
+      (has_database_privilege(current_user,current_database(),'CREATE,TEMPORARY')
+        OR EXISTS(SELECT 1 FROM pg_namespace n WHERE has_schema_privilege(current_user,n.oid,'CREATE'))) AS ddl`
     if(p.mutableRelease||p.mutableJournal||p.ddl)throw Error('MCP_PRIVATE_ROLE_REFUSED')
   }
 }
