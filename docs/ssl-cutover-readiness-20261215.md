@@ -1,5 +1,18 @@
 # SSL Enforcement cutover plan — 2026-12-15, not executed
 
+December21 update: the authorized NEW private Micro
+`ubxqqhveaitnsdeicjva` now has Enforcement ON. Actual Prisma5.22 strict CA/hostname
+Session5432 and Transaction6543 cold/warm reconnects PASS; each own PostgreSQL
+backend reports TLS TRUE. Transaction mode uses pgbouncer=true; Session remains
+the backup connection. Data API remains OFF after initial provider restore.
+[Actual new-private evidence](evidence/mcp-private-store-20261221.json).
+This closes the private-project both-leg rehearsal gate below. It does NOT attest
+unreadable deployed CRM Sensitive values or authorize CRM Enforcement. CRM client
+inventory, actual deployed CA path/configuration and an explicit cutover window
+remain required. Working CRM configuration and installed Runner are unchanged.
+The December15 maintenance banner below is historical; select a fresh window.
+[Current release gates and permissions](production-release-20261221.md).
+
 Production settings were read, never changed. Dashboard currently shows SSL
 Enforcement OFF, shared pool size15 and max client connections200 (Nano).
 Do not toggle SSL, save pooling settings, reset credentials, change endpoints,

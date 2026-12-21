@@ -1,6 +1,6 @@
 # Maintenance Runner split-role compatibility — prepared, not installed
 
-Current implementation/evidence is in [Production readiness](production-readiness-20261215.md).
+Current implementation/evidence is in [December21 release readiness](production-release-20261221.md).
 Draft33 adds a closed exact-hash contract for the outbox migration, exact3-policy
 restore proof with explicit protected cleanupPolicyProfile version1/runtimeRole/
 workerRole, and a sealed effective application-capability fingerprint including role OID. Default
