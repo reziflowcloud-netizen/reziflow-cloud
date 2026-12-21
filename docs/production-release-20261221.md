@@ -65,10 +65,12 @@ endpoint/credential or accept_invalid_certs fallback.
 ## Feature heads and compatibility
 
 - #37 b29389218a85d3ccac2a60814b1beea81c4e532b: priority security baseline, no new migration.
-- #34 14a8511357455854ed3a0034cd52d39a8e879ada: Analytics plus the same patched baseline.
-- #35 7cdc8a05a9d37dbb910ef8be8c6096181b704d73: dependent on #34, same patch, locked private bootstrap/complete DDL guard, actual cloud Pooler/recovery proof.
+- #34 042cc98c09ba0dde99280cec079be848c310d167: Analytics plus the same patched baseline.
+- #35 e7e329598632c24697f56b2d88bc530f36b3af18: dependent on #34, same patch, locked private bootstrap/complete DDL guard, actual cloud Pooler/recovery proof.
 - #36 60eeb54fdc4c9675bcc3eec3f85b047896688d35: same patch, local-storage binding and12 real PostgreSQL checks.
 - #33 integrates the above for union CI and operator/docs review; its final exact head and CI are on the PR.
+
+Analytics SQL observation now uses a separate Prisma engine from fixture writes; delayed INSERT events no longer contaminate the read-only assertion. SQL write refusal is retained and a nonempty actual SELECT log is required. Local9/9 real PostgreSQL checks PASS; no product/privacy policy change.
 
 Required workflows run on these exact candidates; current conclusions/links are
 recorded in PR bodies at completion, not copied from the old December15 heads.
@@ -136,10 +138,10 @@ rollback/config/Enforcement reversal is a separate recorded operator decision."
 
 R6 - ANALYTICS then MCP, CONDITIONAL - NOT GO yet:
 "After separate private bootstrap/backup/key/staging gates, authorize #34 exact
-14a8511357455854ed3a0034cd52d39a8e879ada and its normal deployment. Keep initial
+042cc98c09ba0dde99280cec079be848c310d167 and its normal deployment. Keep initial
 publication limited to the named owner's explicitly consented immutable v2/pins;
 no regular refresh activation. Retarget #35 to main AFTER #34 merges, recheck
-reduced diff/CI, then authorize exact 7cdc8a05a9d37dbb910ef8be8c6096181b704d73
+reduced diff/CI, then authorize exact e7e329598632c24697f56b2d88bc530f36b3af18
 deployment with global and organization integration OFF. No real-data pilot in
 this permission; owner/provider/account/sharing/retention consent is separate."
 
