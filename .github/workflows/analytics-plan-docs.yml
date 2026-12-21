@@ -9,6 +9,7 @@ on:
       - 'docs/security-preparation-20261214.md'
       - 'docs/development-report-20261214.md'
       - 'docs/*20261215.md'
+      - 'docs/*20261221.md'
       - 'docs/runtime-grant-matrix.md'
       - 'docs/mcp-private-project-plan-20261215.json'
       - 'docs/evidence/ssl-pooler-client-20261215.json'

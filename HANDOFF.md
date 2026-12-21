@@ -1,5 +1,18 @@
 # LegalHub CRM Handoff
 
+## Production release preparation - 2026-12-21
+
+Current report: [release candidates, actual gates and sequential permissions](docs/production-release-20261221.md). Supabase Pro confirmed for LegalHub org btgxrccchaawdnkvzbpo; owner approved ONE MCP Micro in eu-west-1. Correct Dashboard form is prepared (+10/month); project is not created because new database password entry/submission is owner-only. No second billing approval needed.
+
+Next16.5.3 includes the published16.5.2 security fixes. All candidates use the same patched baseline; former unpublished-patch blocker is closed. #37 b29389218a85d3ccac2a60814b1beea81c4e532b; #34 14a8511357455854ed3a0034cd52d39a8e879ada; #35 c0764d2800309333ec889e17acb907b6fc2bcbe1; #36 60eeb54fdc4c9675bcc3eec3f85b047896688d35. Final exact CI is on each PR. #33 union source/CI remains the operator review candidate.
+
+Protected MCP keys created outside Git with CurrentUser DPAPI/user+SYSTEM ACL; encrypted backup/same-profile recovery PASS, no Vercel installation. Actual isolated private logical backup/restore PASS with canonical pins, OFF/revoke-all/purge before runtime and RLS FORCE. Off-machine key custody and actual provider physical recovery still gate pilot. Outbox local cleanup now binds the original store, no checkout/ENOENT fallback; restricted PostgreSQL12/12 PASS.
+
+[Separate Nano-to-Micro plan](docs/crm-nano-micro-20261221.md): Dashboard shows identical0.01344/hour; resize not performed. Actual client attestation/new-private both-leg TLS and worker/provider/filesystem evidence remain gates. No Production merge/deploy/env/roles/SSL/migration/PREFLIGHT/APPLY or installed Runner change; remote main3bf unchanged. Accepted vendor trial and historical audit not repeated. PR30/backlog preserved.
+
+Earlier dated sections below are historical.
+
+
 ## Production readiness - 2026-12-15
 
 Production remains `3bfbb18f0af614d6849667308f046679eb95000e`. No Production

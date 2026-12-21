@@ -1,5 +1,7 @@
 # Production readiness — 2026-12-15
 
+December21 current status and permissions: [Production release preparation](production-release-20261221.md). The following December15 snapshot is historical; Supabase is now Pro and the published Next patch is applied in the new candidates.
+
 Preparation only. Production remains main `3bfbb18f0af614d6849667308f046679eb95000e`.
 No PR merged, Production deployment/environment/migration/PREFLIGHT/APPLY,
 SSL Enforcement, role/grant, installed Maintenance Runner or paid service changed.
