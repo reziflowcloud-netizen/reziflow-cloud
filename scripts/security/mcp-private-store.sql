@@ -1,9 +1,13 @@
 -- REVIEW-ONLY bootstrap for a separately approved PRIVATE DATABASE.
 -- Run once by its migration owner, with quoted runtime_role/publisher_role parameters.
 -- No runtime DDL, no CREATE ROLE/credentials, no paid/cloud provisioning here.
+-- PRIVATE DATABASE ONLY: PUBLIC otherwise grants TEMP implicitly to every login.
+DO $$ BEGIN EXECUTE format('REVOKE CREATE,TEMPORARY ON DATABASE %I FROM PUBLIC',current_database()); END $$;
 CREATE SCHEMA analytics_private;
 CREATE SCHEMA mcp_private;
 REVOKE ALL ON SCHEMA analytics_private,mcp_private FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES IN SCHEMA analytics_private,mcp_private REVOKE ALL ON TABLES FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES IN SCHEMA analytics_private,mcp_private REVOKE ALL ON SEQUENCES FROM PUBLIC;
 CREATE TABLE analytics_private."Release" (organization text NOT NULL,month text NOT NULL,payload jsonb NOT NULL,PRIMARY KEY(organization,month));
 CREATE TABLE analytics_private."Quota" (scope text NOT NULL,minute timestamptz NOT NULL,count int NOT NULL CHECK(count>0),PRIMARY KEY(scope,minute));
 CREATE TABLE mcp_private."Organization" (organization text PRIMARY KEY,enabled boolean NOT NULL DEFAULT false,consent_actor int,consent_version text,consent_reference text,consent_at timestamptz);
@@ -26,6 +30,9 @@ DO $$ DECLARE r record; t record; BEGIN
     END LOOP;
   END LOOP;
   FOR r IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role') LOOP
+    EXECUTE format('REVOKE ALL ON SCHEMA analytics_private,mcp_private FROM %I',r.rolname);
+    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA analytics_private,mcp_private REVOKE ALL ON TABLES FROM %I',r.rolname);
+    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA analytics_private,mcp_private REVOKE ALL ON SEQUENCES FROM %I',r.rolname);
     EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA mcp_private FROM %I',r.rolname);
   END LOOP;
 END $$;

@@ -71,6 +71,16 @@ try{
   const runtimeUrl=new URL(target.url);runtimeUrl.username=roles[0];runtimeUrl.password='synthetic-only'
   restricted=new PrismaClient({datasourceUrl:runtimeUrl.href})
   await assertHostingRole(restricted,roles[0],'private')
+  await assert.rejects(restricted.$executeRaw`CREATE TEMP TABLE forbidden_temp (id int)`,e=>e.meta?.code==='42501')
+  for(const [grant,revoke] of [
+    ['GRANT TEMPORARY ON DATABASE mcp_backup_restore_qa TO ','REVOKE TEMPORARY ON DATABASE mcp_backup_restore_qa FROM '],
+    ['GRANT CREATE ON SCHEMA public TO ','REVOKE CREATE ON SCHEMA public FROM ']
+  ]){
+    await target.db.$executeRawUnsafe(grant+'"'+roles[0]+'"')
+    try{await assert.rejects(assertHostingRole(restricted,roles[0],'private'),/MCP_PRIVATE_ROLE_REFUSED/)}
+    finally{await target.db.$executeRawUnsafe(revoke+'"'+roles[0]+'"')}
+  }
+  await assertHostingRole(restricted,roles[0],'private')
   assert.equal((await restricted.$queryRaw`SELECT * FROM analytics_private."Release"`).length,2)
   await assert.rejects(restricted.$executeRaw`UPDATE analytics_private."Release" SET payload='{}'::jsonb`,e=>e.meta?.code==='42501')
   assert.equal(await restricted.$executeRaw`UPDATE mcp_private."Connection" SET revoked=false`,0,'Restored revoked grants cannot be resurrected by runtime')

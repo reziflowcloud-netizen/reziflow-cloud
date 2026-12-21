@@ -2,7 +2,7 @@ name: MCP OAuth E2E (synthetic only)
 on:
   pull_request:
     branches: [main, 'codex/analytics-mvp-20261214']
-    paths: ['src/**', 'scripts/*mcp*', 'scripts/work-pilot/**', 'scripts/synthetic-crm-adapter.mjs', 'tests/mcp-*.mjs', 'tests/setup-mcp.mjs', 'tests/setup-analytics.mjs', 'package*.json', '.github/workflows/mcp-e2e.yml']
+    paths: ['src/**', 'scripts/*mcp*', 'scripts/security/*mcp*.sql', 'scripts/work-pilot/**', 'scripts/synthetic-crm-adapter.mjs', 'tests/mcp-*.mjs', 'tests/setup-mcp.mjs', 'tests/setup-analytics.mjs', 'package*.json', '.github/workflows/mcp-e2e.yml']
 permissions:
   contents: read
 jobs:
@@ -48,6 +48,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx prisma generate
       - run: npx tsc --noEmit
+      - name: Parse private operator probes without any cloud credentials or connections
+        run: node --check scripts/mcp-private-cloud-readiness.mjs
       - name: Artifact substitution and offline privacy review controls
         run: node --test tests/mcp-artifact-binding.mjs tests/analytics-refresh-review.mjs
       - name: Configure explicit disposable database targets
@@ -60,6 +62,8 @@ jobs:
       - run: node tests/setup-analytics.mjs
       - run: node --test tests/analytics-mvp.mjs tests/analytics-pins.mjs
       - run: node tests/setup-mcp.mjs
+      - name: Identity-bound empty private bootstrap with inert NOLOGIN roles
+        run: node tests/mcp-private-bootstrap.mjs
       - name: Private logical backup, fresh schema restore and revoke-before-use
         run: node tests/mcp-private-restore.mjs
       - name: Install Chromium for actual consent form and callback regression
