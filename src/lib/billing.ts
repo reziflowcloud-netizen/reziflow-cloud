@@ -279,11 +279,16 @@ export async function assertBillingLimit(organizationId: string, metric: Billing
   const amount = Math.max(0, Math.floor(Number(requested) || 0))
   if (amount === 0) return
 
-  const snapshot = await getBillingSnapshot(organizationId, db)
-  const limit = snapshot.plan.limits[metric]
+  const organization = await db.organization.findUnique({
+    where: { id: organizationId },
+    select: { plan: true, settings: true },
+  })
+  if (!organization) throw new Error('Organization not found')
+  const plan = applyBillingLimitOverrides(getPlanDefinition(organization.plan), organization.settings)
+  const limit = plan.limits[metric]
   if (!limit) return
 
-  const used = snapshot.usage[metric]
+  const used = await usageQueries(organizationId, db)[metric]()
   if (used + amount <= limit) return
 
   throw new BillingLimitError({
@@ -291,8 +296,17 @@ export async function assertBillingLimit(organizationId: string, metric: Billing
     used,
     limit,
     requested: amount,
-    planName: snapshot.plan.name,
+    planName: plan.name,
   })
+}
+
+function usageQueries(organizationId: string, db: BillingDbClient) {
+  return {
+    users: () => db.user.count({ where: { organizationId } }),
+    clients: () => db.client.count({ where: { organizationId } }),
+    cases: () => db.case.count({ where: activeCasesWhere(organizationId) }),
+    leads: () => db.lead.count({ where: { organizationId } }),
+  }
 }
 
 export async function getBillingSnapshot(organizationId: string, db: BillingDbClient = prisma): Promise<BillingSnapshot> {
@@ -315,11 +329,9 @@ export async function getBillingSnapshot(organizationId: string, db: BillingDbCl
     throw new Error('Organization not found')
   }
 
+  const queries = usageQueries(organizationId, db)
   const [users, clients, cases, leads] = await Promise.all([
-    db.user.count({ where: { organizationId } }),
-    db.client.count({ where: { organizationId } }),
-    db.case.count({ where: activeCasesWhere(organizationId) }),
-    db.lead.count({ where: { organizationId } }),
+    queries.users(), queries.clients(), queries.cases(), queries.leads(),
   ])
 
   const plan = applyBillingLimitOverrides(getPlanDefinition(organization.plan), organization.settings)
