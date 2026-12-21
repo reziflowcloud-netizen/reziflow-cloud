@@ -11,10 +11,12 @@ import { metricSnapshot } from '../src/lib/analytics/queries.ts'
 const url=new URL(process.env.ANALYTICS_QA_URL||'about:blank'),ledgerUrl=new URL(process.env.ANALYTICS_LEDGER_QA_URL||'about:blank')
 for(const target of [url,ledgerUrl]){assert.equal(target.hostname,'127.0.0.1');assert.ok(target.port&&target.port!=='5432');assert.equal(target.search+target.hash,'')}
 assert.equal(url.pathname,'/analytics_qa');assert.equal(ledgerUrl.pathname,'/analytics_release_qa')
-const db=new PrismaClient({datasourceUrl:url.href,log:[{emit:'event',level:'query'}]}),ledger=new PrismaClient({datasourceUrl:ledgerUrl.href})
+// Fixture writes use a separate engine: delayed query events must never be
+// attributed to the read-only service under observation.
+const db=new PrismaClient({datasourceUrl:url.href}),observed=new PrismaClient({datasourceUrl:url.href,log:[{emit:'event',level:'query'}]}),ledger=new PrismaClient({datasourceUrl:ledgerUrl.href})
 const now=new Date('2026-12-14T12:00Z'),at=new Date('2026-11-10T12:00Z')
 const errors=code=>error=>error.code===code
-test.after(async()=>{await db.$disconnect();await ledger.$disconnect()})
+test.after(async()=>{await db.$disconnect();await observed.$disconnect();await ledger.$disconnect()})
 
 test('analytics real PostgreSQL: isolation, definitions, privacy, frozen releases and no CRM writes',async t=>{
   // Synthetic ledger provisioning only. Product code contains no DDL/setup call.
@@ -41,9 +43,9 @@ test('analytics real PostgreSQL: isolation, definitions, privacy, frozen release
   await db.case.createMany({data:Array.from({length:15},(_,i)=>({organizationId:a.id,clientId:clients[0].id,createdAt:at,status:i>=10?'Архив':'В работе',decisionReceived:i<5,documentsReady:i<5,notes:'CASE_SECRET'}))})
   await db.case.create({data:{organizationId:a.id,clientId:foreignClient.id,createdAt:at}})
   await db.task.createMany({data:Array.from({length:15},(_,i)=>({organizationId:a.id,createdAt:at,status:i>=10?'done':'todo',dueDate:i<5?new Date('2026-11-11Z'):new Date('2027-01-01Z'),title:'TASK_SECRET',description:'PRIVATE_MESSAGE'}))})
-  const store=new PostgresAnalyticsReleaseStore(ledger),service=createAnalyticsService(db,store,()=>now)
+  const store=new PostgresAnalyticsReleaseStore(ledger),service=createAnalyticsService(observed,store,()=>now)
   const statements=[];const track=event=>statements.push(event.query)
-  db.$on('query',track)
+  observed.$on('query',track)
   const response=await service.query(owner,{month:'2026-11',metric:'summary'})
   assert.deepEqual(response.metrics.leads_created,{state:'value',value:20})
   assert.deepEqual(response.metrics.lead_conversion.value,{converted:5,cohort:20,rate:.25})
@@ -53,6 +55,7 @@ test('analytics real PostgreSQL: isolation, definitions, privacy, frozen release
   assert.equal(response.metrics.cases_active.value,10);assert.deepEqual(response.metrics.documents_ready.value,{ready:5,active:10,rate:.5})
   assert.equal(response.metrics.tasks_open.value,10);assert.equal(response.metrics.tasks_overdue.value,5)
   assert.equal(response.from,'2026-10-31T23:00:00.000Z');assert.equal(response.toExclusive,'2026-11-30T23:00:00.000Z')
+  assert.ok(statements.some(sql=>/^SELECT\b/i.test(sql)),'Observed actual CRM reads, not an empty query log')
   assert.ok(statements.every(sql=>!/\b(INSERT|UPDATE|DELETE|TRUNCATE|CREATE|ALTER|DROP)\b/i.test(sql)))
   const serialized=JSON.stringify(response)
   for(const secret of ['DO_NOT_RELEASE','SECRET','untrusted','PRIVATE','INJECT',a.id,b.id,String(owner.id)+'@'])assert.ok(!serialized.includes(secret))
