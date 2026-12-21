@@ -20,9 +20,26 @@ async function context(){
   return {...runtime,principal,userRole:user.role}
 }
 function failure(error:unknown){return NextResponse.json({error:error instanceof AnalyticsError?error.code:'REQUEST_UNAVAILABLE'},{status:error instanceof AnalyticsError?error.status:503,headers:{'Cache-Control':'no-store'}})}
+// Return only public OAuth parameters after the pilot and session checks.
+function publicSetup() {
+  const hosted = mcpHostingConfig()
+  if (!hosted) return []
+  const providers = [
+    ['ChatGPT', 'https://chatgpt.com/connector_platform_oauth_redirect'],
+    ['Claude', 'https://claude.ai/api/mcp/auth_callback'],
+  ] as const
+  const setup = providers.flatMap(([provider, callback]) => {
+    const clients = hosted.manifest.clients.filter(c => c.redirect_uris.includes(callback))
+    if (clients.length !== 1) return []
+    return [{provider, clientId: clients[0].client_id, endpoint: hosted.issuer + '/mcp'}]
+  })
+  return setup.length === 2 && setup[0].clientId !== setup[1].clientId ? setup : []
+}
+
 export async function GET(){try{
   const {store,principal}=await context()
-  return NextResponse.json({enabled:await store.enabled(principal.organizationId),connections:await store.list(principal)},{headers:{'Cache-Control':'no-store'}})
+  const enabled=await store.enabled(principal.organizationId)
+  return NextResponse.json({enabled,connections:await store.list(principal),setup:enabled ? publicSetup() : []},{headers:{'Cache-Control':'no-store'}})
 }catch(error){return failure(error)}}
 export async function POST(request:NextRequest){try{
   const hosted=mcpHostingConfig(),origin=hosted?.origin||process.env.MCP_CRM_ORIGIN

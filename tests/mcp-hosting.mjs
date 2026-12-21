@@ -4,7 +4,7 @@ import {randomUUID,randomBytes,createHash,generateKeyPairSync} from 'node:crypto
 import {readFileSync} from 'node:fs'
 import {PrismaClient} from '@prisma/client'
 import bcrypt from 'bcryptjs'
-import {request} from 'playwright'
+import {request,chromium} from 'playwright'
 import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
 import {databaseBinding,mcpHostingConfig,hostedDiscovery} from '../src/lib/mcp/hostingConfig.mjs'
 import {createAnalyticsService} from '../src/lib/analytics/service.ts'
@@ -64,7 +64,7 @@ try{
     hashes.set(org.id,releaseDigest(org.id,'organization-v2',release.payload))
   }
   const key=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'});Object.assign(key,{kid:randomUUID(),alg:'RS256',use:'sig'})
-  const manifest={version:1,issuer,projectId:'prj_gMUViebCat7Kp7c9WuvMZiiCNQFe',crmBinding:databaseBinding(readerUrl.href),privateBinding:databaseBinding(privateUrl.href),crmRole:readerRole,privateRole,pilots:owners.map(u=>({organization:u.organizationId,consentReference:'synthetic-explicit-owner-consent',releaseHash:hashes.get(u.organizationId)})),clients:['hosted-chatgpt-qa','hosted-claude-qa'].map(client_id=>({client_id,redirect_uris:[callback],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))}
+  const manifest={version:1,issuer,projectId:'prj_gMUViebCat7Kp7c9WuvMZiiCNQFe',crmBinding:databaseBinding(readerUrl.href),privateBinding:databaseBinding(privateUrl.href),crmRole:readerRole,privateRole,pilots:owners.map(u=>({organization:u.organizationId,consentReference:'synthetic-explicit-owner-consent',releaseHash:hashes.get(u.organizationId)})),clients:['hosted-chatgpt-qa','hosted-claude-qa'].map((client_id,i)=>({client_id,redirect_uris:[callback,i?'https://claude.ai/api/mcp/auth_callback':'https://chatgpt.com/connector_platform_oauth_redirect'],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))}
   const raw=JSON.stringify(manifest),env={DATABASE_URL:target.href,JWT_SECRET:'synthetic-hosting-'+randomBytes(48).toString('base64url'),MCP_ENABLED:'true',MCP_HOSTING_MODE:'vercel',MCP_DATA_MODE:'synthetic',MCP_ANALYTICS_DATABASE_URL:readerUrl.href,MCP_PRIVATE_DATABASE_URL:privateUrl.href,MCP_DEPLOYMENT_MANIFEST:raw,MCP_DEPLOYMENT_MANIFEST_SHA256:createHash('sha256').update(raw).digest('hex'),MCP_COOKIE_KEYS:JSON.stringify([randomBytes(48).toString('base64url')]),MCP_JWKS:JSON.stringify({keys:[key]}),MCP_PRIVATE_KEY:randomBytes(32).toString('base64')}
   assert.equal(mcpHostingConfig(env).issuer,issuer)
   assert.throws(()=>mcpHostingConfig({...env,MCP_DEPLOYMENT_MANIFEST_SHA256:'0'.repeat(64)}),/CONFIGURATION_REFUSED/)
@@ -95,8 +95,36 @@ try{
   for(let i=0;i<owners.length;i++){
     const ctx=await login(owners[i]);sessions.push(ctx)
     assert.equal((await ctx.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true}})).status(),403,'Owner acknowledgement mandatory')
-    assert.equal((await ctx.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true,acknowledged:true}})).status(),200)
-    tokens.push(await authorize(ctx,manifest.clients[i].client_id))
+    const before=await (await ctx.get(origin+'/api/mcp-connections')).json()
+    assert.deepEqual(before.setup,[])
+    const browser=await chromium.launch()
+    try {
+      const page=await browser.newPage({storageState:await ctx.storageState(),viewport:{width:i?390:1440,height:840}})
+      page.setDefaultTimeout(12000)
+      await page.goto(origin+'/settings/ai-connections')
+      const button=page.getByTestId('configure')
+      await button.waitFor()
+      assert.equal(await button.isDisabled(),true)
+      await page.getByTestId('ack').check()
+      await button.click()
+      const setup=page.getByTestId('setup')
+      await setup.waitFor()
+      const item=setup.locator('details').nth(i)
+      await item.locator('summary').click()
+      assert.equal(await item.getByLabel('MCP URL').inputValue(),resource)
+      assert.equal(await item.getByLabel('Client ID').inputValue(),manifest.clients[i].client_id)
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'No overflow')
+      const metadata=await (await ctx.get(origin+'/api/mcp-connections')).json()
+      assert.equal(metadata.setup.length,2)
+      for(const row of metadata.setup)assert.deepEqual(Object.keys(row).sort(),['clientId','endpoint','provider'])
+      assert.equal(JSON.stringify(metadata).includes('synthetic-explicit-owner-consent'),false)
+      tokens.push(await authorize(ctx,manifest.clients[i].client_id))
+      await page.getByTestId('refresh').click()
+      const grant=page.getByTestId('grant')
+      await grant.waitFor()
+      assert.ok((await grant.innerText()).includes(i?'Claude':'ChatGPT'))
+      console.log('PASS connection guide width',i?390:1440)
+    } finally {await browser.close()}
     assert.equal((await call(tokens[i].access_token,'analytics_catalog',{})).isError,undefined)
     const output=await call(tokens[i].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})
     assert.equal(output.structuredContent.metrics.leads_created.value,owners[i].expected)
