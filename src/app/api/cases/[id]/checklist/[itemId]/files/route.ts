@@ -2,7 +2,11 @@ import { NextRequest } from 'next/server'
 import { withCaseChecklist, expectedChecklistVersion } from '@/lib/checklistApi'
 import { checklistPayload } from '@/lib/documentChecklist'
 import { ChecklistError } from '@/lib/documentChecklistPolicy'
-export async function POST(request: NextRequest, { params }: { params: { id: string; itemId: string } }) {
+export async function POST(
+  request: NextRequest,
+  props: { params: Promise<{ id: string; itemId: string }> }
+) {
+  const params = await props.params;
   const body = await request.json().catch(() => ({}))
   return withCaseChecklist(params.id, true, async (db, record) => {
     const item = await db.caseChecklistItem.findFirst({ where: { id: params.itemId, caseId: record.id, active: true } })

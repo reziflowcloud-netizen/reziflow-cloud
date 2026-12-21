@@ -173,7 +173,8 @@ async function getMetaSenderIdForLead(organizationId: string, leadId: string, ch
   return ''
 }
 
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
@@ -192,7 +193,8 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
   return NextResponse.json(messages, { headers: { 'X-Meta-Message-Snapshot': await messageSnapshot(current, params.id, messages), 'Cache-Control': 'private, no-store' } })
 }
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const organizationId = getOrganizationId(user)
