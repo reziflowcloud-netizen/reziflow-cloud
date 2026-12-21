@@ -1,0 +1,41 @@
+name: Install reviewed Runner and restore synthetic CRM
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/operator/install-reviewed-runner.ps1'
+      - '.github/workflows/runner-install-proof.yml'
+permissions:
+  contents: read
+jobs:
+  guarded-preflight:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install detached reviewed release
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/operator/install-reviewed-runner.ps1 -Destination "$env:RUNNER_TEMP/release"
+      - name: Fetch patched PostgreSQL 18.7 test tools
+        shell: pwsh
+        run: pwsh -NoProfile -File "$env:RUNNER_TEMP/release/tests/local-maintenance/install-test-postgres.ps1" -Version '18.7' -Destination "$env:RUNNER_TEMP/pg"
+      - name: Complete maintenance Runner suite
+        shell: pwsh
+        run: pwsh -NoProfile -File "$env:RUNNER_TEMP/release/tests/local-maintenance/runner-tests.ps1" -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
+      - name: Actual idle, waiting-lock and long-transaction refusal on 18.7
+        shell: pwsh
+        run: pwsh -NoProfile -File "$env:RUNNER_TEMP/release/tests/local-maintenance/lock-safety-tests.ps1" -WithPostgres -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
+      - name: Existing one-pending and no-migration end-to-end preflight
+        shell: pwsh
+        run: pwsh -NoProfile -File "$env:RUNNER_TEMP/release/tests/local-maintenance/full-preflight.ps1" -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
