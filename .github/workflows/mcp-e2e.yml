@@ -45,6 +45,8 @@ jobs:
       - run: node tests/setup-analytics.mjs
       - run: node --test tests/analytics-mvp.mjs tests/analytics-pins.mjs
       - run: node tests/setup-mcp.mjs
+      - name: Private logical backup, fresh schema restore and revoke-before-use
+        run: node tests/mcp-private-restore.mjs
       - name: Install Chromium for actual consent form and callback regression
         run: npx playwright install --with-deps chromium
       - name: Real authorization, PKCE, consent, MCP tools and revocation
