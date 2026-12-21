@@ -1,7 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["dub1"],
   "git": {
     "deploymentEnabled": {
+      "codex/dublin-functions-20261221": false,
       "codex/production-readiness-20261215": false,
       "codex/case-comment-editing-20261210": false,
       "codex/mos-document-catalog-20261210": false,
