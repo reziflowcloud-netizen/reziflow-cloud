@@ -16,6 +16,10 @@ try{
   orgs.push(a.id,b.id)
   const password=randomBytes(24).toString('base64url'),owner=await db.user.create({data:{organizationId:a.id,name:'Synthetic owner',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10),role:'owner'}})
   const foreign=await db.client.create({data:{organizationId:b.id,firstName:'Synthetic',lastName:'Foreign'}})
+  const testAdmin=await db.user.create({data:{organizationId:a.id,name:'Synthetic admin',role:'admin',email:randomUUID()+'@example.test',password:owner.password}})
+  await db.organization.update({where:{id:a.id},data:{plan:'free'}})
+  Object.assign(env,{STRIPE_FIXTURE_MODE:'isolated-local',STRIPE_FIXTURE_ORG:a.id,STRIPE_FIXTURE_ORDER:randomBytes(16).toString('hex'),
+    STRIPE_FIXTURE_LINK:'https://buy.stripe.com/test_6oU3cu76mbpqeoibXoenS00'})
   server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3119'],{env,stdio:'ignore',windowsHide:true})
   let ready=false
   for(let n=0;n<100;n++){try{if((await fetch(origin+'/login')).status===200){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200))}
@@ -29,6 +33,29 @@ try{
   await page.locator('input[type="password"]').fill(password)
   await page.locator('button[type="submit"]').click()
   await page.waitForURL('**/dashboard')
+  const qa=await browser.newContext()
+  try {
+    const pay=await qa.newPage()
+    assert.equal((await qa.request.post(origin+'/api/auth/login',{headers:{Origin:origin},data:{email:testAdmin.email,password}})).status(),200)
+    let targetUrl
+    await qa.route('https://buy.stripe.com/**',async route=>{
+      targetUrl=new URL(route.request().url())
+      assert.equal(route.request().headers().referer,undefined)
+      await route.fulfill({status:200,body:'QA boundary only'})
+    })
+    await pay.goto(origin+'/settings/billing')
+    await pay.getByTestId('stripe-sandbox').click({timeout:8000})
+    await pay.waitForURL('https://buy.stripe.com/**',{timeout:8000})
+    assert.equal(targetUrl.href,env.STRIPE_FIXTURE_LINK+'?client_reference_id='+env.STRIPE_FIXTURE_ORDER)
+    await pay.goto(origin+'/settings/billing?checkout=returned')
+    assert.equal((await db.organization.findUniqueOrThrow({where:{id:a.id}})).plan,'free')
+    await db.user.update({where:{id:testAdmin.id},data:{restrictedAccess:true}})
+    await pay.reload()
+    assert.equal(await pay.getByTestId('stripe-sandbox').count(),0)
+    await page.goto(origin+'/settings/billing')
+    assert.equal(await page.getByTestId('stripe-sandbox').count(),0)
+    console.log('SANDBOX_LINK_PASS synthetic reconciliation reference',env.STRIPE_FIXTURE_ORDER)
+  } finally {await qa.close()}
   const me=await context.request.get(origin+'/api/auth/me');assert.equal(me.status(),200)
   const cookies=await context.cookies(),cookie=cookies.find(x=>x.name==='auth-token')
   assert.ok(cookie?.httpOnly);assert.ok(cookie?.secure);assert.equal(cookie.sameSite,'Lax')
