@@ -21,7 +21,8 @@
       "feature/autosave-leads-clients-tasks": false,
       "codex/lead-multiselect-20261214": false,
       "codex/notification-pagination-20261214": false,
-      "codex/analytics-mvp-20261214": false
+      "codex/analytics-mvp-20261214": false,
+      "codex/mcp-20261214": false
     }
   }
 }

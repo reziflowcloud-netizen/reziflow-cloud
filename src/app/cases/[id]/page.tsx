@@ -62,7 +62,7 @@ function VoivodeshipOfficeOptions() {
 }
 
 export default function CaseDetailPage() {
-  const { id } = useParams()
+  const { id } = (useParams() ?? {})
   const router = useRouter()
   const { t, lang } = useLanguage()
   const { restrictedAccess } = useCaseMobileAccess()

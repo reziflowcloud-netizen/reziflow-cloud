@@ -12,6 +12,7 @@ import {
 } from './lib/conferenceAttribution'
 import { isSameOriginRequest, shouldEnforceSameOrigin } from './lib/requestSecurity'
 import { safeNotificationReturn } from './lib/notificationPolicy'
+import { mcpConsentReturn } from './lib/mcpConsentReturn'
 
 const PUBLIC_PATHS = [
   '/',
@@ -49,6 +50,9 @@ const PUBLIC_PREFIXES = ['/assets', '/api/webhooks/leads', '/api/webhooks/meta/l
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  // Protocol endpoints authenticate in the isolated MCP/OAuth handler. They do
+  // not accept CRM bearer-session substitutes; settings keep normal CRM guards.
+  if(pathname==='/api/legalhub'||pathname.startsWith('/api/legalhub/')||pathname==='/.well-known/oauth-authorization-server/api/legalhub'||pathname==='/.well-known/oauth-protected-resource/api/legalhub/mcp')return NextResponse.next()
   if (shouldEnforceSameOrigin(pathname, request.method) && !isSameOriginRequest(request)) {
     return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 })
   }
@@ -67,6 +71,8 @@ export async function middleware(request: NextRequest) {
     // If logged in and on public entry pages, continue to the app.
     if (token && (pathname === '/login' || pathname === '/register')) {
       const payload = await verifyToken(token)
+      const consent=mcpConsentReturn(request.nextUrl.searchParams.get('next'))
+      if(payload&&!isConferenceDemoSession(payload)&&consent)return addConferenceAttribution(NextResponse.redirect(new URL(consent,request.url)))
       // Public page reads (including prefetch, RSC and HEAD) must never end a demo session.
       if (payload && !isConferenceDemoSession(payload) && safeNotificationReturn(request.nextUrl.searchParams.get('next')) === '/dashboard') return addConferenceAttribution(NextResponse.redirect(new URL('/dashboard', request.url)))
     }
