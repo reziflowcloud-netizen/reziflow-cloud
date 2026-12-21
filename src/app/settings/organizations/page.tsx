@@ -14,6 +14,9 @@ type OrganizationItem = {
   status: string
   plan: string
   billingStatus?: string
+  billingProvider: string
+  currentPeriodEndsAt: string | null
+  updatedAt: string
   settings?: Record<string, any> | null
   trialEndsAt: string | null
   createdAt: string
@@ -267,6 +270,13 @@ const orgText = {
 
 export default function OrganizationsPage() {
   const { lang, t } = useLanguage()
+  const manual = {
+    ru: { title: 'Учёт оплаты', status: 'Статус оплаты', period: 'Конец периода (UTC)', note: 'Отмечайте оплату только после сверки. Запись не списывает деньги и не меняет доступ автоматически.', conflict: 'Данные изменились. Обновите страницу и повторно проверьте запись.' },
+    uk: { title: 'Облік оплати', status: 'Статус оплати', period: 'Кінець періоду (UTC)', note: 'Позначайте оплату лише після звірки. Запис не списує кошти й не змінює доступ автоматично.', conflict: 'Дані змінилися. Оновіть сторінку та перевірте запис ще раз.' },
+    pl: { title: 'Ewidencja płatności', status: 'Status płatności', period: 'Koniec okresu (UTC)', note: 'Potwierdź płatność dopiero po weryfikacji. Zapis nie pobiera pieniędzy ani nie zmienia automatycznie dostępu.', conflict: 'Dane się zmieniły. Odśwież stronę i sprawdź wpis ponownie.' },
+  }[lang]
+  const [payment, setPayment] = useState<{org: OrganizationItem, status: string, end: string} | null>(null)
+  const [paymentError, setPaymentError] = useState('')
   const text = orgText[lang] || orgText.ru
   const locale = lang === 'pl' ? 'pl-PL' : lang === 'uk' ? 'uk-UA' : 'ru-RU'
   const statusLabel = (status: string) => ({
@@ -432,6 +442,29 @@ export default function OrganizationsPage() {
     setOrganizations(prev => prev.map(org => org.id === id ? data : org))
     setEditingId(null)
     setSuccess(text.updated)
+  }
+
+  async function savePayment() {
+    if (!payment || !canManageAll || saving) return
+    setSaving(true)
+    setPaymentError('')
+    const {org, status, end} = payment
+    try {
+      const currentPeriodEndsAt = end === (org.currentPeriodEndsAt?.slice(0,10) || '')
+        ? org.currentPeriodEndsAt : end ? end + 'T00:00:00.000Z' : null
+      const response = await fetch('/api/organizations/' + org.id, {
+        method: 'PATCH', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({billingStatus:status, currentPeriodEndsAt, expectedBillingVersion:org.updatedAt}),
+      })
+      if (!response.ok) {
+        setPaymentError(response.status === 409 ? manual.conflict : text.saveFailed)
+        return
+      }
+      const updated = await response.json()
+      setOrganizations(prev => prev.map(item => item.id === org.id ? updated : item))
+      setPayment(null)
+      setSuccess(text.updated)
+    } catch { setPaymentError(text.saveFailed) } finally { setSaving(false) }
   }
 
   function openPasswordReset(org: OrganizationItem) {
@@ -706,7 +739,15 @@ export default function OrganizationsPage() {
                         }}>{statusLabel(org.status)}</span>
                       )}
                     </td>
-                    <td>{billingLabel(org.billingStatus)}</td>
+                    <td>
+                      {billingLabel(org.billingStatus)}
+                      {org.currentPeriodEndsAt && <div>{org.currentPeriodEndsAt.slice(0,10)} UTC</div>}
+                      {canManageAll && org.billingProvider === 'manual' && !editingId &&
+                        <button className="btn btn-secondary" disabled={saving} data-testid={'payment-' + org.id}
+                          onClick={()=>{setPaymentError('');setPayment({org,status:org.billingStatus || 'manual',end:org.currentPeriodEndsAt?.slice(0,10) || ''})}}>
+                          {manual.title}
+                        </button>}
+                    </td>
                     <td>
                       {editingId === org.id && canManageAll ? (
                         <input className="input" type="date" value={editForm.trialEndsAt} onChange={e => setEditForm(p => ({ ...p, trialEndsAt: e.target.value }))} />
@@ -796,6 +837,32 @@ export default function OrganizationsPage() {
           </div>
         </div>
 
+        {canManageAll && payment && (
+          <div className="billing-contact-overlay">
+            <section role="dialog" aria-modal="true" aria-labelledby="payment-title" className="billing-contact-modal" style={{maxWidth:'min(440px, 94vw)', overflowWrap:'anywhere'}}>
+              <h2 id="payment-title">{manual.title}</h2>
+              <p>{payment.org.name} · {payment.org.slug} · {planLabel(payment.org.plan)}</p>
+              <form className="billing-contact-form" onSubmit={event=>{event.preventDefault();void savePayment()}}>
+                <label>{manual.status}
+                  <select className="select" data-testid="payment-status" disabled={saving} value={payment.status}
+                    onChange={e=>setPayment({...payment,status:e.target.value})}>
+                    {['manual','active','past_due','canceled','expired','trialing'].map(s=><option key={s} value={s}>{billingLabel(s)}</option>)}
+                  </select>
+                </label>
+                <label>{manual.period}
+                  <input className="input" type="date" data-testid="payment-period" disabled={saving}
+                    required={payment.status==='active'} value={payment.end} onChange={e=>setPayment({...payment,end:e.target.value})}/>
+                </label>
+                <p>{manual.note}</p>
+                {paymentError && <p role="alert">{paymentError}</p>}
+                <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
+                  <button type="submit" className="btn btn-primary" disabled={saving}>{text.save}</button>
+                  <button type="button" className="btn btn-secondary" disabled={saving} onClick={()=>setPayment(null)}>{text.cancel}</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        )}
         {passwordResetTarget && (() => {
           const targetAdmin = passwordResetTarget.users?.[0]
           return (

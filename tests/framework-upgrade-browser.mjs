@@ -83,7 +83,7 @@ try{
   for(const path of ['/leads','/clients','/cases','/tasks','/settings/users']){
     const r=await page.goto(origin+path);assert.equal(r.status(),200,path)
   }
-  await checkManualBilling({browser,db,origin,ownerRequest:context.request,a,b})
+  await checkManualBilling({browser,context,db,origin,ownerRequest:context.request,a,b})
   const changed=await context.request.patch(origin+'/api/users/'+owner.id,{headers:{Origin:origin},data:{name:'Synthetic renamed'}})
   assert.equal(changed.status(),200,'Async cookies must refresh on actual profile write')
   assert.notEqual((await context.cookies()).find(x=>x.name==='auth-token')?.value,cookie.value)

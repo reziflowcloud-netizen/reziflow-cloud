@@ -1,8 +1,8 @@
 name: Framework security and actual CRM browser regression
 on:
   pull_request:
-    branches: [main]
-    paths: ['tests/billing-counts.mjs','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','.github/workflows/framework-readiness.yml']
+    branches: [main, 'codex/latency-20261221']
+    paths: ['tests/manual-billing-synthetic.mjs','tests/billing-counts.mjs','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','.github/workflows/framework-readiness.yml']
 permissions:
   contents: read
 jobs:
