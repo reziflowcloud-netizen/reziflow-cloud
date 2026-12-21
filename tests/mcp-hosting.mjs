@@ -4,7 +4,7 @@ import {randomUUID,randomBytes,createHash,generateKeyPairSync} from 'node:crypto
 import {readFileSync} from 'node:fs'
 import {PrismaClient} from '@prisma/client'
 import bcrypt from 'bcryptjs'
-import {request} from 'playwright'
+import {request,chromium} from 'playwright'
 import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
 import {databaseBinding,mcpHostingConfig,hostedDiscovery} from '../src/lib/mcp/hostingConfig.mjs'
 import {createAnalyticsService} from '../src/lib/analytics/service.ts'
@@ -56,7 +56,7 @@ try{
   const hashes=new Map()
   for(const count of [10,5]){
     const org=await db.organization.create({data:{name:'ARTIFICIAL HOSTED QA',slug:'hosted-'+randomUUID()}});orgs.push(org.id)
-    const password=randomBytes(24).toString('base64url'),u=await db.user.create({data:{organizationId:org.id,role:'owner',name:'Synthetic owner',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10)}})
+    const password=randomBytes(24).toString('base64url'),u=await db.user.create({data:{organizationId:org.id,role:'admin',name:'Synthetic organization representative',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10)}})
     await db.lead.createMany({data:Array.from({length:count},()=>({organizationId:org.id,fullName:'Synthetic only',createdAt:new Date('2026-11-10Z'),source:'manual',status:'Новый'}))})
     owners.push({...u,password,expected:count})
     await createAnalyticsService(reader,new PostgresAnalyticsReleaseStore(publisher),()=>new Date('2026-12-15T12:00Z')).query({id:u.id,organizationId:org.id,sessionVersion:0},{month:'2026-11',metric:'summary'})
@@ -64,9 +64,13 @@ try{
     hashes.set(org.id,releaseDigest(org.id,'organization-v2',release.payload))
   }
   const key=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'});Object.assign(key,{kid:randomUUID(),alg:'RS256',use:'sig'})
-  const manifest={version:1,issuer,projectId:'prj_gMUViebCat7Kp7c9WuvMZiiCNQFe',crmBinding:databaseBinding(readerUrl.href),privateBinding:databaseBinding(privateUrl.href),crmRole:readerRole,privateRole,pilots:owners.map(u=>({organization:u.organizationId,consentReference:'synthetic-explicit-owner-consent',releaseHash:hashes.get(u.organizationId)})),clients:['hosted-chatgpt-qa','hosted-claude-qa'].map(client_id=>({client_id,redirect_uris:[callback],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))}
+  const manifest={version:1,issuer,projectId:'prj_gMUViebCat7Kp7c9WuvMZiiCNQFe',crmBinding:databaseBinding(readerUrl.href),privateBinding:databaseBinding(privateUrl.href),crmRole:readerRole,privateRole,pilots:owners.map(u=>({organization:u.organizationId,consentActorId:u.id,consentReference:'synthetic-explicit-owner-consent',releaseHash:hashes.get(u.organizationId)})),clients:['hosted-chatgpt-qa','hosted-claude-qa'].map((client_id,i)=>({client_id,redirect_uris:[callback,i?'https://claude.ai/api/mcp/auth_callback':'https://chatgpt.com/connector_platform_oauth_redirect'],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))}
   const raw=JSON.stringify(manifest),env={DATABASE_URL:target.href,JWT_SECRET:'synthetic-hosting-'+randomBytes(48).toString('base64url'),MCP_ENABLED:'true',MCP_HOSTING_MODE:'vercel',MCP_DATA_MODE:'synthetic',MCP_ANALYTICS_DATABASE_URL:readerUrl.href,MCP_PRIVATE_DATABASE_URL:privateUrl.href,MCP_DEPLOYMENT_MANIFEST:raw,MCP_DEPLOYMENT_MANIFEST_SHA256:createHash('sha256').update(raw).digest('hex'),MCP_COOKIE_KEYS:JSON.stringify([randomBytes(48).toString('base64url')]),MCP_JWKS:JSON.stringify({keys:[key]}),MCP_PRIVATE_KEY:randomBytes(32).toString('base64')}
   assert.equal(mcpHostingConfig(env).issuer,issuer)
+  const unsigned=structuredClone(manifest)
+  delete unsigned.pilots[0].consentActorId
+  const invalid=JSON.stringify(unsigned)
+  assert.throws(()=>mcpHostingConfig({...env,MCP_DEPLOYMENT_MANIFEST:invalid,MCP_DEPLOYMENT_MANIFEST_SHA256:createHash('sha256').update(invalid).digest('hex')}),/CONFIGURATION_REFUSED/)
   assert.throws(()=>mcpHostingConfig({...env,MCP_DEPLOYMENT_MANIFEST_SHA256:'0'.repeat(64)}),/CONFIGURATION_REFUSED/)
   assert.throws(()=>mcpHostingConfig({...env,VERCEL:'1'}),/CONFIGURATION_REFUSED/)
   await start({...env,MCP_ENABLED:'false'})
@@ -91,16 +95,62 @@ try{
     assert.equal(response.status(),200);const tokens=await response.json();assert.ok(tokens.access_token);return tokens
   }
   async function call(token,name,args){const client=new Client({name:'isolated-hosting-QA-not-vendor',version:'1'});try{await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+token}}}));return await client.callTool({name,arguments:args})}finally{await client.close()}}
+  const secondPassword=randomBytes(24).toString('base64url')
+  const other=await db.user.create({data:{organizationId:owners[0].organizationId,role:'admin',name:'Other admin',email:randomUUID()+'@example.test',password:await bcrypt.hash(secondPassword,10)}})
+  const unlisted=await login({...other,password:secondPassword})
+  assert.equal((await unlisted.get(origin+'/api/mcp-connections')).status(),403)
+  assert.equal((await unlisted.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true,acknowledged:true}})).status(),403)
+  const otherSettings=await unlisted.get(origin+'/settings')
+  assert.equal(otherSettings.status(),200)
+  assert.ok(!(await otherSettings.text()).includes('/settings/ai-connections'))
   const sessions=[];const tokens=[]
   for(let i=0;i<owners.length;i++){
     const ctx=await login(owners[i]);sessions.push(ctx)
     assert.equal((await ctx.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true}})).status(),403,'Owner acknowledgement mandatory')
-    assert.equal((await ctx.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true,acknowledged:true}})).status(),200)
-    tokens.push(await authorize(ctx,manifest.clients[i].client_id))
+    const before=await (await ctx.get(origin+'/api/mcp-connections')).json()
+    assert.deepEqual(before.setup,[])
+    const browser=await chromium.launch()
+    try {
+      const page=await browser.newPage({storageState:await ctx.storageState(),viewport:{width:i?390:1440,height:840}})
+      page.setDefaultTimeout(12000)
+      await page.goto(origin+'/settings')
+      const link=page.locator('a[href="/settings/ai-connections"]').first()
+      await link.waitFor({state:'attached'})
+      await page.goto(origin+'/settings/ai-connections')
+      const button=page.getByTestId('configure')
+      await button.waitFor()
+      assert.equal(await button.isDisabled(),true)
+      await page.getByTestId('ack').check()
+      await button.click()
+      const setup=page.getByTestId('setup')
+      await setup.waitFor()
+      const item=setup.locator('details').nth(i)
+      await item.locator('summary').click()
+      assert.equal(await item.getByLabel('MCP URL').inputValue(),resource)
+      assert.equal(await item.getByLabel('Client ID').inputValue(),manifest.clients[i].client_id)
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'No overflow')
+      const metadata=await (await ctx.get(origin+'/api/mcp-connections')).json()
+      assert.equal(metadata.setup.length,2)
+      for(const row of metadata.setup)assert.deepEqual(Object.keys(row).sort(),['clientId','endpoint','provider'])
+      assert.equal(JSON.stringify(metadata).includes('synthetic-explicit-owner-consent'),false)
+      tokens.push(await authorize(ctx,manifest.clients[i].client_id))
+      await page.getByTestId('refresh').click()
+      const grant=page.getByTestId('grant')
+      await grant.waitFor()
+      assert.ok((await grant.innerText()).includes(i?'Claude':'ChatGPT'))
+      console.log('PASS connection guide width',i?390:1440)
+    } finally {await browser.close()}
     assert.equal((await call(tokens[i].access_token,'analytics_catalog',{})).isError,undefined)
     const output=await call(tokens[i].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})
     assert.equal(output.structuredContent.metrics.leads_created.value,owners[i].expected)
   }
+  const changed=structuredClone(manifest)
+  changed.pilots[0].consentReference='another-synthetic-reference'
+  const changedRaw=JSON.stringify(changed)
+  await stop();await start({...env,MCP_DEPLOYMENT_MANIFEST:changedRaw,MCP_DEPLOYMENT_MANIFEST_SHA256:createHash('sha256').update(changedRaw).digest('hex')})
+  assert.equal((await (await sessions[0].get(origin+'/api/mcp-connections')).json()).enabled,false)
+  await assert.rejects(call(tokens[0].access_token,'analytics_catalog',{}))
+  assert.equal((await call(tokens[1].access_token,'analytics_catalog',{})).isError,undefined)
   await stop();await start(env)
   assert.equal((await call(tokens[0].access_token,'analytics_summary',{month:'2026-11',metric:'summary'})).structuredContent.metrics.leads_created.value,10,'Durable tokens/releases survive process restart')
   const [aRelease]=await ledger.$queryRaw`SELECT payload FROM analytics_private."Release" WHERE organization=${owners[0].organizationId}`
@@ -124,7 +174,7 @@ try{
   await assert.rejects(call(tokens[0].access_token,'analytics_catalog',{}))
   const audit=await ledger.$queryRaw`SELECT kind,policy_version FROM mcp_private."ControlAudit"`
   assert.ok(audit.some(r=>r.kind==='org_enabled'&&r.policy_version==='aggregate-v1'));assert.ok(audit.some(r=>r.kind==='connection_revoked'))
-  console.log('HOSTED_MCP_QA_PASS disabled404; strict reader/private roles; canonical prefixed discovery/OAuth/PKCE; actual CRM password login/owner consent; tools10/5; process restart; isolation/revocation. SDK integration only, not a repeated vendor trial. No Production.')
+  console.log('HOSTED_MCP_QA_PASS disabled404; strict reader/private roles; canonical prefixed discovery/OAuth/PKCE; actual CRM password login/designated admin consent; tools10/5; process restart; isolation/revocation. SDK integration only, not a repeated vendor trial. No Production.')
 }finally{
   for(const c of contexts)await c.dispose()
   await stop();await reader?.$disconnect();await privateApp?.$disconnect();await publisher?.$disconnect();await ledger?.$disconnect()
