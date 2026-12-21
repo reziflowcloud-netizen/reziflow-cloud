@@ -14,12 +14,15 @@ on the existing project. Owner approved ONE legalhub-mcp-private Micro/eu-west-1
 at about $10 additional / $35 total monthly Supabase before tax/overages. This
 specific cost no longer needs another approval. No other paid service permitted.
 
-Supabase connector still has Kitchen-only scope and refuses LegalHub org/cost
-calls. Correct Dashboard form is filled: exact name, Pro organization, Micro,
-Ireland, standard Postgres, Data API OFF, automatic public-table RLS ON, +$10/mo.
-No project is created: mandatory new-password entry/submission is owner-only
-under browser credential rules. This blocks actual cloud bootstrap/first backup/
-new-project SSL test, not the independent code work. No wrong-org fallback.
+Owner created legalhub-mcp-private, ref ubxqqhveaitnsdeicjva, in that exact
+organization: Micro/eu-west-1/PostgreSQL17.12. Protected local owner profile is now
+saved and validated; no further password/cost action is required. Supabase
+connector remains Kitchen-only, so verified Dashboard and fixed-scope private
+connection were used. Data API OFF/private SSL Enforcement ON after restoration.
+Locked bootstrap PASS: tables8/all FORCE RLS, policies11, roles2 NOLOGIN/no
+memberships/admin, runtime no database CREATE/TEMP or CREATE in ANY schema.
+Actual strict Prisma Session and Transaction Pooler cold/warm/backend TLS TRUE.
+No rows loaded or CRM connection fallback. [Sanitized receipt](evidence/mcp-private-store-20261221.json).
 [Private store/bootstrap/recovery details](mcp-private-store-20261221.md).
 
 ## Prepared component outcomes
@@ -28,13 +31,13 @@ new-project SSL test, not the independent code work. No wrong-org fallback.
 |---|---|---|
 | Next patch | Locked16.5.3, includes published16.5.2 security fixes; local build/types/audit0/artifacts PASS | Exact-head CI and explicit #37 release authorization |
 | Private keys | Fresh RSA/cookie/AEAD keys in current-user DPAPI outside Git; closed user/SYSTEM ACL, encrypted backup/recovery/purpose checks PASS; not deployed | Off-machine/custodian recovery and later Sensitive installation |
-| Private recovery | Actual logical pg_dump/data-only restore into fresh exact-reviewed schemas, canonical pins2 retained, OFF/revoke-all/purge before runtime, immutable releases/RLS FORCE PASS | Actual new project/first provider recovery point and physical cloud rehearsal |
+| Private recovery | Actual provider empty-baseline physical restore PASS; locked bootstrap reapplied. Live empty cloud private dump->fresh local exact schema and protected backup recovery PASS. Separate nonempty synthetic pins2/OFF/revoke/purge/RLS proof PASS | Post-bootstrap provider snapshot before pilot; external key/pin custody. Initial physical snapshot predates private schema and proves no nonempty grant recovery |
 | Analytics | Immutable dated v2/k5/joint suppression unchanged; no on-call publication or silent rebuild | Named owner's reviewed initial release/pins; regular refresh remains review-only |
-| MCP | Same-origin canonical adapter, current permissions/PKCE/resource/revoke, separate identities, default OFF; updated hosted QA | Private cloud store, protected env/manifest/keys, staging ingress/log/trust and explicit pilot consent |
+| MCP | Same-origin canonical adapter, permissions/PKCE/resource/revoke; actual private cloud store isolated, empty and service roles NOLOGIN, integration OFF | Approved Sensitive installation/login activation, protected manifest/keys, staging ingress/log/trust and explicit pilot consent |
 | Atomic deletion | Actual restricted PostgreSQL12/12; rollback/history/isolation retained; local cleanup now binds original store | Approved exact migration/key/operating worker and actual provider/filesystem rehearsal |
 | CRM roles | Observed32-table RLS fixture, exact31 runtime+7 reader policies, existing grants, no BYPASSRLS/PUBLIC privileges | Coherent approved protected profiles/identities/41-policy+grant window; actual candidate credential attestation |
 | Runner | Exact outbox hash,41-policy restore closure, role-OID/capability sealing; existing17/18/cross-version suite preserved | Pinned package/profile installation and authorized operator run; new-sequence split-role migrations still STOP |
-| TLS | Accepted strict Direct/Pooler Prisma5.22 cold/warm proof with explicit approved CA; CA packaged/pinned; engine negatives preserved | Deployed Sensitive client inventory/trust and new-private-project Enforcement-on/both-leg/recycle rehearsal |
+| TLS | Accepted CRM strict Direct/Pooler evidence retained. NEW private Enforcement ON: actual Prisma5.22 Session5432/Transaction6543 strict CA/hostname, cold/warm/recycle and backend TLS TRUE; Node certificate negatives PASS | Deployed CRM Sensitive client inventory/trust and separately approved CRM client config/Enforcement windows; new private Direct unavailable, no false claim |
 | Nano to Micro | Actual Dashboard confirms both rates0.01344/hour; no compute increase | Separate approved downtime/recovery window; no resize performed |
 
 The December15 unpublished-patch blocker is CLOSED: official security fixes are
@@ -53,16 +56,17 @@ direct-history SI/parent cascades are unchanged. No grants widened for a test.
 
 Existing SSL evidence is not repeated unnecessarily. A patched Next version does
 not reveal Vercel Sensitive URLs or prove the Pooler backend leg. CRM Enforcement
-cannot be enabled merely to close a preparation checkbox. First use the authorized
-new empty private project for synthetic strict-CA/Pooler/recycle proof after it
-exists; complete client inventory and record actual deployed trust before CRM
-toggle. No alternate endpoint, credential or accept_invalid_certs fallback.
+cannot be enabled merely to close a preparation checkbox. The authorized new
+private strict-CA/Pooler/both-leg/recycle rehearsal now PASSES. Transaction mode
+requires pgbouncer=true; Session is used for logical backup. Complete deployed
+CRM client inventory and trust attestation before its toggle. No alternate
+endpoint/credential or accept_invalid_certs fallback.
 
 ## Feature heads and compatibility
 
 - #37 b29389218a85d3ccac2a60814b1beea81c4e532b: priority security baseline, no new migration.
 - #34 14a8511357455854ed3a0034cd52d39a8e879ada: Analytics plus the same patched baseline.
-- #35 c0764d2800309333ec889e17acb907b6fc2bcbe1: dependent on #34, same patch, protected keys/logical recovery QA.
+- #35 7cdc8a05a9d37dbb910ef8be8c6096181b704d73: dependent on #34, same patch, locked private bootstrap/complete DDL guard, actual cloud Pooler/recovery proof.
 - #36 60eeb54fdc4c9675bcc3eec3f85b047896688d35: same patch, local-storage binding and12 real PostgreSQL checks.
 - #33 integrates the above for union CI and operator/docs review; its final exact head and CI are on the PR.
 
@@ -135,7 +139,7 @@ R6 - ANALYTICS then MCP, CONDITIONAL - NOT GO yet:
 14a8511357455854ed3a0034cd52d39a8e879ada and its normal deployment. Keep initial
 publication limited to the named owner's explicitly consented immutable v2/pins;
 no regular refresh activation. Retarget #35 to main AFTER #34 merges, recheck
-reduced diff/CI, then authorize exact c0764d2800309333ec889e17acb907b6fc2bcbe1
+reduced diff/CI, then authorize exact 7cdc8a05a9d37dbb910ef8be8c6096181b704d73
 deployment with global and organization integration OFF. No real-data pilot in
 this permission; owner/provider/account/sharing/retention consent is separate."
 
@@ -161,12 +165,15 @@ new credentials/key rotation and external pin verification before new consent.
 Actual provider backups exclude custom-role passwords. Local DPAPI backup is not
 off-machine recovery; an owner-approved custodian/vault rehearsal remains needed.
 
-Immediate mandatory owner action is the prepared project's new password and
-submission, followed by correct-org connector/protected bootstrap access. Then
-actual cloud private bootstrap/first backup/physical restore and SSL both-leg test
-can finish. Other remaining gates are actual deployed client attestation and
-worker/provider/original-filesystem operating proof, plus explicit Production
-permissions above. No second billing approval or accepted vendor retrial needed.
+Project creation, local password handoff, locked bootstrap, first empty-baseline
+provider restore, live private logical restore, protected backup recovery and
+both-leg Pooler proof are COMPLETED. MCP stays OFF; no real records transferred.
+The provider's initial physical snapshot predates bootstrap: verify a later
+post-bootstrap recovery point before pilot, plus external key/pin custody.
+Remaining gates: actual deployed CRM client attestation, worker/provider/original
+filesystem operating proof, approved Sensitive/login installation and named
+pilot consent, then explicit Production permissions above. No second billing
+approval, secret in chat, new project, vendor retrial or historical audit needed.
 
 Sources: [published Next security release](https://nextjs.org/blog/december-2026-security-release),
 [stable16.5.3](https://github.com/vercel/next.js/releases/tag/v16.5.3),

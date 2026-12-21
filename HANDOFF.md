@@ -2,16 +2,17 @@
 
 ## Production release preparation - 2026-12-21
 
-Current report: [release candidates, actual gates and sequential permissions](docs/production-release-20261221.md). Supabase Pro confirmed for LegalHub org btgxrccchaawdnkvzbpo; owner approved ONE MCP Micro in eu-west-1. Correct Dashboard form is prepared (+10/month); project is not created because new database password entry/submission is owner-only. No second billing approval needed.
+Current report: [release candidates, actual gates and sequential permissions](docs/production-release-20261221.md). ONE authorized private Micro now exists: legalhub-mcp-private, ubxqqhveaitnsdeicjva, eu-west-1, PostgreSQL17.12, actual LegalHub Pro organization btgxrccchaawdnkvzbpo. Data API OFF, private SSL Enforcement ON after restore. Existing CRM and Kitchen untouched. No new billing or credential-entry confirmation needed.
 
-Next16.5.3 includes the published16.5.2 security fixes. All candidates use the same patched baseline; former unpublished-patch blocker is closed. #37 b29389218a85d3ccac2a60814b1beea81c4e532b; #34 14a8511357455854ed3a0034cd52d39a8e879ada; #35 c0764d2800309333ec889e17acb907b6fc2bcbe1; #36 60eeb54fdc4c9675bcc3eec3f85b047896688d35. Final exact CI is on each PR. #33 union source/CI remains the operator review candidate.
+Private bootstrap PASS: tables8/all FORCE RLS, policies11, roles2 NOLOGIN/no admin or memberships, runtime DB CREATE/TEMP and schema CREATE denied. Owner profile sealed/validated locally, no secret output. Actual strict Prisma Session5432 and Transaction6543 cold/warm/backend TLS TRUE; transaction pgbouncer=true required. Initial provider empty-baseline physical restore PASS, reviewed bootstrap reapplied. Live empty private cloud logical dump->fresh local exact schema restore and DPAPI backup recovery PASS. Separate local nonempty synthetic restore preserves pins2 and revokes before runtime. [Actual evidence](docs/evidence/mcp-private-store-20261221.json). Post-bootstrap provider snapshot and off-machine key/pin custody remain pilot gates.
 
-Protected MCP keys created outside Git with CurrentUser DPAPI/user+SYSTEM ACL; encrypted backup/same-profile recovery PASS, no Vercel installation. Actual isolated private logical backup/restore PASS with canonical pins, OFF/revoke-all/purge before runtime and RLS FORCE. Off-machine key custody and actual provider physical recovery still gate pilot. Outbox local cleanup now binds the original store, no checkout/ENOENT fallback; restricted PostgreSQL12/12 PASS.
+Next16.5.3 includes published16.5.2 security fixes. Exact candidates: #37 b29389218a85d3ccac2a60814b1beea81c4e532b; #34 14a8511357455854ed3a0034cd52d39a8e879ada; #35 7cdc8a05a9d37dbb910ef8be8c6096181b704d73; #36 60eeb54fdc4c9675bcc3eec3f85b047896688d35. Exact CI maintained on PRs. #33 contains their union for compatibility review; release its remaining operator/docs diff LAST.
 
-[Separate Nano-to-Micro plan](docs/crm-nano-micro-20261221.md): Dashboard shows identical0.01344/hour; resize not performed. Actual client attestation/new-private both-leg TLS and worker/provider/filesystem evidence remain gates. No Production merge/deploy/env/roles/SSL/migration/PREFLIGHT/APPLY or installed Runner change; remote main3bf unchanged. Accepted vendor trial and historical audit not repeated. PR30/backlog preserved.
+Outbox actual restricted PostgreSQL12/12 and Runner14 outbox+11 policy/129 structure checks PASS; no grant/history-policy widening. Remaining: actual deployed CRM client trust inventory, worker/provider/original-store operating rehearsal, external key custody and named pilot consent. [Separate Nano-to-Micro plan](docs/crm-nano-micro-20261221.md) retains identical hourly rate; resize NOT performed.
+
+MCP remains OFF. Remote main3bfbb18f0af614d6849667308f046679eb95000e unchanged. No CRM Production merge/deploy/env/roles/SSL/migration/PREFLIGHT/APPLY or installed Runner change. Accepted vendor trial and historical audit NOT repeated. PR30/backlog preserved.
 
 Earlier dated sections below are historical.
-
 
 ## Production readiness - 2026-12-15
 

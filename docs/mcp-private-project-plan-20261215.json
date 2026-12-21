@@ -1,7 +1,7 @@
 {
-  "kind": "review-only provisioning plan; not an API request",
+  "kind": "authorized private provisioning record and unreleased pilot gates",
   "provisioningAuthorized": true,
-  "created": false,
+  "created": true,
   "organization": {
     "id": "btgxrccchaawdnkvzbpo",
     "dashboardName": "reziflowcloud-netizen's",
@@ -15,7 +15,7 @@
   },
   "project": {
     "name": "legalhub-mcp-private",
-    "ref": null,
+    "ref": "ubxqqhveaitnsdeicjva",
     "region": "eu-west-1",
     "compute": "Micro",
     "memoryGB": 1,
@@ -24,17 +24,18 @@
       17,
       18
     ],
-    "versionSelection": "supported GA offered by Dashboard; verify before creation",
+    "versionSelection": "actual PostgreSQL17.12 verified",
     "schemas": [
       "analytics_private",
       "mcp_private"
     ],
-    "dataApi": "disabled before serving; private schemas never exposed",
+    "dataApi": "OFF, verified after physical restore",
     "auth": "unused; LegalHub CRM OAuth remains the identity source",
     "storageBuckets": [],
     "realCrmCopies": false,
     "initialPilotOrganizations": [],
-    "integrationEnabled": false
+    "integrationEnabled": false,
+    "actualPostgresVersion": "17.12"
   },
   "costUSD": {
     "subscriptionMonthly": 25,
@@ -60,17 +61,19 @@
       "scripts/security/mcp-private-store.sql"
     ],
     "crmReaderRlsProfile": "scripts/security/crm-analytics-reader-rls-profile.sql",
-    "separateCrmRoleWindow": "38 CRM +3 outbox exact-role policies; explicit protected Runner crmPolicyProfile and cleanupPolicyProfile; never part of private project creation"
+    "separateCrmRoleWindow": "38 CRM +3 outbox exact-role policies; explicit protected Runner crmPolicyProfile and cleanupPolicyProfile; never part of private project creation",
+    "privateRolesState": "two NOLOGIN/NOINHERIT, no admin flags or memberships; runtime no DB CREATE/TEMP or CREATE in any schema; no active service credentials"
   },
   "security": {
     "physicalSeparation": "new project/cluster identity and database OID checked against CRM",
-    "sslEnforcementNewPrivateProject": "enable and verify both Pooler legs before private data; requires authorized provisioning",
+    "sslEnforcementNewPrivateProject": "ON, post-restore Dashboard verified; strict Prisma Session and Transaction Pooler backend TLS TRUE",
     "clientTls": "require + strict hostname/CA validation; use verified project CA",
     "keys": "persistent signing/cookie/AEAD keys in server-only Sensitive configuration and protected recovery material",
-    "backup": "included daily backup, 7 days; rehearsal plus protected disclosure pins and key recovery required",
+    "backup": "included daily/7 days; first actual snapshot2026-12-21T09:33:27Z predates bootstrap; initial empty-baseline provider restore PASS; live private logical dump->local restore and protected backup recovery PASS",
     "restore": "integration OFF, revoke all, rotate keys, verify release pins before fresh consent",
     "runtimes": "existing Vercel Pro project only; no fallback to CRM owner connection",
-    "privateRelease": "prepublished/pinned immutable bundle; no tool-call computation"
+    "privateRelease": "prepublished/pinned immutable bundle; no tool-call computation",
+    "physicalBinding": "6253674572a05ecdd395d63245656049521a09fbe8e4b29fbd1f064d76d7f0b1"
   },
   "excludedPaidAddons": [
     "PITR",
@@ -90,11 +93,20 @@
     "migrationOrDeployment": false
   },
   "creationGates": [
-    "cost and one-project authorization already granted by owner on 2026-12-21; do not ask again",
-    "mandatory owner-only browser password entry and submission; prepared correct-org form",
-    "correct-org connector or protected new-project owner connection required before bootstrap",
-    "new project physical identity, CA, Data API OFF and narrow role/backup proofs before private data",
+    "creation and owner-only local password step COMPLETED; do not ask again",
+    "Supabase connector remains Kitchen-only; protected fixed-scope private owner connection verified",
+    "post-bootstrap provider recovery point and external key/pin custody remain pilot gates",
+    "separate approved Sensitive installation and narrow service login activation; integration remains OFF",
     "no existing CRM changes, other paid services or Production release operations"
   ],
-  "authorizationDate": "2026-12-21"
+  "authorizationDate": "2026-12-21",
+  "bootstrap": {
+    "locked": true,
+    "tables": 8,
+    "enableAndForceRls": 8,
+    "policies": 11,
+    "allPrivateRowCounts": 0,
+    "postProviderRestoreReapplied": true
+  },
+  "evidence": "docs/evidence/mcp-private-store-20261221.json"
 }
