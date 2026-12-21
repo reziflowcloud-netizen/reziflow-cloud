@@ -1,4 +1,5 @@
 import {checkManualBilling} from './manual-billing-synthetic.mjs'
+import {createServer,createConnection} from 'node:net'
 import assert from 'node:assert/strict'
 import {randomUUID,randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
@@ -8,9 +9,106 @@ import {chromium} from 'playwright'
 
 const target=new URL(process.env.LEAD_ASSIGNMENT_QA_URL||'about:blank')
 assert.equal(target.hostname,'127.0.0.1');assert.ok(target.port&&target.port!=='5432');assert.equal(target.pathname,'/lead_assignment_qa');assert.equal(target.search+target.hash,'')
+assert.equal(target.protocol,'postgresql:');assert.equal(target.username,'synthetic');assert.equal(target.password,'synthetic-ci-only')
+assert.ok(Number(target.port)>1024)
 const db=new PrismaClient({datasourceUrl:target.href}),origin='http://127.0.0.1:3119',orgs=[]
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(path|systemroot|windir|temp|tmp|localappdata|userprofile|home)$/i.test(k)))
 Object.assign(env,{NODE_ENV:'production',DATABASE_URL:target.href,JWT_SECRET:'synthetic-framework-'+randomBytes(48).toString('base64url'),NEXT_TELEMETRY_DISABLED:'1'})
+// Only for the disposable framework test above. Both arms share one loopback
+// TCP pair per Prisma connection. Defer reply delivery, without interpreting
+// bytes or adding a timer serially for every chunk in the same DB response.
+function loopbackTiming() {
+  let ms = 0, deliveries = 0
+  const sockets = new Set()
+  const listener = createServer(app => {
+    const pg = createConnection({host:'127.0.0.1', port:Number(target.port)})
+    const queue = []
+    function close() {
+      app.destroy()
+      pg.destroy()
+      for (const timer of queue) clearTimeout(timer)
+      queue.length = 0
+      sockets.delete(app)
+    }
+    sockets.add(app)
+    for (const socket of [app, pg]) {
+      socket.setNoDelay(true)
+      socket.on('error',close)
+      socket.once('close', close)
+    }
+    app.pipe(pg)
+    pg.on('data', data => {
+      if (!ms) return void app.write(data)
+      queue.push(setTimeout(() => {
+        queue.shift()
+        if (!app.destroyed) {
+          deliveries++
+          app.write(data)
+        }
+      }, ms))
+    })
+  })
+  return {
+    async start(){
+      await new Promise((resolve,reject) => {
+        listener.once('error', reject)
+        listener.listen(0, '127.0.0.1', resolve)
+      })
+      const url = new URL(target.href)
+      url.port = String(listener.address().port)
+      return url.href
+    },
+    set(value) { assert.ok([0,20].includes(value)); ms = value; deliveries = 0 },
+    count() { return deliveries },
+    stop(){ listener.close(); for (const socket of sockets) socket.destroy() },
+  }
+}
+const timing = loopbackTiming()
+
+async function measureEdits(context, organizationId, foreignOrg, fixtures, delayMs) {
+  for (const [name, field] of [['leads','city'],['clients','city'],['cases','caseNumber']]) {
+    const model = db[name.slice(0,-1)]
+    const id = fixtures.get(name).values().next().value
+    const read = () => model.findFirstOrThrow({where:{id,organizationId}})
+    const initial = await read()
+    let expectedUpdatedAt = initial.updatedAt.toISOString()
+    const headers = {Origin:origin, [name==='cases'?'X-LegalHub-Case-Write':'X-LegalHub-Entity-Write']:'versioned'}
+    const patch = (key, stamp, value) => context.request.patch(origin+'/api/'+name+'/'+key, {
+      headers, data:{expectedUpdatedAt:stamp,[field]:value}, maxRedirects:0
+    })
+    const times = []
+    let value
+    for (let n=0; n<33; n++) {
+      value = 'fixture-'+delayMs+'-'+n
+      const start = performance.now()
+      const response = await patch(id, expectedUpdatedAt, value)
+      try {
+        const bytes = await response.body()
+        const elapsed = performance.now()-start
+        assert.equal(response.status(),200,name+' edit')
+        const updated=JSON.parse(bytes.toString('utf8'))
+        assert.equal(updated.id,id)
+        assert.equal(updated[field],value)
+        assert.ok(Date.parse(updated.updatedAt)>Date.parse(expectedUpdatedAt))
+        expectedUpdatedAt = updated.updatedAt
+        if(n>=3) times.push(elapsed)
+      } finally { await response.dispose() }
+    }
+    const stale=await patch(id,initial.updatedAt.toISOString(),'stale')
+    assert.equal(stale.status(),409,name+' stale edit')
+    await stale.dispose()
+    assert.equal((await read())[field],value)
+    const foreign = await model.findFirstOrThrow({where:{organizationId:foreignOrg}})
+    const blocked=await patch(foreign.id,foreign.updatedAt.toISOString(),'foreign')
+    assert.equal(blocked.status(),404,name+' foreign edit')
+    await blocked.dispose()
+    assert.equal((await model.findUniqueOrThrow({where:{id:foreign.id}})).updatedAt.toISOString(),foreign.updatedAt.toISOString())
+    times.sort((a,b)=>a-b)
+    const percentile = p => Number(times[Math.ceil(times.length*p)-1].toFixed(2))
+    console.log('SYNTHETIC_EDIT_PASS', JSON.stringify({name,delayMs,samples:times.length,warmups:3,p50ms:percentile(.5),p95ms:percentile(.95)}))
+  }
+}
+
 // Local API measurement, not production latency or page render time.
 // Sequential round trips include the full response body. Never log rows or cookies.
 async function measureLists(context, organizationId, foreignOrg, ownerId) {
@@ -30,6 +128,16 @@ async function measureLists(context, organizationId, foreignOrg, ownerId) {
       [sentAt, new Date(sentAt.getTime()-60000)].map(date =>
         ({organizationId:tenant, leadId, text:'Synthetic', sentAt:date})))})
   }
+  for (const delayMs of [0,20]) {
+    timing.set(delayMs)
+    await sampleLists(context,fixtures,sentAt,delayMs)
+    await measureEdits(context,organizationId,foreignOrg,fixtures,delayMs)
+    if (delayMs) assert.ok(timing.count() >= 7*33, 'Delayed traffic reached the DB fixture')
+  }
+  timing.set(0)
+}
+
+async function sampleLists(context,fixtures,sentAt,delayMs) {
   for (const [name, expected] of fixtures) {
     const url = origin + '/api/' + name + (name === 'tasks' ? '' : '?view=list')
     const times = []
@@ -54,7 +162,7 @@ async function measureLists(context, organizationId, foreignOrg, ownerId) {
     }
     times.sort((a,b) => a-b)
     const percentile = p => Number(times[Math.ceil(times.length*p)-1].toFixed(2))
-    console.log('SYNTHETIC_LIST_PASS', JSON.stringify({name,rows:expected.size, samples:times.length, warmups:3, p50ms:percentile(.5), p95ms:percentile(.95), meanBytes:Math.round(bytes/times.length)}))
+    console.log('SYNTHETIC_LIST_PASS', JSON.stringify({name,delayMs,rows:expected.size, samples:times.length, warmups:3, p50ms:percentile(.5), p95ms:percentile(.95), meanBytes:Math.round(bytes/times.length)}))
   }
 }
 
@@ -64,6 +172,7 @@ try{
   orgs.push(a.id,b.id)
   const password=randomBytes(24).toString('base64url'),owner=await db.user.create({data:{organizationId:a.id,name:'Synthetic owner',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10),role:'owner'}})
   const foreign=await db.client.create({data:{organizationId:b.id,firstName:'Synthetic',lastName:'Foreign'}})
+  env.DATABASE_URL=await timing.start()
   server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3119'],{env,stdio:'ignore',windowsHide:true})
   let ready=false
   for(let n=0;n<100;n++){try{if((await fetch(origin+'/login')).status===200){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200))}
@@ -91,6 +200,7 @@ try{
   const cross=await context.request.patch(origin+'/api/users/'+owner.id,{headers:{Origin:'https://foreign.example.test'},data:{name:'Forbidden'}})
   assert.equal(cross.status(),403)
   assert.equal((await db.user.findUnique({where:{id:owner.id}})).name,'Synthetic renamed')
+  await page.close()
   await measureLists(context,a.id,b.id,owner.id)
   assert.deepEqual(errors,[],'No React hydration/client or server errors')
   assert.equal((await context.request.post(origin+'/api/auth/logout',{headers:{Origin:origin}})).status(),200)
@@ -98,7 +208,7 @@ try{
   await context.close()
   console.log('FRAMEWORK_BROWSER_PASS actual password login, Secure cookies, authenticated pages, profile cookie refresh, tenant404, CSRF403, logout; artificial DB only')
 }finally{
-  await browser?.close();server?.kill()
+  await browser?.close();server?.kill();timing.stop()
   for (const id of orgs) {
     const where = {organizationId:id}
     await db.task.deleteMany({where})
