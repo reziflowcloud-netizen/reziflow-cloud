@@ -12,11 +12,12 @@ import { DashboardText, LocalizedDate, LocalizedMonthLabel } from '@/components/
 
 export const dynamic = 'force-dynamic'
 
-export default async function IncomePage({
-  searchParams,
-}: {
-  searchParams: { month?: string | string[] }
-}) {
+export default async function IncomePage(
+  props: {
+    searchParams: Promise<{ month?: string | string[] }>
+  }
+) {
+  const searchParams = await props.searchParams;
   const user = await getUser()
   const organizationId = getOrganizationId(user)
   const scope = await getDataAccessScope(user, organizationId)

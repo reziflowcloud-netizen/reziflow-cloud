@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/conference' },
 }
 
-export default function ConferencePage({ searchParams }: { searchParams?: { demo?: string } }) {
+export default async function ConferencePage(props: { searchParams?: Promise<{ demo?: string }> }) {
+  const searchParams = await props.searchParams;
   return <ConferenceLanding demoUnavailable={searchParams?.demo === 'unavailable'} />
 }

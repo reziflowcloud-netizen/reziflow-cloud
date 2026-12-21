@@ -28,13 +28,15 @@ async function write(
 }
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string; updateId: string } },
+  props: { params: Promise<{ id: string; updateId: string }> }
 ) {
+  const params = await props.params;
   return write(req, params, 'delete')
 }
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string; updateId: string } },
+  props: { params: Promise<{ id: string; updateId: string }> }
 ) {
+  const params = await props.params;
   return write(req, params, 'edit')
 }

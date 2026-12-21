@@ -3,11 +3,13 @@ import { handleLeadWebhookPing, handleLeadWebhookPost } from '@/lib/leadWebhookH
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(request: NextRequest, { params }: { params: { slug: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   return handleLeadWebhookPing(request, params.slug)
 }
 
-export async function POST(request: NextRequest, { params }: { params: { slug: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   return handleLeadWebhookPost(request, params.slug)
 }
 

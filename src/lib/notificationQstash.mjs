@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { runNotificationJob } from '../../scripts/run-notification-job.mjs'
+import { runNotificationJob } from './notificationJobCore.mjs'
 
 export const notificationScheduleId = 'legalhub-production-notifications'
 export const notificationQueue = notificationScheduleId

@@ -3,10 +3,12 @@ import { withCaseChecklist, expectedChecklistVersion } from '@/lib/checklistApi'
 import { checklistPayload, initializeOrMergeChecklist, updateChecklistReadiness } from '@/lib/documentChecklist'
 import { ChecklistError, checklistName, documentNameKey, checklistDate } from '@/lib/documentChecklistPolicy'
 
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   return withCaseChecklist(params.id, false, db => checklistPayload(db, params.id))
 }
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const body = await request.json().catch(() => ({}))
   return withCaseChecklist(params.id, true, async (db, record) => {
     expectedChecklistVersion(body.expectedVersion, record.checklistVersion)
