@@ -2,7 +2,7 @@ name: Framework security and actual CRM browser regression
 on:
   pull_request:
     branches: [main]
-    paths: ['src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','.github/workflows/framework-readiness.yml']
+    paths: ['tests/billing-counts.mjs','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','.github/workflows/framework-readiness.yml']
 permissions:
   contents: read
 jobs:
@@ -31,6 +31,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/billing-counts.mjs
       - run: npm audit --audit-level=low
       - run: npx prisma generate
       - name: Disposable PostgreSQL route regressions
