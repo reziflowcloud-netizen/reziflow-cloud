@@ -2,7 +2,7 @@ name: MCP OAuth E2E (synthetic only)
 on:
   pull_request:
     branches: [main, 'codex/analytics-mvp-20261214']
-    paths: ['src/**', 'scripts/*mcp*', 'scripts/work-pilot/**', 'scripts/synthetic-crm-adapter.mjs', 'tests/mcp-*.mjs', 'tests/setup-mcp.mjs', 'tests/setup-analytics.mjs', 'package*.json', '.github/workflows/mcp-e2e.yml']
+    paths: ['src/**', 'scripts/*mcp*', 'scripts/security/*mcp*.sql', 'scripts/work-pilot/**', 'scripts/synthetic-crm-adapter.mjs', 'tests/mcp-*.mjs', 'tests/setup-mcp.mjs', 'tests/setup-analytics.mjs', 'package*.json', '.github/workflows/mcp-e2e.yml']
 permissions:
   contents: read
 jobs:

@@ -2,6 +2,7 @@ param([switch]$Import)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if(-not $IsWindows){throw 'WINDOWS_CURRENT_USER_PROFILE_REQUIRED'}
+try{[Console]::Title='LegalHub MCP private password - local only'}catch{}
 $dir=Join-Path $env:LOCALAPPDATA 'LegalHubMcp/release-20261221'
 $file=Join-Path $dir 'private-owner.dpapi'
 $entropy=[Text.Encoding]::UTF8.GetBytes('LegalHubMcp/private-owner/ubxqqhveaitnsdeicjva/v1')

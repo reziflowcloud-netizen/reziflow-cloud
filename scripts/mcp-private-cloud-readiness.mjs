@@ -12,11 +12,13 @@ const localDb='mcp_cloud_restore_qa',roles=['legalhub_mcp_runtime','legalhub_ana
 const tool=name=>process.platform==='win32'?'C:/Program Files/PostgreSQL/18/bin/'+name+'.exe':name
 const ca=resolve(import.meta.dirname,'../certs/supabase-prod-ca-2021.pem')
 function pgEnv(url){return {...inherited,PGHOST:url.hostname,PGPORT:url.port||'5432',PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGDATABASE:url.pathname.slice(1),PGCONNECT_TIMEOUT:'3',...(url.hostname==='127.0.0.1'?{}:{PGSSLMODE:'verify-full',PGSSLROOTCERT:ca})}}
-function invoke(name,url,args){const r=spawnSync(tool(name),args,{env:pgEnv(url),encoding:'utf8',timeout:60000,windowsHide:true});assert.equal(r.status,0,'PRIVATE_NATIVE_TOOL_REFUSED')}
+function invoke(name,url,args){const r=spawnSync(tool(name),args,{env:pgEnv(url),encoding:'utf8',timeout:60000,windowsHide:true});if(r.status!==0)throw Object.assign(Error('PRIVATE_NATIVE_TOOL_REFUSED'),{code:'NATIVE_'+name.toUpperCase()+'_REFUSED'})}
 function fingerprint(rows){return createHash('sha256').update(JSON.stringify(rows)).digest('hex')}
 async function schema(db){return db.$queryRaw`SELECT n.nspname AS schema,c.relname AS table,c.relrowsecurity AS rls,c.relforcerowsecurity AS force,
  (SELECT jsonb_agg(jsonb_build_array(a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,pg_get_expr(d.adbin,d.adrelid)) ORDER BY a.attnum) FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped) AS columns,
- (SELECT jsonb_agg(jsonb_build_array(k.conname,k.contype,pg_get_constraintdef(k.oid)) ORDER BY k.conname) FROM pg_constraint k WHERE k.conrelid=c.oid) AS constraints,
+ -- PG18 additionally catalogs NOT NULL as constraint type n; PG17 uses attnotnull.
+ -- Compare nullability above on EVERY column, and all other constraints here.
+ (SELECT jsonb_agg(jsonb_build_array(k.conname,k.contype,pg_get_constraintdef(k.oid)) ORDER BY k.conname) FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype<>'n') AS constraints,
  (SELECT jsonb_agg(jsonb_build_array(p.polname,p.polcmd,p.polpermissive,pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid),(SELECT jsonb_agg(r.rolname ORDER BY r.rolname) FROM pg_roles r WHERE r.oid=ANY(p.polroles))) ORDER BY p.polname) FROM pg_policy p WHERE p.polrelid=c.oid) AS policies
  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('analytics_private','mcp_private') AND c.relkind='r' ORDER BY n.nspname,c.relname`}
 async function counts(db){const out=[];for(const [s,t] of [['analytics_private','Release'],['analytics_private','Quota'],['mcp_private','Organization'],['mcp_private','Connection'],['mcp_private','Artifact'],['mcp_private','Quota'],['mcp_private','Journal'],['mcp_private','ControlAudit']])out.push((await db.$queryRawUnsafe('SELECT count(*)::int AS n FROM '+s+'."'+t+'"'))[0].n);return out}
@@ -36,6 +38,7 @@ async function run(){
     stage='strict-'+kind
     const url=new URL('postgresql://localhost/postgres');url.hostname=p.poolerHost;url.port=port;url.username=p.poolerUser;url.password=p.password
     for(const [k,v] of Object.entries({sslmode:'require',sslaccept:'strict',sslcert:ca,connect_timeout:'3',pool_timeout:'3',socket_timeout:'3',connection_limit:'1'}))url.searchParams.set(k,v)
+    if(kind==='transaction')url.searchParams.set('pgbouncer','true')
     const client=new PrismaClient({datasourceUrl:url.href,log:[]})
     try{
       for(let i=0;i<2;i++){
@@ -57,17 +60,22 @@ async function run(){
   stage='cloud-logical-backup';dump=join(vault,'private-cloud-'+randomUUID().replaceAll('-','')+'.dump')
   invoke('pg_dump',sessionUrl,['--format=custom','--no-owner','--no-acl','--schema=analytics_private','--schema=mcp_private','--file='+dump])
   assert.ok(statSync(dump).size>100&&statSync(dump).size<20*1024*1024)
-  stage='isolated-restore'
+  stage='isolated-restore-create'
   await local.$executeRawUnsafe('CREATE DATABASE '+localDb);created=true
   for(const role of roles){await local.$executeRawUnsafe('CREATE ROLE "'+role+'" NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS');createdRoles.push(role)}
   const target=new URL(base);target.pathname='/'+localDb
+  stage='isolated-restore-schema'
   invoke('psql',target,['-X','-v','ON_ERROR_STOP=1','-v','runtime_role='+roles[0],'-v','publisher_role='+roles[1],'-f',resolve(import.meta.dirname,'security/mcp-private-store.sql')])
+  stage='isolated-restore-data'
   invoke('pg_restore',target,['--dbname='+localDb,'--exit-on-error','--single-transaction','--data-only','--no-owner','--no-acl',dump])
-  restored=new PrismaClient({datasourceUrl:target.href,log:[]});assert.equal(fingerprint(await schema(restored)),fingerprint(before));assert.deepEqual(await counts(restored),await counts(owner))
+  restored=new PrismaClient({datasourceUrl:target.href,log:[]});stage='isolated-restore-schema-compare'
+  const after=await schema(restored)
+  if(fingerprint(after)!==fingerprint(before))console.error(JSON.stringify({event:'PRIVATE_SCHEMA_DIFFERENCE',tables:before.map((t,i)=>({schema:t.schema,table:t.table,fields:Object.keys(t).filter(k=>JSON.stringify(t[k])!==JSON.stringify(after[i]?.[k])),sourceConstraintTypes:(t.constraints||[]).map(c=>c[1]),targetConstraintTypes:(after[i]?.constraints||[]).map(c=>c[1])})).filter(t=>t.fields.length)}))
+  assert.equal(fingerprint(after),fingerprint(before));stage='isolated-restore-counts';assert.deepEqual(await counts(restored),await counts(owner))
   stage='proof'
   console.log(JSON.stringify({event:'PRIVATE_CLOUD_READINESS_PASS',projectRef:'ubxqqhveaitnsdeicjva',utc:new Date().toISOString(),evidence,cloudTables:8,allRows:0,rolesNoLogin:2,cloudBackupToLocalRestore:true,schemaSha256:fingerprint(before),backupFile:dump,integrationEnabled:false,crmRowsRead:0,cloudWrites:0,scope:'actual strict Prisma/session+transaction backend TLS; empty cloud private logical backup->fresh local exact schema; not nonempty provider recovery proof'}))
 }
-try{await run()}catch(error){console.error(JSON.stringify({event:'PRIVATE_CLOUD_READINESS_REFUSED',stage,code:String(error.code||error.errorCode||'CHECK_FAILED')}));process.exitCode=1}
+try{await run()}catch(error){console.error(JSON.stringify({event:'PRIVATE_CLOUD_READINESS_REFUSED',stage,code:String(error.code||error.errorCode||'CHECK_FAILED'),...(typeof error.meta?.code==='string'&&/^[A-Z0-9]{5}$/.test(error.meta.code)?{sqlState:error.meta.code}:{})}));process.exitCode=1}
 finally{
   await owner?.$disconnect();await restored?.$disconnect()
   if(local){try{if(created)await local.$executeRawUnsafe('DROP DATABASE '+localDb);for(const role of createdRoles)await local.$executeRawUnsafe('DROP ROLE "'+role+'"')}catch{console.error('PRIVATE_LOCAL_FIXTURE_CLEANUP_REQUIRED');process.exitCode=1}await local.$disconnect()}

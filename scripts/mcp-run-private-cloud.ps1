@@ -1,6 +1,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if(-not $IsWindows){throw 'WINDOWS_CURRENT_USER_PROFILE_REQUIRED'}
+$LASTEXITCODE=0
 & (Join-Path $PSScriptRoot 'mcp-private-owner-profile.ps1')
 if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 $dir=Join-Path $env:LOCALAPPDATA 'LegalHubMcp/release-20261221'

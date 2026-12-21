@@ -13,4 +13,4 @@ export function renderLockedPrivateBootstrap(identity){
   if(sql.includes('\\ir')||sql.includes('\\set')||sql.includes(':"')||!sql.includes('DO $$ BEGIN')||!sql.includes('END $guard$;'))throw Error('PRIVATE_BOOTSTRAP_RENDER_REFUSED')
   return sql
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))process.stdout.write(renderLockedPrivateBootstrap(process.argv[2]))
+if(typeof process!=='undefined'&&process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))process.stdout.write(renderLockedPrivateBootstrap(process.argv[2]))

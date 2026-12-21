@@ -1,0 +1,141 @@
+{
+  "kind": "actual new private project only; no CRM data",
+  "projectName": "legalhub-mcp-private",
+  "organization": "btgxrccchaawdnkvzbpo",
+  "projectRef": "ubxqqhveaitnsdeicjva",
+  "compute": "Micro",
+  "region": "eu-west-1",
+  "postgresVersion": "17.12",
+  "dataApiEnabled": false,
+  "sslEnforcement": true,
+  "integrationEnabled": false,
+  "bootstrap": {
+    "tables": 8,
+    "enableAndForceRls": 8,
+    "policies": 11,
+    "noLoginRoles": 2,
+    "runtimeDatabaseCreateOrTemp": false,
+    "runtimeCreateInAnySchema": 0
+  },
+  "ownerProfile": {
+    "encrypted": true,
+    "closedAcl": true,
+    "validated": true,
+    "credentialsIncluded": false
+  },
+  "providerRestore": {
+    "snapshotUtc": "2026-12-21T09:33:27Z",
+    "completed": true,
+    "healthy": true,
+    "physicalBindingUnchanged": true,
+    "snapshotPredatesBootstrap": true,
+    "restoredPrivateSchemas": 0,
+    "restoredPreparedRoles": 0,
+    "lockedBootstrapReapplied": true,
+    "scope": "empty baseline only; not nonempty provider recovery"
+  },
+  "cloudLogicalRestore": {
+    "event": "PRIVATE_CLOUD_READINESS_PASS",
+    "projectRef": "ubxqqhveaitnsdeicjva",
+    "utc": "2026-12-21T10:07:41.302Z",
+    "evidence": [
+      {
+        "kind": "session",
+        "strictCa": true,
+        "backendTls": true,
+        "coldWarm": true,
+        "binding": "6253674572a05ecdd395d63245656049521a09fbe8e4b29fbd1f064d76d7f0b1"
+      },
+      {
+        "kind": "transaction",
+        "strictCa": true,
+        "backendTls": true,
+        "coldWarm": true,
+        "binding": "6253674572a05ecdd395d63245656049521a09fbe8e4b29fbd1f064d76d7f0b1"
+      }
+    ],
+    "cloudTables": 8,
+    "allRows": 0,
+    "rolesNoLogin": 2,
+    "cloudBackupToLocalRestore": true,
+    "schemaSha256": "1c7c5c3dccea2a53c330f310a44eb3430931f0066bf7e5ac73ed422c3e2a65d4",
+    "integrationEnabled": false,
+    "crmRowsRead": 0,
+    "cloudWrites": 0,
+    "scope": "actual strict Prisma/session+transaction backend TLS; empty cloud private logical backup->fresh local exact schema; not nonempty provider recovery proof"
+  },
+  "encryptedLocalBackupRecovery": true,
+  "preauth": {
+    "projectRef": "ubxqqhveaitnsdeicjva",
+    "utc": "2026-12-21T09:46:16.230Z",
+    "scope": "PostgreSQL SSLRequest and strict TLS only; NO startup/auth/SQL; not authenticated Prisma or backend-leg proof",
+    "receipts": [
+      {
+        "kind": "direct",
+        "host": "db.ubxqqhveaitnsdeicjva.supabase.co",
+        "port": 5432,
+        "authenticationSent": false,
+        "status": "NOT_READY",
+        "code": "ENOTFOUND"
+      },
+      {
+        "kind": "session",
+        "host": "aws-1-eu-west-1.pooler.supabase.com",
+        "port": 5432,
+        "authenticationSent": false,
+        "strict": {
+          "authorized": true,
+          "protocol": "TLSv1.3"
+        },
+        "wrongCa": {
+          "denied": true,
+          "code": "SELF_SIGNED_CERT_IN_CHAIN"
+        },
+        "wrongHostname": {
+          "denied": true,
+          "code": "ERR_TLS_CERT_ALTNAME_INVALID"
+        },
+        "status": "PREAUTH_PASS"
+      },
+      {
+        "kind": "transaction",
+        "host": "aws-1-eu-west-1.pooler.supabase.com",
+        "port": 6543,
+        "authenticationSent": false,
+        "strict": {
+          "authorized": true,
+          "protocol": "TLSv1.3"
+        },
+        "wrongCa": {
+          "denied": true,
+          "code": "SELF_SIGNED_CERT_IN_CHAIN"
+        },
+        "wrongHostname": {
+          "denied": true,
+          "code": "ERR_TLS_CERT_ALTNAME_INVALID"
+        },
+        "status": "PREAUTH_PASS"
+      }
+    ]
+  },
+  "localNonemptyRestore": {
+    "pass": true,
+    "canonicalPinsRetained": 2,
+    "organizationsDisabled": true,
+    "connectionsRevoked": true,
+    "artifactsPurgedBeforeRuntime": true,
+    "immutableReleases": true
+  },
+  "remainingGates": [
+    "post-bootstrap provider recovery point before pilot",
+    "off-machine key and disclosure-pin custody/recovery",
+    "separate approved server Sensitive installation and narrow login activation",
+    "deployed CRM client trust inventory",
+    "actual worker/provider/original-store operating rehearsal",
+    "separate Production release and named pilot consent"
+  ],
+  "productionCrmChanged": false,
+  "paidAddons": [],
+  "vendorTrialRepeated": false,
+  "historicalAuditRepeated": false
+}
