@@ -10,13 +10,31 @@ import ts from 'typescript'
 
 const databaseUrl = process.env.LEAD_WEBHOOK_POOL_TEST_DATABASE_URL
 
-test('Lead-creating transactions bind billing reads to their transaction client', () => {
+test('Lead-creating transactions bind billing reads to their transaction client', async () => {
   const generic = fs.readFileSync('src/lib/leadWebhookHandler.ts', 'utf8')
   const metaMessages = fs.readFileSync('src/app/api/webhooks/meta/messages/[slug]/route.ts', 'utf8')
-  const billing = fs.readFileSync('src/lib/billing.ts', 'utf8')
   assert.match(generic, /assertBillingLimit\(organization\.id, 'leads', 1, tx\)/)
   assert.match(metaMessages, /assertBillingLimit\(args\.organizationId, 'leads', 1, tx\)/)
-  assert.match(billing, /getBillingSnapshot\(organizationId, db\)/)
+  // Assert actual transaction binding after the single-metric optimization.
+  const globalDb = new Proxy({}, {get(){ assert.fail('quota escaped transaction') }})
+  const {assertBillingLimit} = loader(globalDb)('src/lib/billing')
+  const org = 'synthetic-transaction'
+  const calls = []
+  const tx = {
+    organization: {findUnique: async ({where}) => {
+      assert.deepEqual(where, {id: org})
+      calls.push('organization')
+      return {plan: 'free', settings: {billingLimits: {leads: 5}}}
+    }},
+    lead: {count: async ({where}) => {
+      assert.deepEqual(where, {organizationId: org})
+      calls.push('lead')
+      return 5
+    }},
+  }
+  await assert.rejects(assertBillingLimit(org, 'leads', 1, tx),
+    {code: 'BILLING_LIMIT_REACHED', metric: 'leads', used: 5, limit: 5})
+  assert.deepEqual(calls, ['organization', 'lead'])
 })
 
 function localTestDatabase(url) {

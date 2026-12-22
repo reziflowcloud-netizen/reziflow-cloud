@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomUUID, randomBytes, createECDH } from 'node:crypto'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -305,6 +305,8 @@ test('Phase 3B real PostgreSQL: dates, access, atomic outbox, pool=1, failures a
     }
     const metrics = { runtimeMs: Date.now() - start, tenantsScanned: allowed.length, entitiesScanned, notificationsCreated, queries: queryCount - initialQueries, batches, connectionLimit: 1, excludedEntities: 300 }
     assert.equal(entitiesScanned, 600); assert.equal(notificationsCreated, 600); assert.equal(await db.notification.count({ where: { organizationId: other.id } }), 0)
-    console.log(JSON.stringify({ phase3bPerformance: metrics })); await writeFile('.qa/phase3b-performance.json', JSON.stringify(metrics, null, 2))
+    console.log(JSON.stringify({ phase3bPerformance: metrics }))
+    await mkdir('.qa', { recursive: true })
+    await writeFile('.qa/phase3b-performance.json', JSON.stringify(metrics, null, 2))
   })
 })

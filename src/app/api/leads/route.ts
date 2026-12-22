@@ -123,10 +123,12 @@ export async function GET(request: NextRequest) {
   })
 
   const current = await currentMetaUser(user)
-  const unread = current ? await metaUnreadCounts(current, leads.map((lead: any) => lead.id)) : new Map<string, number>()
   const leadIdList: string[] = leads.map((lead: any) => lead.id)
   const leadIds = new Set(leadIdList)
-  const lastMessageByLead = await latestLeadMessages(organizationId, leadIdList)
+  const [unread, lastMessageByLead] = await Promise.all([
+    current ? metaUnreadCounts(current, leadIdList) : new Map<string, number>(),
+    latestLeadMessages(organizationId, leadIdList),
+  ])
   const tasks = await prisma.task.findMany({
     where: applyUserStaffScope(taskWhereForScope(scope, organizationId, {
       status: { not: 'done' },
