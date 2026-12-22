@@ -67,7 +67,7 @@ export async function activate({db,env,qa,pay,origin,a,b,other}) {
     const activateUrl=origin+'/api/webhooks/stripe-test'
     async function send(object=session,options={}){
       const timestamp=Math.floor(Date.now()/1000)+(options.offset||0)
-      const event={object:'event',livemode:false,api_version:'2025-03-31.basil',type:object.object==='invoice'?'invoice.paid':'checkout.session.completed',data:{object}}
+      const event={object:'event',livemode:false,api_version:options.version??'2026-10-28.endive',type:object.object==='invoice'?'invoice.paid':'checkout.session.completed',data:{object}}
       const body=JSON.stringify(event)
       const sig=createHmac('sha256',env.STRIPE_FIXTURE_SECRET).update(timestamp+'.'+body).digest('hex')
       return fetch(activateUrl,{method:'POST',headers:{'Stripe-Signature':'t='+timestamp+',v1='+sig,'Content-Type':'application/json'},body:options.tamper?body+' ':body})
@@ -101,6 +101,7 @@ export async function activate({db,env,qa,pay,origin,a,b,other}) {
     assert.equal((await send({...session,id:'cs_test_Wrong'})).status,400)
     assert.equal((await send({...session,customer:'cus_Other'})).status,400)
     assert.equal((await send({...session,client_reference_id:b.id})).status,400)
+    assert.equal((await send(session,{version:'unreviewed'})).status,400)
     assert.equal(requests,count)
     invoice.parent.type='quote_details'
     assert.equal((await send(invoice)).status,400)
@@ -109,7 +110,7 @@ export async function activate({db,env,qa,pay,origin,a,b,other}) {
     assert.equal((await send()).status,400)
     item.price.id=env.STRIPE_FIXTURE_PRICE
     assert.equal((await snapshot()).plan,'free')
-    const both=await Promise.all([send(),send()])
+    const both=await Promise.all([send(),send(session,{version:'2025-03-31.basil'})])
     assert.deepEqual(await Promise.all(both.map(async r=>(await r.json()).result)).then(v=>v.sort()),['applied','duplicate'])
     assert.equal((await snapshot()).plan,'starter')
     assert.equal((await snapshot()).billingStatus,'active')

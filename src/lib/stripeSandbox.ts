@@ -107,7 +107,8 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
     const mac=createHmac('sha256',config.webhookSecret).update(timestamp+'.').update(raw).digest()
     check(parts.some(p=>/^v1=[a-f0-9]{64}$/.test(p)&&timingSafeEqual(mac,Buffer.from(p.slice(3),'hex'))))
     const event=JSON.parse(raw.toString('utf8'))
-    check(event.object==='event' && event.livemode===false && !event.account && event.api_version===version)
+    check(event.object==='event' && event.livemode===false && !event.account && (event.api_version===version ||
+      (bound && event.api_version==='2026-10-28.endive')))
     if (!['checkout.session.completed','checkout.session.async_payment_succeeded','invoice.paid'].includes(event.type)) return 'ignored'
     const obj=event.data.object
     const invoiceEvent=event.type==='invoice.paid'
