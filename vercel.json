@@ -1,9 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "git": {
     "deploymentEnabled": {
-      "codex/shared-demo-guard-20261222": false,
+      "codex/mcp-pilot-rc-20261222": false,
       "codex/crm-performance-rc-20261221": false,
       "codex/isolated-response-timing-20261221": false,
       "codex/latency-20261221": false,
@@ -26,7 +28,15 @@
       "feature/mobile-refresh-autosave": false,
       "feature/autosave-leads-clients-tasks": false,
       "codex/lead-multiselect-20261214": false,
-      "codex/notification-pagination-20261214": false
+      "codex/notification-pagination-20261214": false,
+      "codex/one-pilot-check-20261222": false,
+      "codex/dual-provider-pilot-20261221": false,
+      "codex/mcp-synthetic-edge-20261221": false,
+      "codex/ai-connection-guide-20261221": false,
+      "codex/analytics-mvp-20261214": false,
+      "codex/mcp-20261214": false,
+      "codex/analytics-stage-one-20261222": false,
+      "codex/shared-demo-guard-20261222": false
     }
   }
 }
