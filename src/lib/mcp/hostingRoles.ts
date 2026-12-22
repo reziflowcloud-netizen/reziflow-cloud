@@ -18,7 +18,8 @@ export async function assertHostingRole(db:PrismaClient,expected:string,kind:'cr
         AND has_column_privilege(current_user,c.oid,a.attnum,'SELECT') ORDER BY c.relname,a.attname LIMIT 5001`
     if(columns.length>5000||columns.some(c=>!allowed[c.table]?.includes(c.column)))throw Error('MCP_CRM_READ_ROLE_REQUIRED')
     const [sequences]=await db.$queryRaw<{extra:boolean}[]>`
-      SELECT EXISTS(SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='S' AND has_sequence_privilege(current_user,oid,'USAGE,SELECT,UPDATE')) AS extra`
+      SELECT EXISTS(SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='S'
+        AND CASE WHEN relkind='S' THEN has_sequence_privilege(current_user,oid,'USAGE,SELECT,UPDATE') ELSE false END) AS extra`
     if(sequences.extra)throw Error('MCP_CRM_READ_ROLE_REQUIRED')
   }else{
     const [p]=await db.$queryRaw<{mutableRelease:boolean;mutableJournal:boolean;ddl:boolean}[]>`

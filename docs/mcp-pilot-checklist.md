@@ -1,5 +1,11 @@
 # One-company Analytics pilot
 
+Sequence privilege attestation guards the object kind inside CASE, independently
+of WHERE predicate ordering. Catalog plans may otherwise call the sequence-only
+function on a table/index and refuse a valid reader with SQLSTATE42809. Isolated
+hosting regression checks alternate scan plans and explicitly rejects granted
+sequence USAGE after the fix; no privilege envelope is broadened.
+
 Companion to the December 21 production release runbook in #33 (R6 and R8).
 The synthetic CI exercises both client registrations in one company and a
 separate control company. This document grants no access or release authority.

@@ -46,6 +46,18 @@ try{
   for(const sql of ['SELECT password FROM "User"','SELECT * FROM "Payment"','INSERT INTO "Lead" (id) VALUES (\'forbidden\')','CREATE TABLE public.forbidden (id int)'])await assert.rejects(reader.$executeRawUnsafe(sql),e=>e.meta?.code==='42501')
   for(const sql of ['UPDATE analytics_private."Release" SET payload=\'{}\' WHERE false','DELETE FROM analytics_private."Release" WHERE false','DELETE FROM mcp_private."Journal" WHERE false','SELECT * FROM mcp_private."ControlAudit"'])await assert.rejects(privateApp.$executeRawUnsafe(sql),e=>e.meta?.code==='42501')
   await assertHostingRole(reader,readerRole,'crm')
+  // Catalog predicate order is not guaranteed: the sequence privilege function
+  // must never see table/index OIDs, and must still reject real sequence access.
+  for(const settings of [['enable_seqscan'],['enable_indexscan','enable_bitmapscan']]){
+    try{
+      for(const setting of settings)await reader.$executeRawUnsafe('SET '+setting+'=off')
+      await assertHostingRole(reader,readerRole,'crm')
+    }finally{for(const setting of settings)await reader.$executeRawUnsafe('RESET '+setting)}
+  }
+  await db.$executeRawUnsafe('GRANT USAGE ON SEQUENCE public."User_id_seq" TO "'+readerRole+'"')
+  try{await assert.rejects(assertHostingRole(reader,readerRole,'crm'),/READ_ROLE_REQUIRED/)}
+  finally{await db.$executeRawUnsafe('REVOKE USAGE ON SEQUENCE public."User_id_seq" FROM "'+readerRole+'"')}
+  await assertHostingRole(reader,readerRole,'crm')
   await db.$executeRawUnsafe('GRANT SELECT(email) ON public."User" TO "'+readerRole+'"')
   await assert.rejects(assertHostingRole(reader,readerRole,'crm'),/READ_ROLE_REQUIRED/)
   await db.$executeRawUnsafe('REVOKE SELECT(email) ON public."User" FROM "'+readerRole+'"')
