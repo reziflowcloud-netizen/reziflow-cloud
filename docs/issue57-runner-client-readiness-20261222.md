@@ -1,5 +1,12 @@
 # Issue57 - non-app clients and installed Runner readiness
 
+Latest result: installed libpq18.6 and Prisma5.22 own-role/physical identity,
+strict client trust, READ ONLY metadata and controlled reconnect PASS on Direct
+and existing Transaction6543. Direct backend TLS true; Pooler backend false.
+[Actual bounded driver report](issue57-authenticated-driver-check-20261222.md).
+This supersedes earlier NOT VERIFIED driver statements; it is not a full live
+preflight/restore/migration or a claim about captured Vercel configuration.
+
 Current installed source is7e6ba826f01cb962a8f490ce48d4f278645a1d9e with the
 exact protected reader-only v1 profile and verified explicit local launchers.
 Oldbb0ef241/profile retained unchanged. [Actual installation](issue57-runner-installed-20261222.md).

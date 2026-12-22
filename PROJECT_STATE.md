@@ -1,5 +1,20 @@
 # Project State
 
+## Issue57 authenticated installed drivers - 2026-12-22
+
+[Actual matrix](docs/evidence/issue57-authenticated-drivers-20261222.json): installed
+libpq18.6/Prisma5.22 PASS on approved Direct5432 and Transaction6543, role/session/
+prior physical binding, READ ONLY and one controlled reconnect per driver/path.
+Direct backend TLS true, Pooler backend false; no business rows or persistent
+writes. Installed source7e6ba826/profile/environment/CA unchanged. [Report](docs/issue57-authenticated-driver-check-20261222.md).
+[Inactive exact CRM candidate/recovery](docs/issue57-client-release-recovery-20261222.md)
+prepared: sourcee1d5406, DATABASE_URL strict TLS/pgbouncer only; preserve local
+input/limits, leave Vercel DIRECT_URL untouched. No captured Vercel input/actor
+or actual Next CA path attestation; C1/E1 remain separate unexecuted decisions.
+No Production settings/SSL/roles/grants/migrations/PREFLIGHT/APPLY or Stripe calls.
+Installation/metadata checks complete; earlier NOT VERIFIED driver notes historical.
+
+
 ## Issue57 Runner installed locally - 2026-12-22
 
 [Actual installation](docs/issue57-runner-installed-20261222.md) and

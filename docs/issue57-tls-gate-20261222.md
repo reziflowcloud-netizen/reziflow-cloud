@@ -4,6 +4,15 @@ Status: NO-GO for CRM reader LOGIN, MCP activation and CRM SSL Enforcement.
 Preparation only; no environment change, deployment or SSL toggle authorized by
 this document. Existing staged single-pilot release approval remains conditional.
 
+Latest bounded authenticated verification: installed libpq18.6/Prisma5.22
+PASS on both approved Direct/Transaction paths, own role/physical binding,
+read-only metadata and one controlled reconnect per driver/path.
+[Actual matrix](evidence/issue57-authenticated-drivers-20261222.json).
+Direct backend TLS true, Pooler backend false. Local candidate input is now
+authenticated; current deployed Vercel input/actor and actual Next CA path are
+still unverified. [Frozen candidate/recovery decision](issue57-client-release-recovery-20261222.md).
+Installation/driver verification are complete, no repeat approval needed.
+
 Final preparation details: [client evidence/provenance](issue57-client-evidence-contract-20261222.md),
 [Sensitive-input and recovery boundary](issue57-client-release-recovery-20261222.md),
 [exact Runner source/install window](issue57-runner-install-window-20261222.md).
@@ -49,7 +58,7 @@ account binding records private. Never copy a Sensitive URL into chat or Git.
 | Deployed CRM Prisma API/login | Actual deployed strict options, packaged runtime CA path, exact current revision and cold/warm query proof |
 | Notifications, scheduled/bulk flows | Confirm they share that same verified Prisma configuration; exercise representative bounded flows in an isolated staging equivalent |
 | Operator backups/import/export/migration clients | Complete active-client inventory and strict verify-full/CA evidence; migration execution excluded |
-| Installed Maintenance Runner | New pinned source/profile/launcher and auth-free Direct transport TLS PASS, old pair retained; separately attest actual driver/identity/reconnects without APPLY/PREFLIGHT |
+| Installed Maintenance Runner | Installation and actual libpq/Prisma own-metadata/reconnect PASS on approved paths, old pair retained; broader live preflight/restore remains outside this result |
 | New MCP reader/private runtime/publisher | Preserve separate identities and reviewed modes; reader remains NOLOGIN until CRM both-leg gate passes |
 
 Current auth-free Node TLS1.3 transport probes passed on the approved Direct and

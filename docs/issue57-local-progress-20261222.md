@@ -6,6 +6,35 @@ company, user, customer, order, key, grant and filesystem identifiers are exclud
 
 ## Latest coordinator continuation - SSL preparation
 
+Coordinator7970216461 reconciled. Actual bounded authenticated verification at
+22:42Z: installed libpq18.6 and Prisma5.22 PASS on approved Direct5432 and app
+Transaction6543. Four driver/path combinations,3 own-metadata observations and
+one controlled reconnect each. Approved role/session and the prior protected
+physical binding matched; READ ONLY on. Direct backend TLS true (libpq1.3,
+Prisma1.2), Pooler backend false. CRM server17.6 observed. No business records,
+cross-client inspection, history audit, privileges/SSL/migration/PREFLIGHT/APPLY
+or persistent writes. Raw metadata and secret-bearing candidates DPAPI-sealed;
+profile/environment/CA and installed source unchanged. [Actual report](issue57-authenticated-driver-check-20261222.md),
+[sanitized matrix](evidence/issue57-authenticated-drivers-20261222.json).
+
+Frozen inactive C1 decision prepared: sourcee1d5406fa388dfe35dba02bdfa94ad2962baa7b9,
+DATABASE_URL only from the existing protected LOCAL application input, strict
+Prisma TLS and pgbouncer=true; preserve all other route/actor/credential/database/
+query values and limits. Diagnostic-only pool/timeouts not promoted; Vercel
+DIRECT_URL unchanged. [Parameter receipt](evidence/issue57-crm-client-candidate-20261222.json).
+No equality to captured Vercel input/actor is claimed. Actual Next CRM CA path
+remains unverified; proposed Linux path is not a deployed PASS. The exact
+replacement/actor decision, real CRM attestation and separate recovery authority
+are required before release. [Final C1/E1 sequence](issue57-client-release-recovery-20261222.md)
+keeps immutable deployment recovery distinct from rebuild/write-only settings,
+and prohibits pre-TLS fallback after Enforcement without compatibility proof.
+
+Installation and bounded driver checks are complete. Remaining missing facts
+are reported once in the decision packet: deployed input/actor or explicit
+replacement, actual CRM CA/runtime proof, and the two external workload
+categories. No further Production/SSL/roles/grants/Vercel change or Stripe call.
+Earlier NOT VERIFIED driver paragraphs below describe the preceding stages.
+
 Coordinator7969105911 reconciled. Actual offline Runner installation PASS at
 7e6ba826f01cb962a8f490ce48d4f278645a1d9e: full source76/55 inventory verified,
 Prisma/client5.22 and Node24.14 confirmed, protected reader-only v1 profile and

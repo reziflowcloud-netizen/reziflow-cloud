@@ -82,6 +82,37 @@ rollback or presumed authority to toggle SSL back.
 
 ## Final C1 / E1 decision packet
 
+Current authenticated driver result:4/4 driver/path combinations PASS, including
+one controlled reconnect per combination. [Actual metadata report](issue57-authenticated-driver-check-20261222.md).
+The exact secret-bearing replacement packet is DPAPI-sealed locally and inactive;
+[public parameter-only receipt](evidence/issue57-crm-client-candidate-20261222.json).
+Do not request the completed installation or bounded metadata verification again.
+
+Frozen C1 application source is current released
+e1d5406fa388dfe35dba02bdfa94ad2962baa7b9: an environment-only release, not a
+merge of operator58 or canary60. Source comparison against PR59c01f536 found
+src/prisma/certs/package manifests/next.config.js identical; vercel.json differs
+only by that test branch's deployment exclusion, with Dublin preserved. PR59's
+119/116 build/trace proof is reused in that scope, not presented as live trust.
+Recheck remote main before any future window; drift invalidates this packet.
+
+| Proposed CRM key/setting | Frozen candidate | Evidence boundary |
+| --- | --- | --- |
+| DATABASE_URL route/actor/password/database | Existing protected LOCAL app Transaction6543 input, unchanged by the planner | Authenticated by both drivers against prior physical/role record; equality to captured Vercel input/actor is NOT established |
+| sslmode | require | Tested with installed Prisma5.22 |
+| sslaccept | strict | Tested with installed Prisma5.22; accepted negative controls reused |
+| sslcert | /var/task/certs/supabase-prod-ca-2021.pem | Proposed Linux path; public approved CA traced in source, actual Next CRM path still must be attested |
+| pgbouncer | true | Actual existing6543 candidate probe PASS |
+| Other URL values/limits | Preserve the identified local input | Diagnostic connection_limit1 and5-second pool/socket controls are NOT promoted to CRM |
+| Vercel DIRECT_URL | No change proposed | Do not move maintenance credentials into the web runtime |
+
+These are complete reviewable candidate bytes, not installed settings or an
+authoritative before/after diff against Production. Exact application actor/
+credential and topology review remains mandatory; successful local authentication
+does not permit blind substitution of a maintenance/owner identity or broader
+privileges. A replacement needs its explicit decision when the installed input
+receipt remains unavailable. Do not copy secret values into chat or Git.
+
 The latest separately authorized authenticated own-connection metadata checks
 cover the installed Runner source and existing protected Direct5432 and app
 Pooler6543 inputs. Their actual results belong in a separate receipt. Successful
@@ -121,6 +152,13 @@ Before requesting C1, assemble one protected packet with all of these fields:
   representative synthetic login/scoped/bulk/notification/pool-reconnect behavior.
   No public diagnostic endpoint or real-record smoke writes.
 
+The packet must name how the proposed Linux CA path will be confirmed against
+the actual selected CRM artifact/process. Static traces and Windows-driver PASS
+are inputs to that review, not a substitute. C1 must not be marked PASS until
+the actual strict-configured CRM process succeeds. This uncertainty is included
+in the bounded client/recovery decision; it is not permission to weaken trust
+or declare the proposed path attested in advance.
+
 C1 remains a proposed window until its packet is complete and specifically
 approved. Under that approval, record the baseline, install only its selected
 client configuration/release and verify the actual process before considering
@@ -149,7 +187,8 @@ toggle early and not a fabricated PASS. Verify backend true only after an
 authorized setting change and reconnect. Unknown clients or unreadable/unapproved
 configuration remain blocking. No existing permission is expanded here.
 
-Current installation outcome and bounded TCP-only failure are recorded in
+Current installation outcome, initial transport refusal and subsequent network
+recovery are recorded in
 [the actual Runner report](issue57-runner-installed-20261222.md). Do not request
 the already completed installation again. Two residual owner-input categories
 and the scoped absence of an authoritative installed Vercel input receipt are

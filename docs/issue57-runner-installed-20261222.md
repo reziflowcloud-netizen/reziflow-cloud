@@ -1,5 +1,10 @@
 # Issue57 actual local Runner installation
 
+Later bounded authenticated verification is now PASS for installed Prisma/libpq
+on both approved paths. [Actual driver metadata/reconnect result](issue57-authenticated-driver-check-20261222.md).
+That closes the earlier driver-authentication gap below, not full Production
+preflight, backup/restore, general runtime or SSL Enforcement readiness.
+
 Offline installation completed on2026-12-22. [Sanitized receipt](evidence/issue57-runner-installed-20261222.json).
 This changes only local source/profile/launch selection. No SQL, Production
 PREFLIGHT/APPLY, migrations, Vercel, SSL, grants or MCP change. Stripe calls0.
