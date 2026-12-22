@@ -76,9 +76,72 @@ rollback or presumed authority to toggle SSL back.
 
 | Window | Concrete input required | Excluded operations |
 | --- | --- | --- |
-| Runner follow-up | Offline installation/profile/launcher and auth-free Direct transport TLS PASS; separately scope actual installed-driver authentication/identity/reconnect proof. Prior package/profile retained | No DB migration/PREFLIGHT/APPLY, endpoint/credential/role/SSL change implied |
-| Client configuration | Authoritative input or explicitly approved replacement; exact CRM artifact and protected attestation method; immutable recovery target | No Enforcement, grants, compute or business-data smoke writes |
-| Enforcement | All used clients classified and strict-client ready; actual pre-change baseline; reconnect/mode checks and5/15/30-minute health criteria; named recovery authority | No combined migrations/roles/compute, no automatic rollback |
+| Runner | Installed source/profile/launcher PASS; actual Prisma/libpq technical identity/read-only/reconnect checks PASS on approved Direct/Transaction paths; previous pair retained | No migration/PREFLIGHT/APPLY, role/grant/endpoint/SSL change implied |
+| C1: client configuration | Authoritative input or explicitly approved replacement; exact CRM artifact and protected attestation method; immutable recovery target | No Enforcement, grants, compute or business-data smoke writes |
+| E1: Enforcement | All used clients classified and strict-client ready; actual pre-change baseline; reconnect/mode checks and5/15/30-minute health criteria; named recovery authority | No combined migrations/roles/compute, no automatic rollback |
+
+## Final C1 / E1 decision packet
+
+The latest separately authorized authenticated own-connection metadata checks
+cover the installed Runner source and existing protected Direct5432 and app
+Pooler6543 inputs. Their actual results belong in a separate receipt. Successful
+role/identity/TLS metadata checks for those inputs do not establish which URL or
+options the current Vercel deployment captured. They authorize no Vercel edit,
+application release, SSL toggle, migration or business-data query. A failed gate
+does not permit credential substitution, new grants or a different endpoint.
+
+Still missing from the current deployed CRM subject: authoritative captured DB
+input provenance or an explicitly approved replacement; actual Next CRM runtime
+CA location/options; and closure of unknown external workloads. PR59
+c01f536bd8e1de0ddb9a6bfd6af18dadc5aebb62 supplies119/116 source/build coverage,
+not those live facts. Accepted H1 proves its standalone private artifact only.
+Runner installation/metadata evidence is likewise not deployed CRM evidence.
+
+Before requesting C1, assemble one protected packet with all of these fields:
+
+- The exact selected CRM source SHA, CI/build artifact and CA identity, preserving
+  #56, Dublin and the reviewed PR59 mandatory-path/trace coverage. An operator
+  documentation commit or Draft60 is not the selected CRM artifact.
+- Which provenance path is used: authoritative installed-input receipt, or an
+  explicitly approved replacement because that receipt is unavailable. The latter
+  must state that equality to the old Sensitive value is not established.
+- The existing approved target and actor/credential identity verified privately;
+  a nonsecret parameter-only diff against that packet's identified input. Do not
+  copy an owner/private-MCP credential or another tool's URL into CRM. No password
+  rotation or role/host change is included.
+- Explicit Prisma5.22 settings: sslmode=require, sslaccept=strict and sslcert
+  resolving to the approved CA in the ACTUAL CRM artifact. The H1 /var/task path
+  remains only a proposed CRM path until that CRM packaging is verified. For the
+  existing Transaction6543 route retain pgbouncer=true; preserve unrelated limits
+  and parameters. libpq keeps its separate verify-full/CA policy.
+- The exact pre-change immutable#56-compatible deployment, protected prior-state
+  record, permitted recovery action and named operator. Include a separate plan
+  to reconcile the write-only project environment after any deployment recovery.
+- The approved protected method to attest that actual deployed CRM process and
+  representative synthetic login/scoped/bulk/notification/pool-reconnect behavior.
+  No public diagnostic endpoint or real-record smoke writes.
+
+C1 remains a proposed window until its packet is complete and specifically
+approved. Under that approval, record the baseline, install only its selected
+client configuration/release and verify the actual process before considering
+E1. On failure freeze; execute only the separately authorized exact recovery
+action, then recheck health and reconcile future-build configuration. Do not
+blindly rebuild the previous SHA or assume its old captured secrets were restored.
+
+Request E1 only after C1 PASS, actual installed-client proof and closure of every
+used external workload. Its packet names the CRM-only setting, current strict
+deployment snapshot, unchanged roles/topology/compute, reconnect checks for each
+used mode, baseline health/latency/backlog and the recovery operator/authority.
+After the authorized toggle and reconnect, require actual backend TLS true,
+correct role/binding and cold/warm/transaction behavior, then the documented
+5/15/30-minute health checks. Keep MCP OFF and the reader NOLOGIN throughout.
+
+If E1 fails, freeze and classify the safe error codes. A pre-C1/unattested
+deployment is not an eligible post-Enforcement fallback. Use only a previously
+verified strict-compatible snapshot under its explicit recovery authority, or
+obtain/use the separately explicit Enforcement-reversal decision. No automatic
+rollback, weaker certificate validation, fallback host, grant expansion or blind
+credential replacement is authorized by this decision packet.
 
 Client trust and complete workload inventory precede the Enforcement decision.
 Backend TLS false is the recorded pre-Enforcement baseline, not a reason to
