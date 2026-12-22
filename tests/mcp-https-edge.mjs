@@ -115,7 +115,7 @@ try {
     for(const hidden of [fixture.projectId,fixture.pilots[0].consentReference,env.MCP_PRIVATE_KEY,jwk.d,crmRole,privateRole])
       assert.ok(!response.body.includes(hidden),'Private metadata exposed')
   }
-  assert.deepEqual(JSON.parse(auth.body),{issuer,authorization_endpoint:issuer+'/oauth/authorize',
+  assert.deepEqual(JSON.parse(auth.body),{issuer,authorization_response_iss_parameter_supported:true,authorization_endpoint:issuer+'/oauth/authorize',
     token_endpoint:issuer+'/oauth/token',revocation_endpoint:issuer+'/oauth/revoke',jwks_uri:issuer+'/jwks',
     response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],
     token_endpoint_auth_methods_supported:['none'],code_challenge_methods_supported:['S256'],
