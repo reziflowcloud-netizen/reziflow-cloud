@@ -7,3 +7,5 @@ node_modules
 tsconfig.tsbuildinfo
 public/uploads
 .qa/
+.vercel/
+work/hosted-tls-canary-*/

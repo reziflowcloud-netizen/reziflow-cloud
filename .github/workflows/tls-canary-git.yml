@@ -1,0 +1,43 @@
+name: Inactive TLS canary Git build (no deployment)
+on:
+  pull_request:
+    paths:
+      - 'vercel.json'
+      - 'scripts/security/*hosted-tls*.mjs'
+      - 'tests/hosted-tls*.mjs'
+      - 'tests/fixtures/hosted-tls-readiness-adapter.cjs'
+      - '.github/workflows/tls-canary-git.yml'
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      NEXT_TELEMETRY_DISABLED: '1'
+      VERCEL_ENV: preview
+      VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 10
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Preview guards, package and exclusive Git staging; no DB/cloud
+        run: node --test tests/hosted-tls-readiness.test.mjs tests/prisma-tls-client-plan.test.mjs tests/hosted-tls-canary-packaging.test.mjs tests/hosted-tls-git-build.test.mjs
+      - name: Preserve only the generated secret-free function output
+        run: tar -czf work/hosted-tls-canary-git-linux.tar.gz .vercel/output
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: inactive-tls-canary-git-linux
+          path: work/hosted-tls-canary-git-linux.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
