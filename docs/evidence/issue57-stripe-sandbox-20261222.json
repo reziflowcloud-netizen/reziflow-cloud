@@ -23,5 +23,6 @@
   "localServerStopped": true,
   "localListenerStopped": true,
   "ownedPostgresStopped": true,
-  "testKeyRetirement": "pending; not yet claimed"
+  "testKeyRetirement": "PASS; provider rejected retired restricted TEST credential with HTTP 401",
+  "testKeyRetirementVerifiedAt": "2026-12-22T13:18:43.2370010Z"
 }

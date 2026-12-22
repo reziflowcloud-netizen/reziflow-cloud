@@ -66,16 +66,31 @@ Exactly ONE invocation of node tests/stripe-browser-qa.mjs --sandbox and ONE Che
 
 The TEST Checkout was opened by the existing browser test; native window binding failed consistently. Owner completed only the existing test payment. Actual SANDBOX_ACTIVE observed2026-12-22T13:06:31.762Z. End-to-end receipt PASS2026-12-22T13:06:33.320Z: Free->Starter through two signed HTTP200 deliveries, paid invoice, exact test Customer/subscription/Price/period, control organization unchanged. Independent connected TEST provider read confirms one active matching monthly PLN10 subscription, paid invoice and remaining amount0. No simulated test is substituted for this result.
 
-[Sanitized actual receipt](evidence/issue57-stripe-sandbox-20261222.json). Order/identity/credential data remain private. Interruption marker prohibits automatic repeat. Local Next, CLI listener and owned loopback PostgreSQL stopped; disposable database retained privately for reconciliation. Restricted key retirement is pending and must be verified before claiming cleanup complete. No Live activity, Production deployment, new price/VAT or commercial billing changes.
+[Sanitized actual receipt](evidence/issue57-stripe-sandbox-20261222.json). Order/identity/credential data remain private. Interruption marker prohibits automatic repeat. Local Next, CLI listener and owned loopback PostgreSQL stopped; disposable database retained privately for reconciliation. Restricted TEST key retirement independently verified2026-12-22T13:18:43.2370010Z by a bounded read-only provider request refused with HTTP401. No further payment or subscription operation. No Live activity, Production deployment, new price/VAT or commercial billing changes.
 
-## Pending mandatory owner input
+## Authorized continuation and remaining recovery gate
 
-- Retire the now-used restricted TEST key after preserving the receipt; no payment replay.
-- Authorize only the [reviewed narrow MCP identity window](issue57-mcp-identity-window-20261222.md),
-  separately from the earlier restriction on Production roles/grants. Existing
-  staged single-pilot release approval is retained.
-- Identify the approved off-machine recovery custody/destination. Do not upload
-  keys to an arbitrary cloud service or treat a same-host copy as off-machine.
+Owner explicitly authorized the bounded MCP identity window. No repeated release
+approval is needed. Three independent new service credentials are prepared in a
+protected pending profile outside Git; no database identity/grant changes have
+executed. Apply remains conditional on verified external recovery and the other
+reviewed gates. Unrelated CRM roles, history, outbox, Runner and SSL remain outside
+this window.
+
+Owner selected their existing private cloud drive for the encrypted archive.
+Destination account was verified in the browser; the available connector belongs
+to another account and is not used. New folder is owner-only, general access
+restricted; destination details are protected locally and omitted here.
+
+[Portable recovery procedure](mcp-portable-recovery.md): official pinned age1.4.0,
+no plaintext key/password file, no secret arguments or raw logs. Synthetic
+self-test and seven separate-process integration checks PASS locally, including
+source-free restore and overwrite/stale-source refusals. This is operator-tool
+evidence, not a real cloud backup or second-host recovery claim. The actual
+archive is waiting for the owner's hidden passphrase input; upload, download
+comparison, actual archive restore, paper custody and cloud-account recovery
+remain pending. Missing approval/manifest/pins will require a later archive
+generation; they are not fabricated from the candidate.
 
 No issue closure, merge/deployment, Production migration/role/grant/SSL change,
 new paid service, repeated vendor trial, payment replay or historical audit.

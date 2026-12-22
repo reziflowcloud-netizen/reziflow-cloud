@@ -1,0 +1,38 @@
+name: MCP portable recovery
+
+on:
+  push:
+    paths:
+      - scripts/security/mcp-portable-recovery.ps1
+      - tests/security/mcp-recovery.test.ps1
+      - .github/workflows/mcp-recovery.yml
+  pull_request:
+    paths:
+      - scripts/security/mcp-portable-recovery.ps1
+      - tests/security/mcp-recovery.test.ps1
+      - .github/workflows/mcp-recovery.yml
+
+permissions:
+  contents: read
+
+jobs:
+  recovery:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Fetch pinned official age release
+        shell: pwsh
+        run: |
+          $toolDir=Join-Path $env:LOCALAPPDATA 'LegalHubMcp/release-20261221/recovery-tool'
+          New-Item -ItemType Directory -Path $toolDir -Force | Out-Null
+          $zip=Join-Path $toolDir 'age.zip'
+          Invoke-WebRequest https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-windows-amd64.zip -OutFile $zip
+          if((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '127128B0B996B289F83515CF623665C720260CBFBB3546FBF5954E5F50B7B45F'){throw 'ARTIFACT_HASH_REFUSED'}
+          Expand-Archive -LiteralPath $zip -DestinationPath $toolDir
+      - name: Synthetic portable recovery and refusal tests
+        shell: pwsh
+        run: |
+          & ./scripts/security/mcp-portable-recovery.ps1 -Mode SelfTest
+          if($LASTEXITCODE -ne 0){throw 'RECOVERY_SELFTEST_FAILED'}
+          & ./tests/security/mcp-recovery.test.ps1

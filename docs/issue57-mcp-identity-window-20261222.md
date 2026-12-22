@@ -1,6 +1,6 @@
-# Issue57 - narrow MCP identity window, REVIEW ONLY
+# Issue57 - authorized narrow MCP identity window; execution pending gates
 
-This is a concrete approval boundary, not permission already granted. Existing
+Owner has now explicitly authorized this concrete narrow preparation boundary. Existing
 owner approval for staged Analytics/MCP releases to one synthetic pilot remains
 valid. It does not erase the earlier separate restriction on Production role/grant
 changes. No additional approval for the same staged release is requested here.
@@ -59,9 +59,11 @@ pilot and personal unrestricted admin, both actual providers, independent
 results/asOf/receipt/isolation/revocation. Never infer the pilot from the first
 admin or reconnect without valid consent. No publication or other organizations.
 
-## Owner decision still needed
+## Owner decision recorded; prerequisites remain
 
-Authorize the narrow identity/grant preparation above, separately from unrelated
-CRM role splitting. Also identify the existing off-machine recovery destination
-or removable medium. No new paid service; no passwords/keys in chat. A local
-DPAPI backup alone cannot satisfy host-loss recovery.
+Owner authorized only the narrow identity/grant preparation above and selected
+their existing private cloud drive for an encrypted archive. Three pending service
+credentials are sealed locally. Actual export/external readback, portable restore,
+custody and independent pin records must pass before applying the operation.
+No new paid service; no passwords/keys in chat. A local DPAPI backup alone cannot
+satisfy host-loss recovery.
