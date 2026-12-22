@@ -92,6 +92,8 @@ try{
   await stop();await start(env)
   const discovery=await (await fetch(origin+'/.well-known/oauth-authorization-server/api/legalhub')).json()
   assert.equal(discovery.issuer,issuer);assert.equal(discovery.token_endpoint,hostedDiscovery(mcpHostingConfig(env)).token_endpoint)
+  assert.equal(discovery.authorization_response_iss_parameter_supported,true)
+  assert.equal(discovery.authorization_response_iss_parameter_supported,hostedDiscovery(mcpHostingConfig(env)).authorization_response_iss_parameter_supported)
   const unauth=await fetch(resource,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize'})})
   assert.equal(unauth.status,401,'Bearer challenge must not redirect to CRM login');assert.match(unauth.headers.get('www-authenticate'),/resource_metadata=/)
   async function login(owner){const ctx=await request.newContext();contexts.push(ctx);assert.equal((await ctx.post(origin+'/api/auth/login',{headers:{Origin:origin},data:{email:owner.email,password:owner.password}})).status(),200);return ctx}

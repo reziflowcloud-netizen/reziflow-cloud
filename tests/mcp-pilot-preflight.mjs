@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { hostedDiscovery } from '../src/lib/mcp/hostingConfig.mjs'
 const hash = x => createHash('sha256').update(x).digest('hex')
 const pilot = { organization:'synthetic-only-A', consentReference:'synthetic-consent-one',
   consentActorId:71, releaseHash:hash('release') }
@@ -11,6 +12,14 @@ const clients = ['https://chatgpt.com/connector_platform_oauth_redirect','https:
     grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))
 const fixture = {version:1,projectId:'prj_gMUViebCat7Kp7c9WuvMZiiCNQFe',issuer:'https://legalhubcrm.com/api/legalhub',
   pilots:[pilot],clients,...stores}
+
+test('reference discovery retains the issuer-identification contract of the real provider',()=>{
+  const metadata=hostedDiscovery({issuer:fixture.issuer})
+  assert.equal(metadata.authorization_response_iss_parameter_supported,true)
+  assert.equal(metadata.issuer,fixture.issuer)
+  assert.deepEqual(metadata.code_challenge_methods_supported,['S256'])
+  assert.deepEqual(metadata.token_endpoint_auth_methods_supported,['none'])
+})
 
 function run(input,ok=false) {
   const r = spawnSync(process.execPath,['scripts/mcp-pilot-preflight.mjs'],{input,encoding:'utf8',timeout:10000})
