@@ -2,6 +2,10 @@
 
 ## Issue57 authenticated installed drivers - 2026-12-22
 
+Coordinator7970323681 owner personal-use declarations reconciled against existing
+operator records: [known, retired and unresolved clients](docs/issue57-residual-client-closure-20261222.md).
+No repeat owner questions; two prior unattributed connections remain unresolved.
+
 [Actual matrix](docs/evidence/issue57-authenticated-drivers-20261222.json): installed
 libpq18.6/Prisma5.22 PASS on approved Direct5432 and Transaction6543, role/session/
 prior physical binding, READ ONLY and one controlled reconnect per driver/path.

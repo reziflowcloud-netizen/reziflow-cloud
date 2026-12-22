@@ -39,8 +39,8 @@ bodies stay excluded. Use a private evidence reference for operational owners.
 | PR59 c01f536bd8e1de0ddb9a6bfd6af18dadc5aebb62 |119 handlers,116 transitive shared-Prisma paths and matching CA traces; five Linux/regression jobs PASS | Actual active deployments and their environment values unavailable from these tests | Keep this as source/build coverage; do not mark deployed trust PASS |
 | H1 Draft60 0a42d49ebe94f51744a40bd2787e5fc86f957dac | Standalone Prisma5.22, strict CA/hostname, private role/binding, backend TLS and cold/warm/reconnect3/3; teardown PASS | Next CRM function layout and current CRM environment not observed by H1 | Reuse H1 only for that artifact/private route |
 | Local protected CRM profiles | Existing bounded own-connection evidence: strict client CA/hostname; both standard Pooler modes backend TLS false | Offline option changes proposed; equality with deployed Sensitive values unavailable | Keep local and deployed subjects separate; no alternate endpoint or fallback |
-| Installed Runner | Source/profile inventory identifies sslrootcert formatter and old policy contract | Corrected candidate and exact seven-reader policy profile proposed, not installed | Separate Runner installation/verification window required |
-| Other projects/tools | Prior narrow local inventory found no matching scheduled tasks or ambient DB-variable names | Owner uncertain; project names and Vercel connector scope do not establish DB target or absence | Active-client inventory remains open |
+| Installed Runner | Corrected source7e6ba826/profile/launcher installed; actual libpq18.6/Prisma5.22 own-metadata checks PASS4/4 on approved Direct/Transaction paths | Full live PREFLIGHT/APPLY not performed or implied; no Production configuration changed | Installation and bounded metadata gate complete; preserve old recovery pair |
+| Other projects/tools | Existing narrow local inventory found no matching scheduled tasks or ambient DB-variable names; one visible Vercel project | Coordinator7970323681 records no personal external integrations or direct tools; this does not attest operator-managed activity or identify two unclassified connections | Reconciled active/retired/unresolved classifications in residual closure; do not ask owner the same questions |
 
 PR59 CI references: [framework and inventory](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51103164690),
 [regressions](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51103164653).
@@ -93,8 +93,8 @@ claim an exact before/after diff against Production by comparing only a local
 profile. The existing offline planner proves preservation within its supplied
 input, not that input's equality with the running deployment.
 
-The separate Runner window selects the pinned corrected source and inactive
-profile, retains the old package/profile and invalidates old plans. It does not
+The completed Runner window selected the pinned corrected source/profile and
+retained the old package/profile; old plans must not be replayed. It did not
 switch roles, SSL, transport endpoints or migrations. The separate client window
 then installs only the approved strict options/CA and verifies actual CRM
 cold/warm/pool-reconnect behavior, login/scoped routes and synthetic workloads.
@@ -111,6 +111,7 @@ After the authorized toggle, reconnect each used mode, verify both legs and
 observe the documented5/15/30-minute health checks. Failure freezes the rollout
 for the named recovery decision; no grant widening or automatic rollback.
 
-Current result remains NO-GO: deployed CRM attestation and external-client closure
-are unavailable/incomplete; installed Runner remains unchanged. This document
-adds no factual live evidence and does not expand any prior authorization.
+Current result remains NO-GO: deployed CRM attestation and operator-client closure
+are unavailable/incomplete. Installed Runner and bounded metadata verification
+are complete per their separate receipts. This reconciliation adds no new live
+query and does not expand any prior authorization.

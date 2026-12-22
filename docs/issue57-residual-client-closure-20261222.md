@@ -6,7 +6,37 @@ snapshot, profile/credential read, connection, installation, environment change
 or Stripe request. Root's separately authorized Runner installation must be
 reported from its own actual receipt; it is not inferred here.
 
-## Only two still-unclassified workload categories
+## Latest owner declaration and operator-record reconciliation
+
+Coordinator7970323681 supersedes the earlier request for owner inventory answers.
+The owner declares no personally configured external applications/unattended
+integrations and no personal direct DB tools/scripts; technical setup was
+delegated to Codex. These declarations cover personal activity only, not the
+operator's installations. Do not ask the owner these questions again.
+
+Existing authorized records were reconciled without new DB/session snapshots,
+secret reads, scans of other projects, job execution or provider changes:
+
+| Workload | Classification from existing evidence | Remaining evidence boundary |
+| --- | --- | --- |
+| Deployed CRM and HTTPS-triggered notifications | Known deployed application; notification scripts call its HTTPS API, not an independent DB driver | Shared Prisma119/116 source/build coverage; actual captured input/options/CA still unattested |
+| Selected local Maintenance Runner and approved manual metadata probes | Known operator-managed on-demand client; installed source/profile selection and actual4/4 driver/path checks PASS | No unattended schedule inferred; no full live PREFLIGHT/APPLY authorized or executed |
+| Previous Runner and failed bootstrap | Retained inactive recovery source and explicitly incomplete/non-selected bootstrap | Not an active launch target; old source retention is not current DB compatibility |
+| H1 hosted diagnostic and prior synthetic vendor/test processes | Retired test access: accepted endpoint deletion/link revocation/environment cleanup and stopped owned processes | Reuse recorded teardown; not an unexplained ongoing CRM consumer |
+| GitHub Actions DB suites | Isolated synthetic/loopback clients under reviewed workflows | Their CI success does not prove absence of remote schedulers |
+| MCP runtime/publisher and future CRM reader | Integration OFF; CRM reader remains NOLOGIN; separate private-store preparation | Not an active CRM workload; no activation implied |
+| Legacy check-db/admin/backfill/reconciliation/seed/QA tools | Source-only potential entry points; current authorized use or enforced retirement unresolved | Repository presence and a naming convention cannot prove running state or retirement; do not execute them to discover targets |
+| Other operator-managed apps/imports/exports/backups, remote schedules and manual DB consoles | Unresolved in existing records | Reviewed local scheduled-task/ambient-variable checks found none in their narrow scope; visible Vercel team lists one project. Neither proves global absence or target separation |
+| Two previously unclassified connections | Unresolved origin | Existing anonymized snapshot cannot assign them to any workload; no repeat activity query or inference from the owner's declaration |
+
+Specific missing evidence is an operator installation/retirement record tying
+any external/manual workload to its actual target and strict-client settings,
+plus an attributable existing record for the two unclassified connections.
+No such authoritative record was found in the reviewed scope. This is not a
+request for the owner to attest operator activity or permission to inspect
+unrelated accounts. Until reconciled, inventory remains incomplete.
+
+## Two operator-workload categories still requiring evidence
 
 | Category needing an operator answer | Concrete scope | Required closure evidence |
 | --- | --- | --- |
@@ -22,11 +52,11 @@ current-client evidence contains two unclassified connections, but cannot assign
 either connection to these categories or prove completeness. No repeat snapshot
 was taken.
 
-The useful owner answer is which of these two categories exists and who can
-inspect it. If the owner remains uncertain, leave the corresponding category
-unresolved; do not convert uncertainty, silence or an idle snapshot into absence.
-Only authorized protected comparison may establish same-target/different-target;
-return classifications, never connection strings or private project bindings.
+The personal-use answer is already recorded above. Operator-managed activity
+must be closed through existing attributable records; do not convert silence,
+an idle snapshot or the personal-use declaration into absence. Only authorized
+protected comparison may establish same-target/different-target; return
+classifications, never connection strings or private project bindings.
 
 ## Is there an authoritative currently installed Vercel DB-input receipt?
 
