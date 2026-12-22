@@ -9,7 +9,7 @@ import { useMarketingLanguage } from '@/hooks/useMarketingLanguage'
 import { getPasswordResetCopy } from '@/lib/passwordResetI18n'
 
 function ResetPasswordForm() {
-  const searchParams = useSearchParams()
+  const searchParams = (useSearchParams() ?? new URLSearchParams())
   const { lang } = useMarketingLanguage()
   const copy = getPasswordResetCopy(lang).reset
   const token = searchParams.get('token') || ''

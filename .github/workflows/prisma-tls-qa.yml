@@ -1,0 +1,53 @@
+name: Prisma runtime TLS (synthetic only)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['tests/*tls*.mjs', '.github/workflows/prisma-tls-qa.yml']
+permissions:
+  contents: read
+jobs:
+  prisma-tls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      PRISMA_TLS_QA_URL: postgresql://synthetic:synthetic-ci-only@localhost:55466/tls_qa
+      PRISMA_NO_TLS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:55467/tls_qa
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: node tests/setup-tls-fixtures.mjs
+      - name: Start disposable TLS PostgreSQL, no Production credentials
+        run: |
+          sudo chown 999:999 .qa/tls/server.key
+          sudo chmod 600 .qa/tls/server.key
+          docker run -d --name legalhub-tls-qa -p 127.0.0.1:55466:5432 -e POSTGRES_USER=synthetic -e POSTGRES_PASSWORD=synthetic-ci-only -e POSTGRES_DB=tls_qa -v "$PWD/.qa/tls:/certs:ro" postgres:17.12 -c ssl=on -c ssl_cert_file=/certs/server.crt -c ssl_key_file=/certs/server.key
+          docker run -d --name legalhub-plain-qa -p 127.0.0.1:55467:5432 -e POSTGRES_USER=synthetic -e POSTGRES_PASSWORD=synthetic-ci-only -e POSTGRES_DB=tls_qa postgres:17.12 -c ssl=off
+          # initdb starts a temporary Unix-socket-only server. Wait for the final
+          # TCP listener on BOTH fixtures before testing the Prisma TLS engine.
+          for fixture in legalhub-tls-qa legalhub-plain-qa; do
+            ready=false
+            for n in {1..60}; do
+              if docker exec "$fixture" pg_isready -h 127.0.0.1 -p 5432 -U synthetic -d tls_qa; then
+                ready=true
+                break
+              fi
+              sleep 1
+            done
+            if [ "$ready" != true ]; then
+              echo "Synthetic PostgreSQL TCP readiness failed: $fixture"
+              docker logs --tail 40 "$fixture"
+              exit 1
+            fi
+          done
+      - run: node --test tests/prisma-tls-qa.mjs
+      - if: always()
+        run: docker stop legalhub-tls-qa legalhub-plain-qa

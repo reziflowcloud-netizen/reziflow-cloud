@@ -14,7 +14,9 @@ const target = new URL(process.env.LEAD_ASSIGNMENT_QA_URL ?? 'about:blank')
 assert.equal(target.protocol, 'postgresql:')
 assert.equal(target.hostname, '127.0.0.1')
 assert.ok(target.port && target.port !== '5432')
-assert.equal(target.pathname, '/lead_assignment_qa')
+if(process.env.LEAD_ASSIGNMENT_QA_RESTRICTED_ROLE==='1'){
+  assert.equal(target.pathname,'/role_qa');assert.match(target.username,/^lh_app_qa_[a-f0-9]{32}$/)
+}else assert.equal(target.pathname, '/lead_assignment_qa')
 assert.equal(target.search + target.hash, '')
 const db = new PrismaClient({ datasourceUrl: target.href, log: [{ emit: 'event', level: 'query' }] })
 test.after(() => db.$disconnect())
@@ -66,6 +68,10 @@ const filter = {
 }
 
 test('real PostgreSQL: access, immutable selection, stale filters and transactional outcomes', { timeout: 90_000 }, async t => {
+  if(process.env.LEAD_ASSIGNMENT_QA_RESTRICTED_ROLE==='1'){
+    const [identity]=await db.$queryRaw`SELECT current_user AS role`
+    assert.equal(identity.role,target.username);t.diagnostic('Restricted PostgreSQL login verified before endpoint/bulk SQL')
+  }
   const [a, b] = await Promise.all([
     createOrg({ notificationAutomationEnabled: true, notificationAutomationActivatedAt: new Date(0) }),
     createOrg(),

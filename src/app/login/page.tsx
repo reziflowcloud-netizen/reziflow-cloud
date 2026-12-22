@@ -8,6 +8,7 @@ import PasswordEyeIcon from '@/components/PasswordEyeIcon'
 import { useMarketingLanguage } from '@/hooks/useMarketingLanguage'
 import { getAuthCopy } from '@/lib/authI18n'
 import { safeNotificationReturn } from '@/lib/notificationPolicy'
+import { mcpConsentReturn } from '@/lib/mcpConsentReturn'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -39,7 +40,11 @@ export default function LoginPage() {
       })
       await res.json()
       if (!res.ok) setError(copy.loginError)
-      else router.push(safeNotificationReturn(new URLSearchParams(window.location.search).get('next')))
+      else {
+        const next=new URLSearchParams(window.location.search).get('next'),consent=mcpConsentReturn(next)
+        if(consent)window.location.assign(consent)
+        else router.push(safeNotificationReturn(next))
+      }
     } catch {
       setError(copy.connectionError)
     } finally {

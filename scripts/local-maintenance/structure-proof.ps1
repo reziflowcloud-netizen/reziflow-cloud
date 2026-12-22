@@ -61,8 +61,13 @@ WITH RECURSIVE roots AS (
    t.tginitdeferred AS deferred,pg_get_triggerdef(t.oid) AS definition
  FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_proc p ON p.oid=t.tgfoid
  JOIN pg_namespace n ON n.oid=p.pronamespace WHERE c.relnamespace='public'::regnamespace AND NOT t.tgisinternal
+), cleanup_policies AS (
+ SELECT p.polname AS name,c.relname AS "table",p.polcmd::text AS command,p.polpermissive AS permissive,
+   p.polroles::text AS roles,pg_get_expr(p.polqual,p.polrelid) AS "using",pg_get_expr(p.polwithcheck,p.polrelid) AS "check"
+ FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid WHERE c.relnamespace='public'::regnamespace
 ), descriptors AS (
- SELECT 'routine' kind,name, row_to_json(r)::text definition FROM routines r
+ SELECT 'policy' kind,"table"||'.'||name AS name,row_to_json(p)::text AS definition FROM cleanup_policies p
+ UNION ALL SELECT 'routine',name,row_to_json(r)::text FROM routines r
  UNION ALL SELECT 'trigger',"table"||'.'||name,row_to_json(t)::text FROM triggers t
  UNION ALL SELECT 'table_flags',c.relname,json_build_object('persistence',c.relpersistence,'rls',c.relrowsecurity,
    'forceRls',c.relforcerowsecurity,'replicaIdentity',c.relreplident,'options',c.reloptions)::text
@@ -102,6 +107,7 @@ SELECT json_build_object(
    LEFT JOIN pg_class ec ON ec.oid=et.typrelid WHERE t.typnamespace='public'::regnamespace AND NOT COALESCE((
     (t.typtype='c' AND c.relnamespace='public'::regnamespace AND c.relkind='r') OR
     (t.typtype='b' AND t.typcategory='A' AND et.typnamespace='public'::regnamespace AND et.typtype='c' AND ec.relkind='r' AND et.typarray=t.oid)),false)),
+ 'policyDefinitions',COALESCE((SELECT json_agg(p ORDER BY p.name COLLATE "C") FROM cleanup_policies p),'[]'::json),
  'policies',(SELECT count(*) FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid WHERE c.relnamespace='public'::regnamespace),
  'routines',COALESCE((SELECT json_agg(r ORDER BY r.name COLLATE "C",r.arguments COLLATE "C") FROM routines r),'[]'::json),
  'triggers',COALESCE((SELECT json_agg(t ORDER BY t."table" COLLATE "C",t.name COLLATE "C") FROM triggers t),'[]'::json),
@@ -171,7 +177,7 @@ function Get-PortableColumnDefinition([string]$Definition, [int]$ServerVersionNu
   return ConvertTo-Json -InputObject $column -Depth 8 -Compress
 }
 
-function Assert-StructureProof([object]$Proof) {
+function Assert-StructureProof([object]$Proof, [object]$CleanupProfile = $null, [object]$CrmProfile = $null) {
   $code = 'STRUCTURE_EXTENSION_DEPENDENCY_UNPROVEN'
   foreach ($name in @('version','serverMajor','serverVersionNum','serverUtf8','contractExpected','unknownRoots','unsafeDependencies','publicExtensions','inheritance','abnormalInternalTriggers',
       'unsupportedRelations','unsupportedTypes','policies','routines','triggers','descriptors')) {
@@ -183,16 +189,17 @@ function Assert-StructureProof([object]$Proof) {
       [math]::Floor($Proof.serverVersionNum / 10000) -ne $Proof.serverMajor) { Stop-Maintenance $code }
   if ($Proof.version -ne 1 -or $Proof.serverMajor -notin @(17,18) -or $Proof.contractExpected -isnot [bool] -or
       $Proof.serverUtf8 -isnot [bool] -or -not $Proof.serverUtf8) { Stop-Maintenance $code }
-  foreach ($name in @('unknownRoots','unsafeDependencies','publicExtensions','inheritance','abnormalInternalTriggers','unsupportedRelations','unsupportedTypes','policies')) {
+  foreach ($name in @('unknownRoots','unsafeDependencies','publicExtensions','inheritance','abnormalInternalTriggers','unsupportedRelations','unsupportedTypes')) {
     if (($Proof.$name -isnot [int] -and $Proof.$name -isnot [long]) -or $Proof.$name -ne 0) { Stop-Maintenance $code }
   }
+  Assert-PublicPolicyContracts $Proof $CleanupProfile $CrmProfile
   $routines = @($Proof.routines)
   $triggers = @($Proof.triggers)
   foreach ($descriptor in @($Proof.descriptors)) {
     if (-not $descriptor -or -not $descriptor.PSObject.Properties['kind'] -or
         -not $descriptor.PSObject.Properties['name'] -or -not $descriptor.PSObject.Properties['definition'] -or
         $descriptor.definition -isnot [string] -or
-        $descriptor.kind -cnotin @('routine','trigger','table_flags','column_flags','type','sequence','rule')) { Stop-Maintenance $code }
+        $descriptor.kind -cnotin @('routine','trigger','table_flags','column_flags','type','sequence','rule','policy')) { Stop-Maintenance $code }
     if ($descriptor.kind -ceq 'column_flags') {
       [void](Get-PortableColumnDefinition $descriptor.definition $Proof.serverVersionNum)
     }
@@ -252,7 +259,11 @@ function Assert-StructureProof([object]$Proof) {
 function Get-StructureProof([object]$Config, [Uri]$Uri, [string]$SnapshotId = '') {
   try {
     $proof = Invoke-ReadOnlyQuery $Config $Uri (Get-StructureProofSql $Config.applicationRole) 'STRUCTURE_PROOF_QUERY_FAILED' $SnapshotId | ConvertFrom-Json
-    Assert-StructureProof $proof
+    $profile = if ($Config.PSObject.Properties['cleanupPolicyProfile']) { $Config.cleanupPolicyProfile } else { $null }
+    if ($profile -and $profile.runtimeRole -cne $Config.applicationRole) { Stop-Maintenance 'CLEANUP_PROFILE_APPLICATION_ROLE_MISMATCH' }
+    $crmProfile = if ($Config.PSObject.Properties['crmPolicyProfile']) { $Config.crmPolicyProfile } else { $null }
+    if ($crmProfile -and $crmProfile.runtimeRole -cne $Config.applicationRole) { Stop-Maintenance 'CRM_PROFILE_APPLICATION_ROLE_MISMATCH' }
+    Assert-StructureProof $proof $profile $crmProfile
     return $proof
   } catch {
     if ($_.Exception.Message -like 'LMR:*') { throw }

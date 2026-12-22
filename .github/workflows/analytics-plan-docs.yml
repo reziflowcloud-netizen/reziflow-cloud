@@ -1,0 +1,32 @@
+name: Analytics and security documentation checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'PROJECT_STATE.md'
+      - 'HANDOFF.md'
+      - 'docs/legalhub-ai-analytics-architecture.md'
+      - 'docs/security-preparation-20261214.md'
+      - 'docs/development-report-20261214.md'
+      - 'docs/*20261215.md'
+      - 'docs/*20261221.md'
+      - 'docs/runtime-grant-matrix.md'
+      - 'docs/mcp-private-project-plan-20261215.json'
+      - 'docs/evidence/ssl-pooler-client-20261215.json'
+      - '.github/workflows/analytics-plan-docs.yml'
+permissions:
+  contents: read
+jobs:
+  patch-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check documentation patch whitespace
+        run: git diff --check "${{ github.event.pull_request.base.sha }}" HEAD
+      - name: Verify readable UTF-8 handoff and review documents
+        run: python -c "from pathlib import Path; import json; files=[Path('PROJECT_STATE.md'),Path('HANDOFF.md')]+list(Path('docs').rglob('*.md')); texts=[p.read_bytes().decode('utf-8','strict') for p in files]; assert all(chr(65533) not in text for text in texts), 'Replacement characters in review documents'; [json.loads(p.read_text(encoding='utf-8')) for p in [Path('docs/mcp-private-project-plan-20261215.json'),Path('docs/evidence/ssl-pooler-client-20261215.json')]]; print('UTF8_AND_REVIEW_JSON_PASS',len(files))"
