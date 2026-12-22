@@ -1,3 +1,4 @@
+import { isConferenceDemoSession } from '@/lib/conferenceDemo'
 import { lockActualizationIdentity, reconcileActivatedActualizations } from '@/lib/documentActualization'
 // src/app/api/users/[id]/route.ts
 import { NextRequest, NextResponse } from 'next/server'
@@ -36,6 +37,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const params = await props.params;
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (isConferenceDemoSession(user)) return NextResponse.json({error:'Forbidden'}, {status:403})
   const organizationId = getOrganizationId(user)
   try {
     const body = await req.json()
@@ -91,6 +93,7 @@ export async function DELETE(_: NextRequest, props: { params: Promise<{ id: stri
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!canManageUsers(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (isConferenceDemoSession(user)) return NextResponse.json({error:'Forbidden'}, {status:403})
   const organizationId = getOrganizationId(user)
   try {
     // Нельзя удалить самого себя
