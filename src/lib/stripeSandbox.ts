@@ -10,7 +10,8 @@ type Sandbox = {
   apiKey: string
   webhookSecret: string
   origin: string
-  offers: Record<Plan,Offer>
+  offers: Partial<Record<Plan,Offer>>
+  binding?: {customer:string; plan:Plan; session?:string; onSession:(id:string)=>Promise<void>}
 }
 type Actor = {id:number; organizationId:string; sessionVersion:number}
 const version = '2025-03-31.basil'
@@ -24,9 +25,11 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
   check(/^sk_test_[A-Za-z0-9]+$/.test(config.apiKey) && /^whsec_[A-Za-z0-9]{16,}$/.test(config.webhookSecret))
   check(/^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(config.origin))
   check(config.organization && /^[a-f0-9]{32}$/.test(config.reference))
-  const offers = [config.offers.starter, config.offers.pro]
+  const offers = Object.values(config.offers)
+  const bound=config.binding
+  if(bound) check(/^cus_[a-zA-Z0-9]+$/.test(bound.customer) && Boolean(config.offers[bound.plan]))
   check(offers.every(o=>/^price_[A-Za-z0-9]+$/.test(o.price) && Number.isSafeInteger(o.grosz) && o.grosz>0))
-  check(offers[0].price !== offers[1].price)
+  check(offers.length>0 && new Set(offers.map(o=>o.price)).size===offers.length)
 
   async function stripe(path:string, body?:URLSearchParams) {
     const headers:Record<string,string> = {Authorization:'Bearer '+config.apiKey,'Stripe-Version':version}
@@ -42,6 +45,8 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
 
   async function checkout(actor:Actor, plan:Plan) {
     check(actor.organizationId===config.organization && (plan==='starter'||plan==='pro'))
+    const offer=config.offers[plan]
+    check(offer && (!bound || bound.plan===plan))
     const user = await db.user.findFirst({where:{id:actor.id,organizationId:config.organization},
       select:{role:true,restrictedAccess:true,sessionVersion:true,organization:{select:{status:true,plan:true,billingProvider:true,billingCustomerId:true,billingSubscriptionId:true,currentPeriodEndsAt:true}}}})
     check(user && user.role==='admin' && !user.restrictedAccess && user.sessionVersion===actor.sessionVersion)
@@ -50,7 +55,8 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
     const back = config.origin+'/settings/billing'
     const form = new URLSearchParams({
       mode:'subscription',client_reference_id:config.reference,
-      'line_items[0][price]':config.offers[plan].price,'line_items[0][quantity]':'1',
+      ...(bound?{customer:bound.customer}:{}),
+      'line_items[0][price]':offer.price,'line_items[0][quantity]':'1',
       'subscription_data[metadata][order]':config.reference,
       'subscription_data[metadata][plan]':plan,
       success_url:back+'?checkout=returned',cancel_url:back+'?checkout=cancelled'
@@ -60,6 +66,10 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
     check(session.mode==='subscription' && session.client_reference_id===config.reference &&
       session.status==='open' && /^cs_test_[a-zA-Z0-9]+$/.test(session.id) &&
       url.origin==='https://checkout.stripe.com' && !url.username && !url.password)
+    if(bound){
+      check(session.customer===bound.customer && (!bound.session || bound.session===session.id))
+      await bound.onSession(session.id)
+    }
     return url.href
   }
 
@@ -83,12 +93,22 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
     if(!invoiceEvent && obj.payment_status!=='paid') return 'pending'
     const id=invoiceEvent ? obj.parent?.subscription_details?.subscription : obj.subscription
     check(typeof id==='string' && /^sub_[A-Za-z0-9]+$/.test(id))
+    if(bound){
+      check(bound.session && obj.customer===bound.customer)
+      if(!invoiceEvent) check(obj.id===bound.session)
+      const session=await stripe('checkout/sessions/'+bound.session)
+      check(session.id===bound.session && session.object==='checkout.session' && session.status==='complete' &&
+        session.client_reference_id===config.reference && session.mode==='subscription' &&
+        session.subscription===id && session.customer===bound.customer && session.payment_status==='paid' &&
+        session.currency==='pln' && session.amount_total===config.offers[bound.plan]?.grosz)
+    }
     const sub=await stripe('subscriptions/'+id+'?expand%5B%5D=latest_invoice')
     check(sub.id===id && sub.object==='subscription' && sub.status==='active' &&
       sub.metadata?.order===config.reference && sub.customer===obj.customer && /^cus_[a-zA-Z0-9]+$/.test(sub.customer))
     const plan=sub.metadata.plan
     check(plan==='starter'||plan==='pro')
     const offer=config.offers[plan as Plan]
+    check(offer && (!bound || plan===bound.plan))
     const item=sub.items.data[0], invoice=sub.latest_invoice
     check(sub.items.data.length===1 && sub.items.has_more===false && item.quantity===1 &&
       item.price.id===offer.price && item.price.currency==='pln' && item.price.unit_amount===offer.grosz &&
@@ -96,7 +116,9 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
     check(invoice.object==='invoice' && /^in_[A-Za-z0-9]+$/.test(invoice.id) && invoice.livemode===false && invoice.status==='paid' &&
       invoice.customer===sub.customer && invoice.currency==='pln' && invoice.amount_paid===offer.grosz &&
       invoice.parent?.subscription_details?.subscription===id && invoice.amount_remaining===0)
+    if(bound) check(invoice.collection_method==='charge_automatically' && invoice.amount_due===offer.grosz && !sub.pause_collection)
     if(invoiceEvent && obj.id!==invoice.id) return 'superseded'
+    if(!invoiceEvent && obj.invoice!==invoice.id) return 'superseded'
     if(!invoiceEvent) check(obj.invoice===invoice.id && obj.amount_total===offer.grosz && obj.currency==='pln')
     check(Number.isSafeInteger(item.current_period_end) && item.current_period_end>Date.now()/1000)
     const end=new Date(item.current_period_end*1000)

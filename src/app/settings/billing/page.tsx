@@ -82,8 +82,10 @@ export default async function BillingSettingsPage() {
       <div className="page-body">
         {sandbox && <section className="card">
           <h2>Stripe Sandbox · QA</h2>
-          <a data-testid="stripe-sandbox" rel="noreferrer noopener" referrerPolicy="no-referrer"
-             className="btn btn-secondary" href={sandbox}>Stripe Checkout · TEST</a>
+          {sandbox==='automatic' ? <form method="post" action="/api/billing/stripe-test">
+            <button type="submit" className="btn btn-secondary" data-testid="stripe-sandbox">Stripe Checkout · TEST</button>
+          </form> : <a data-testid="stripe-sandbox" rel="noreferrer noopener" referrerPolicy="no-referrer"
+             className="btn btn-secondary" href={sandbox}>Stripe Checkout · TEST</a>}
         </section>}
         <section className="billing-hero">
           <div>
