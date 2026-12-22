@@ -4,6 +4,11 @@ Status: NO-GO for CRM reader LOGIN, MCP activation and CRM SSL Enforcement.
 Preparation only; no environment change, deployment or SSL toggle authorized by
 this document. Existing staged single-pilot release approval remains conditional.
 
+Final preparation details: [client evidence/provenance](issue57-client-evidence-contract-20261222.md),
+[Sensitive-input and recovery boundary](issue57-client-release-recovery-20261222.md),
+[exact Runner source/install window](issue57-runner-install-window-20261222.md).
+These are reviewed preparations, not new live attestations or authorizations.
+
 ## Actual evidence and limits
 
 | Path | Strict client CA/hostname | Backend TLS | Scope |
@@ -92,3 +97,11 @@ rerun only if the driver/trust artifact/configuration changes.
 The provider documents that Enforcement controls both shared-Pooler TLS legs and
 closes pooled connections when changed. This does not justify flipping the switch
 before client inventory and explicit approval are complete.
+
+Pre-change client readiness and post-change backend verification are separate.
+Do not demand an early SSL toggle to obtain backend PASS: false remains the
+recorded current baseline. Only a separately authorized Enforcement window may
+change it, then reconnect and verify true. The pre-TLS deployment is not an
+automatic fallback after Enforcement; its captured Sensitive values remain
+unattested. Rebuilding an old SHA also picks up new project configuration and is
+not restoration of the previous immutable deployment.

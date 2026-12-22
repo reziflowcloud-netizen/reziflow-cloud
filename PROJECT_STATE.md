@@ -1,5 +1,21 @@
 # Project State
 
+## Issue57 final offline SSL preparation - 2026-12-22
+
+[Canonical status](docs/issue57-local-progress-20261222.md) now separates observed,
+proposed and unavailable client evidence. [Client closure contract](docs/issue57-client-evidence-contract-20261222.md)
+and [Sensitive-input/recovery plan](docs/issue57-client-release-recovery-20261222.md)
+prevent treating local settings or H1 as deployed CRM proof. Runner is pinned to
+full clean source7e6ba826, with76 canonical files/55 migrations independently
+hash-verified; [installation/recovery window](docs/issue57-runner-install-window-20261222.md)
+is prepared, not executed. [Pilot evidence contract](docs/issue57-pilot-evidence-contract-20261222.md)
+corrects URL-routing digest versus physical DB binding ambiguity; no actual
+manifest/pins/consent generated. Read-only provider metadata still shows#56 READY,
+33 settings and no H1 branch entries. No new DB/vendor/H1/Stripe tests, Production
+or installed Runner changes. SSL NO-GO: actual CRM configuration/active-client
+closure and separate Runner/client/Enforcement decisions remain.
+
+
 ## Issue57 H1 actual hosted TLS and cleanup - 2026-12-22
 
 Owner-authorized single protected Preview PASS at exact Draft60 source
