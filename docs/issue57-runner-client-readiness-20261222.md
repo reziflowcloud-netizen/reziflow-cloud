@@ -113,6 +113,10 @@ comparison. No existing protected profile or installed package was updated.
 The required profile diff for a later approved window is adding only this reader
 contract to a reviewed copy, retaining the existing application identity, Direct
 target and CA. Missing/mismatched version/role/definitions refuse rather than infer.
+A separate protected candidate profile has now been created and read offline by
+the candidate parser: only analyticsReaderPolicyProfile added, source configuration
+hash unchanged, other fields identical, ACL accepted. It is not selected/activated;
+no database connection or installed profile/credential/CA change occurred.
 
 New synthetic PostgreSQL regression uses the reviewed seven-policy SQL fixture
 (SHA2567d40442c19f9a3d5963046ceeb0f97a4f93629f7dcabd966940a8c3cd4e83bc3

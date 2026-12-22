@@ -6,11 +6,25 @@ on:
       - scripts/security/mcp-portable-recovery.ps1
       - tests/security/mcp-recovery.test.ps1
       - .github/workflows/mcp-recovery.yml
+      - scripts/security/prisma-tls-client-plan.mjs
+      - tests/prisma-tls-client-plan.test.mjs
+      - scripts/security/hosted-tls-readiness.mjs
+      - tests/hosted-tls-readiness.test.mjs
+      - scripts/security/build-hosted-tls-canary.mjs
+      - tests/fixtures/hosted-tls-readiness-adapter.cjs
+      - tests/hosted-tls-canary-packaging.test.mjs
   pull_request:
     paths:
       - scripts/security/mcp-portable-recovery.ps1
       - tests/security/mcp-recovery.test.ps1
       - .github/workflows/mcp-recovery.yml
+      - scripts/security/prisma-tls-client-plan.mjs
+      - tests/prisma-tls-client-plan.test.mjs
+      - scripts/security/hosted-tls-readiness.mjs
+      - tests/hosted-tls-readiness.test.mjs
+      - scripts/security/build-hosted-tls-canary.mjs
+      - tests/fixtures/hosted-tls-readiness-adapter.cjs
+      - tests/hosted-tls-canary-packaging.test.mjs
 
 permissions:
   contents: read
@@ -21,6 +35,14 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Offline redacted Prisma TLS plan and inactive hosted probe refusals
+        run: node --test tests/prisma-tls-client-plan.test.mjs tests/hosted-tls-readiness.test.mjs
       - name: Fetch pinned official age release
         shell: pwsh
         run: |
@@ -36,3 +58,33 @@ jobs:
           & ./scripts/security/mcp-portable-recovery.ps1 -Mode SelfTest
           if($LASTEXITCODE -ne 0){throw 'RECOVERY_SELFTEST_FAILED'}
           & ./tests/security/mcp-recovery.test.ps1
+  hosted-canary-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Inactive probe, redacted plan and package refusals; no cloud access
+        run: node --test tests/hosted-tls-readiness.test.mjs tests/prisma-tls-client-plan.test.mjs tests/hosted-tls-canary-packaging.test.mjs
+      - name: Prepare one secret-free Linux function artifact; do not deploy
+        run: |
+          node scripts/security/build-hosted-tls-canary.mjs hosted-tls-canary-linux
+          tar -czf work/hosted-tls-canary-linux.tar.gz -C work/hosted-tls-canary-linux .vercel build-receipt.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: inactive-hosted-tls-canary-linux
+          path: work/hosted-tls-canary-linux.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

@@ -4,6 +4,59 @@ Status: IN PROGRESS; do not close this issue as completed. This record contains
 only sanitized counts, code revisions and capability states. Private account,
 company, user, customer, order, key, grant and filesystem identifiers are excluded.
 
+## Latest coordinator continuation - SSL preparation
+
+Coordinator comment7957466784 and PR59 were reviewed. Expanded PR59
+c01f536bd8e1de0ddb9a6bfd6af18dadc5aebb62 now checks119 app route handlers,
+116 shared-Prisma paths including the dynamic notification opener and conference
+route, three explicit non-DB routes, computed import/env classifications and all
+116 matching CA traces. [Linux framework/browser](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51103164690)
+and [regressions](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51103164653)
+PASS (five jobs). [Detailed source/non-app inventory](issue57-client-inventory-followup-20261222.md).
+Static/build evidence does not establish active clients or deployed TLS values.
+
+Installed Runner has a real source gap: its Prisma formatter uses sslrootcert;
+current candidate uses sslcert. Its installed structure contract also predates
+the seven reader policies. A minimal candidate now accepts only those exact seven
+definitions under an explicit reader-only profile, preserves default/unknown/
+runtime/outbox refusal and split-role sequence STOP. Local actual PostgreSQL
+reader18/18 and structure129/129, transport39/39 PASS with verified cleanup.
+A separate protected config copy was prepared offline: only the reader-profile
+field added; installed config/host/credentials/CA/application role unchanged.
+No package installed or Production preflight run. [Runner proof and window](issue57-runner-client-readiness-20261222.md).
+
+[Hosted validation and exact redacted local option diff](issue57-hosted-tls-validation-20261222.md)
+and an inactive standalone canary package are prepared. Thirteen offline plan/
+probe checks plus three packaging checks cover refusal and secrecy boundaries.
+One Node24 function, no CRM app/routes, no packaged credentials, default404,
+Preview-only, separate bearer verifier and maximum60-minute lifetime. Exact-head
+Linux CI prepares a secret-free artifact; no deployment/credential installation.
+Nine inherited Preview entries require explicit neutralization before H1; an
+ordinary Preview is not assumed isolated. Actual runtime CA path/deployed trust
+remain unverified. [Package procedure](issue57-hosted-canary-package-20261222.md).
+
+Owner is uncertain about other project/tool connections. Available Vercel team
+metadata lists the LegalHub project; this does not prove other project DB targets.
+Windows matching scheduled tasks0 and ambient DB variable names0. One bounded
+read-only current-client aggregate matched the CRM binding: other connections6,
+backend TLS2, unclassified2. No client names/addresses/SQL/CRM rows returned; this
+is not a historical audit or complete inventory. Unknown external clients remain
+a genuine gate. Do not infer independence from project names or connector access.
+
+[Pilot/control/registration preparation](issue57-pilot-preparation-20261222.md)
+includes an independent hand-authored A10/B5 offline ledger and monthly/current
+inventory distinction. No live pilot values, manifest/pins or consent fabricated.
+Provider issuer behavior already worked; only its reference helper/test metadata
+was synchronized. A stale strict HTTPS fixture initially failed on the added
+issuer-support property; it was corrected without weakening assertions. Final
+reference HEAD/CI below is green. Accepted vendor trial and Stripe were not rerun.
+
+SSL remains NO-GO: H1 isolated hosted artifact validation, installed Runner window,
+actual deployed-client attestation, external-client closure and separately
+authorized client/Enforcement windows remain. Current continuation performs no
+Production writes, roles/grants, deployment, environment/SSL or installed Runner
+changes. Earlier authorized narrow MCP metadata preparation remains recorded.
+
 ## Verified baseline
 
 - Actual remote main: e1d5406fa388dfe35dba02bdfa94ad2962baa7b9 (#56).
@@ -15,13 +68,13 @@ company, user, customer, order, key, grant and filesystem identifiers are exclud
   Exact CI: [Analytics](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51048005037),
   [framework](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51048004978),
   [release](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51048005053): PASS.
-- #54 integrated REFERENCE ONLY: 68fd63e2ee09aa7b09a1eeb6257f35b902631846.
+- #54 integrated REFERENCE ONLY: 03e2f5cb5db17d446003cf82643a149eaaadba5c.
   All five exact-head workflows PASS:
-  [MCP](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077759720),
-  [Analytics](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077762472),
-  [framework/browser](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077760308),
-  [notifications](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077759681),
-  [release](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077759640).
+  [MCP](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51105186132),
+  [Analytics](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51105186161),
+  [framework/browser](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51105186102),
+  [notifications](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51105186324),
+  [release](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51105186254).
   Retains released main and corrected dependency pin. Do not merge this combined
   stack or obsolete dependency PRs.
 - #53 Stripe: de3adce37acb7e39aaedbaf3b56346e44bc9d445.
