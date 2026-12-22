@@ -2,7 +2,7 @@ name: Framework security and actual CRM browser regression
 on:
   pull_request:
     branches: [main]
-    paths: ['tests/billing-counts.mjs','tests/manual-billing-synthetic.mjs','vercel.json','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','tests/*.test.mjs','.github/workflows/framework-readiness.yml']
+    paths: ['tests/crm-client-inventory.mjs','certs/**','tests/billing-counts.mjs','tests/manual-billing-synthetic.mjs','vercel.json','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','tests/*.test.mjs','.github/workflows/framework-readiness.yml']
 permissions:
   contents: read
 jobs:
@@ -41,6 +41,8 @@ jobs:
       - run: npm run build
       - name: No private files in deployed function traces or standalone output
         run: node tests/framework-artifacts.mjs
+      - name: Inventory shared CRM database imports and trace the approved CA
+        run: node tests/crm-client-inventory.mjs
       - name: Notification scheduler compatibility after separating the CLI adapter
         run: node --test tests/notification-qstash.test.mjs tests/notification-org-schedule-rollout.test.mjs tests/notification-organization-opt-in.test.mjs tests/notification-scheduled-phase3b.test.mjs
       - run: npx playwright install --with-deps chromium

@@ -3,6 +3,7 @@
   "regions": ["dub1"],
   "git": {
     "deploymentEnabled": {
+      "codex/issue57-client-inventory-20261222": false,
       "codex/shared-demo-guard-20261222": false,
       "codex/crm-performance-rc-20261221": false,
       "codex/isolated-response-timing-20261221": false,
