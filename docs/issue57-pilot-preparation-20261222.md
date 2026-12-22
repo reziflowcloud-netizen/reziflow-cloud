@@ -47,7 +47,8 @@ remains a separate complete-disclosure-history privacy review.
 | Approved company, personal admin, excluded shared login | Privately verified owner scope plus independent DB identity reconciliation | Previously verified; retain private protected records |
 | Actual closed month, all-family states/totals and asOf | Independent synthetic-target review before publication | PENDING, offline ledger is only an example |
 | Canonical organization-v2 payload and releaseHash | Reviewed publisher result compared to independent controls | PENDING; never use candidate output as its own expected truth |
-| Physical CRM/private bindings and role names | Protected own-connection attestation and reviewed role profiles | Existing evidence; reader LOGIN/TLS gate remains |
+| Manifest CRM/private URL-routing digests and role names | Independently approved exact connection targets and reviewed role profiles | PENDING exact manifest reconciliation; these are not the physical hashes from H1 |
+| Physical CRM/private database separation and strict TLS | Separate protected own-connection identity/TLS evidence | Existing evidence has scoped limits; CRM reader LOGIN/both-leg TLS gate remains |
 | Two public client registrations and exact callbacks | Each actual provider's management screen and server registration | PENDING for this pilot; do not assume earlier trial IDs |
 | Provider privacy settings, viewers, end date and cleanup owner | Actual account/workspace controls plus explicit owner decision | PENDING |
 | Consent reference and protected exact manifest bytes/digest | Independent owner-approved assembly after preceding records | PENDING |
@@ -60,6 +61,12 @@ already reject forged expected records, swapped callbacks, second company, diges
 substitution, extra fields and oversized input. Do not generate a real-looking
 manifest with dummy hashes, and do not install the example as a runtime manifest.
 Offline PASS cannot establish consent authenticity, live roles, privacy or TLS.
+
+The two manifest binding fields are URL-routing digests, not physical cluster
+identities. Do not copy the H1 physical binding into crmBinding/privateBinding.
+Matching routing hashes also do not attest credentials or TLS options; the
+separate live role/separation and strict-TLS checks remain mandatory.
+[Exact evidence contracts and assembly dependencies](issue57-pilot-evidence-contract-20261222.md).
 
 ## Current official registration compatibility review
 
