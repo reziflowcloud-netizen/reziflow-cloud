@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "event": "RUNNER_OFFLINE_INSTALL_PASS",
+  "verifiedUtc": "2026-12-22T22:05:24.9009600Z",
+  "sourceRevision": "7e6ba826f01cb962a8f490ce48d4f278645a1d9e",
+  "previousRevision": "bb0ef24186462bb4bca8e3ea9b6b1b6500a5d466",
+  "canonicalSourceFilesVerified": 76,
+  "migrationFilesVerifiedWithoutExecution": 55,
+  "sourceClean": true,
+  "profile": {
+    "diff": "analyticsReaderPolicyProfile v1 only",
+    "exactFields": ["version", "readerRole"],
+    "oldProfileRetainedUnchanged": true,
+    "oldProfileBackupVerified": true,
+    "environmentAndCaUnchanged": true,
+    "directTransportPreserved": true,
+    "closedAclVerified": true
+  },
+  "packageAcl": {"rootVerified": true, "criticalPathsVerified": 17},
+  "tools": {"node": "24.14.0", "prisma": "5.22.0", "prismaClient": "5.22.0"},
+  "localLaunch": {
+    "selection": "explicit new entrypoint; no previous shortcut found",
+    "desktopShortcutVerified": true,
+    "fourWrappersSelectExactCheckoutAndProfile": true,
+    "interpreterContractPreserved": true,
+    "offlineStatusExitCode": 0,
+    "reportedHistoricalStatus": "PREFLIGHT_BLOCKED",
+    "currentDatabaseState": "UNKNOWN"
+  },
+  "directTransportCheck": {
+    "verifiedUtc": "2026-12-22T22:07:03.4590062Z",
+    "tcpReachable": false,
+    "result": "UNAVAILABLE",
+    "timeoutMs": 5000,
+    "tlsAttested": false,
+    "warpStatusObservedLater": "DISCONNECTED",
+    "networkStateChanged": false,
+    "credentialsUsed": false,
+    "sqlSent": false,
+    "endpointChanged": false
+  },
+  "recovery": {
+    "previousCheckoutRetainedUnchanged": true,
+    "previousProfileRetainedUnchanged": true,
+    "oldPlansAndAttemptMarkersPreserved": true,
+    "oldPlansAuthorized": false,
+    "freshFuturePreflightRequired": true
+  },
+  "databaseConnected": false,
+  "liveCompatibility": "NOT_VERIFIED",
+  "preflightRun": false,
+  "applyRun": false,
+  "productionChanged": false,
+  "sslEnforcementChanged": false,
+  "rolesOrGrantsChanged": false,
+  "stripeCalls": 0,
+  "limits": [
+    "Offline installation and launcher/profile evidence, not live DB compatibility or SSL GO",
+    "Initial bootstrap stopped before selection due to local disk exhaustion; installed side-by-side on another existing disk",
+    "Only the failed bootstrap's own dependency files were compressed without deleting user data; failed checkout marked inactive",
+    "Protected operational directories unchanged; future backup/preflight must independently verify capacity"
+  ]
+}

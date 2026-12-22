@@ -1,5 +1,11 @@
 # Issue57 - exact offline Runner installation and recovery preparation
 
+Current result: the side-by-side installation, protected profile and explicit
+local launch selection are complete. [Actual installation and limits](issue57-runner-installed-20261222.md),
+[sanitized receipt](evidence/issue57-runner-installed-20261222.json). Live
+compatibility remains NOT VERIFIED; one TCP-only Direct check was unavailable.
+The procedure below records the reviewed installation scope, not live SQL proof.
+
 Preparation only. No installation, protected configuration/ACL access or change,
 database connection, Production PREFLIGHT/APPLY, role/grant, SSL, deployment or
 Stripe action was performed for this document. The previously accepted H1 and
@@ -77,7 +83,8 @@ part of this installation-only acceptance.
 
 Acceptance records actual source HEAD/clean state, support-file provenance,
 tool versions, protected profile diff/ACL decision and selected launcher target,
-with no network/Production side effect. Installation remains NOT PERFORMED here.
+with no database/Production side effect. These installation checks were later
+completed as recorded in the linked actual receipt; no live preflight was run.
 
 ## Compatibility, history and outbox boundaries
 

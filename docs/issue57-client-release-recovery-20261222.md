@@ -76,7 +76,7 @@ rollback or presumed authority to toggle SSL back.
 
 | Window | Concrete input required | Excluded operations |
 | --- | --- | --- |
-| Runner | Reviewed pinned full checkout/file inventory, inactive exact reader-only profile, former package/profile, explicit installation scope | No DB migration/PREFLIGHT/APPLY, endpoint/credential/role/SSL change |
+| Runner follow-up | Offline installation/profile/launcher PASS; separately restore approved Direct availability and scope any live strict identity/reconnect proof. Prior package/profile retained | Installation granted no DB migration/PREFLIGHT/APPLY, endpoint/credential/role/SSL change |
 | Client configuration | Authoritative input or explicitly approved replacement; exact CRM artifact and protected attestation method; immutable recovery target | No Enforcement, grants, compute or business-data smoke writes |
 | Enforcement | All used clients classified and strict-client ready; actual pre-change baseline; reconnect/mode checks and5/15/30-minute health criteria; named recovery authority | No combined migrations/roles/compute, no automatic rollback |
 
@@ -85,3 +85,10 @@ Backend TLS false is the recorded pre-Enforcement baseline, not a reason to
 toggle early and not a fabricated PASS. Verify backend true only after an
 authorized setting change and reconnect. Unknown clients or unreadable/unapproved
 configuration remain blocking. No existing permission is expanded here.
+
+Current installation outcome and bounded TCP-only failure are recorded in
+[the actual Runner report](issue57-runner-installed-20261222.md). Do not request
+the already completed installation again. Two residual owner-input categories
+and the scoped absence of an authoritative installed Vercel input receipt are
+listed in [client closure](issue57-residual-client-closure-20261222.md). Current
+local profiles still do not supply the missing deployed-input provenance.

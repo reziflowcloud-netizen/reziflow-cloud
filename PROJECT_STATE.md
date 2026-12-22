@@ -1,5 +1,22 @@
 # Project State
 
+## Issue57 Runner installed locally - 2026-12-22
+
+[Actual installation](docs/issue57-runner-installed-20261222.md) and
+[sanitized receipt](docs/evidence/issue57-runner-installed-20261222.json): full
+source7e6ba826, protected reader-only v1 profile and explicit desktop/four-wrapper
+selection PASS; previousbb0ef241/profile retained unchanged. Canonical76/55 proof,
+Node24.14/Prisma5.22, package/profile ACL and offline STATUS0 verified. STATUS
+reads historical PREFLIGHT_BLOCKED, current DB UNKNOWN. Installation moved to an
+existing second disk after initial ENOSPC; operational directories unchanged.
+One unchanged Direct TCP-only check unavailable; no credentials/SQL or fallback.
+Live compatibility NOT VERIFIED. [Residual client closure](docs/issue57-residual-client-closure-20261222.md)
+requires only two workload categories; authoritative installed Vercel DB-input
+receipt not found in reviewed scope. Client/recovery and SSL plan prepared;
+Production/SSL/migrations/Vercel/roles unchanged, MCP OFF/reader NOLOGIN, Stripe0.
+Earlier not-installed statements below are historical.
+
+
 ## Issue57 final offline SSL preparation - 2026-12-22
 
 [Canonical status](docs/issue57-local-progress-20261222.md) now separates observed,

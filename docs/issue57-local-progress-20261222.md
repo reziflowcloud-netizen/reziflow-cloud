@@ -6,6 +6,42 @@ company, user, customer, order, key, grant and filesystem identifiers are exclud
 
 ## Latest coordinator continuation - SSL preparation
 
+Coordinator7969105911 reconciled. Actual offline Runner installation PASS at
+7e6ba826f01cb962a8f490ce48d4f278645a1d9e: full source76/55 inventory verified,
+Prisma/client5.22 and Node24.14 confirmed, protected reader-only v1 profile and
+explicit desktop/four-wrapper selection verified. Oldbb0ef241 checkout and
+original profile/environment/CA remain unchanged; protected profile backup kept.
+Package root/17 critical paths and profile/launch ACL checks PASS. Actual STATUS
+exit0 reads historical PREFLIGHT_BLOCKED; current DB remains UNKNOWN. No SQL,
+PREFLIGHT/APPLY or old-plan reuse. [Actual report](issue57-runner-installed-20261222.md),
+[sanitized receipt](evidence/issue57-runner-installed-20261222.json).
+
+Initial bootstrap encountered ENOSPC before active selection; installed on an
+existing second disk. Only its own failed dependency files compressed without
+user-data deletion; incomplete checkout marked inactive. Protected operational/
+backup directories were preserved, so future live maintenance needs its own
+capacity check. Installation is not backup-space or live compatibility proof.
+
+One bounded TCP-only probe of the unchanged approved Direct endpoint returned
+UNAVAILABLE. No TLS handshake/credentials/SQL, endpoint substitution or retry.
+Installed live compatibility remains NOT VERIFIED. Fresh provider metadata shows
+WARP status-only inspection was DISCONNECTED; no network state was changed.
+Restoring the approved protected channel is a prerequisite for later live proof.
+Fresh provider metadata shows
+Production#56 READY/33 settings/0 canary entries; public login HEAD200. DB inputs
+remain Sensitive/Production-only; no decrypted values. [Residual closure](issue57-residual-client-closure-20261222.md)
+now narrows owner input to only two categories: other applications/unattended
+jobs and direct on-demand tools/scripts. An authoritative installed Vercel
+DB-input receipt was not found in the reviewed scope; an owner-held record
+elsewhere remains possible. Exact protected replacement/recovery is prepared,
+not applied. No installation step should be requested again.
+
+Production/SSL/roles/grants/migrations/Vercel unchanged; MCP OFF/reader NOLOGIN.
+Stripe calls0. Accepted CI/H1/vendor/history evidence reused, no new DB tests.
+Remaining windows: separately restore approved Direct availability/live proof,
+resolve deployed CRM input/trust and workload closure, then concrete client
+release/recovery and separate Enforcement with reconnect/health checks.
+
 Further parallel preparation reconciled the same latest coordinator request and
 unchanged PR59; no newer release authorization was inferred. Read-only provider
 metadata still shows#56 Production READY, Node24.x/Next, existing protection,

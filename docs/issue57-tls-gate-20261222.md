@@ -9,6 +9,13 @@ Final preparation details: [client evidence/provenance](issue57-client-evidence-
 [exact Runner source/install window](issue57-runner-install-window-20261222.md).
 These are reviewed preparations, not new live attestations or authorizations.
 
+Update: Runner offline installation/profile/local selection now PASS at7e6ba826;
+[actual result](issue57-runner-installed-20261222.md). Live compatibility is NOT
+VERIFIED; the unchanged Direct TCP check was unavailable. Client/SSL windows
+remain unexecuted. [Only two residual workload categories](issue57-residual-client-closure-20261222.md)
+need closure; no authoritative deployed DB-input receipt was found in the
+reviewed scope. No further installation approval is needed for the completed step.
+
 ## Actual evidence and limits
 
 | Path | Strict client CA/hostname | Backend TLS | Scope |
@@ -41,7 +48,7 @@ account binding records private. Never copy a Sensitive URL into chat or Git.
 | Deployed CRM Prisma API/login | Actual deployed strict options, packaged runtime CA path, exact current revision and cold/warm query proof |
 | Notifications, scheduled/bulk flows | Confirm they share that same verified Prisma configuration; exercise representative bounded flows in an isolated staging equivalent |
 | Operator backups/import/export/migration clients | Complete active-client inventory and strict verify-full/CA evidence; migration execution excluded |
-| Installed Maintenance Runner | Retain existing protected strict Direct profile/identity/CA and all guards; attest compatibility without changing or running APPLY/PREFLIGHT |
+| Installed Maintenance Runner | New pinned source/profile/launcher PASS, old pair retained; restore approved Direct availability and separately attest live strict identity/reconnects without APPLY/PREFLIGHT |
 | New MCP reader/private runtime/publisher | Preserve separate identities and reviewed modes; reader remains NOLOGIN until CRM both-leg gate passes |
 
 ## Concrete parameter preparation

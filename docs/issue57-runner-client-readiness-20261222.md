@@ -1,5 +1,12 @@
 # Issue57 - non-app clients and installed Runner readiness
 
+Current installed source is7e6ba826f01cb962a8f490ce48d4f278645a1d9e with the
+exact protected reader-only v1 profile and verified explicit local launchers.
+Oldbb0ef241/profile retained unchanged. [Actual installation](issue57-runner-installed-20261222.md).
+STATUS0 reports historical data/current DB UNKNOWN; installed live compatibility
+is NOT VERIFIED. The unchanged Direct TCP route was unavailable in the bounded
+non-authenticated check. Below is the historical comparison/preparation record.
+
 Prepared on 2026-12-22 from operator source
 778e3a3a37b2981876326257f9456ace02cb75f3, released main
 e1d5406fa388dfe35dba02bdfa94ad2962baa7b9 and installed Runner
@@ -149,8 +156,7 @@ PASS, including all10 jobs and normal cleanup. H1 separately proved the standalo
 Vercel private runtime CA/strict-TLS/cold-warm-reconnect path and was removed;
 this is not installed Runner or deployed CRM proof.
 
-Remaining gates: review the final exact operator commit and CI, protected-profile
-review and explicitly authorized package installation, current live Runner
+Installation/profile/launcher evidence is now PASS. Remaining gates: current live Runner
 connection/reconnect proof if required/authorized, active non-app client inventory
 and deployed CRM client TLS attestation. MCP OFF; CRM reader NOLOGIN. A local
 synthetic package rehearsal is not installed-package or Enforcement readiness.
