@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     const ttl = shared ? CONFERENCE_DEMO_SESSION_SECONDS : 60 * 60 * 24 * 7
     const token = await signToken({
       id: user.id,
-      email: user.email,
+      email: shared ? null : user.email,
       name: user.name,
       role: shared ? 'employee' : user.role,
       ...(shared ? {sharedDemo: true, sessionMode: CONFERENCE_DEMO_SESSION_MODE} : {}),

@@ -192,6 +192,7 @@ try{
   const me=await context.request.get(origin+'/api/auth/me');assert.equal(me.status(),200)
   const cookies=await context.cookies(),cookie=cookies.find(x=>x.name==='auth-token')
   assert.ok(cookie?.httpOnly);assert.ok(cookie?.secure);assert.equal(cookie.sameSite,'Lax')
+  const local=await db.client.create({data:{organizationId:a.id,firstName:'Synthetic',lastName:'Local'}})
   const demo=await browser.newContext()
   try {
     const headers={Origin:origin}
@@ -207,6 +208,16 @@ try{
     assert.equal(who.isConferenceDemo,true)
     assert.equal(who.role,'employee')
     assert.equal(who.canManageAll,false)
+    const visitor=await demo.newPage()
+    for(const width of [1440,390]){
+      await visitor.setViewportSize({width,height:844})
+      await visitor.goto(origin+'/clients')
+      await visitor.getByText('Synthetic Local',{exact:true}).filter({visible:true}).first().waitFor({timeout:12000})
+      assert.equal(new URL(visitor.url()).pathname,'/clients')
+      assert.equal(await visitor.getByText('Synthetic Foreign').count(),0)
+      assert.ok(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    }
+    await visitor.close()
     for(const path of ['/leads','/cases','/clients']) assert.equal((await api.get(origin+'/api'+path)).status(),200)
     assert.equal((await api.get(origin+'/api/billing')).status(),403)
     assert.equal((await api.get(origin+'/settings/users',{maxRedirects:0})).status(),307)
@@ -228,7 +239,6 @@ try{
     await db.passwordResetToken.deleteMany({where:{userId:guest.id}})
     await db.user.delete({where:{id:guest.id}})
   }
-  const local=await db.client.create({data:{organizationId:a.id,firstName:'Synthetic',lastName:'Local'}})
   for (const width of [1440, 390, 360]) {
     await page.setViewportSize({width, height: 844})
     for (const path of ['/leads','/clients','/cases','/tasks','/settings/users']) {
