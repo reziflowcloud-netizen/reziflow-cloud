@@ -64,6 +64,23 @@
     "prismaOrLibpqAttested": false
   },
   "databaseConnected": false,
+  "appPoolerTransport": {
+    "verifiedUtc": "2026-12-22T22:21:29.410Z",
+    "mode": "transaction",
+    "port": 6543,
+    "approvedLocalRouteMatched": true,
+    "strictTlsHandshake": true,
+    "protocol": "TLSv1.3",
+    "approvedCaPinMatched": true,
+    "certificateAndHostnameVerified": true,
+    "driver": "Node core net/tls; PostgreSQL SSLRequest only",
+    "credentialsTransmitted": false,
+    "startupIdentitySent": false,
+    "sqlSent": false,
+    "endpointChanged": false,
+    "prismaOrDeployedConfigurationAttested": false,
+    "backendTlsAttested": false
+  },
   "liveCompatibility": "NOT_VERIFIED",
   "preflightRun": false,
   "applyRun": false,

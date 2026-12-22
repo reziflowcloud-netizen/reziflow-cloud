@@ -52,6 +52,12 @@ account binding records private. Never copy a Sensitive URL into chat or Git.
 | Installed Maintenance Runner | New pinned source/profile/launcher and auth-free Direct transport TLS PASS, old pair retained; separately attest actual driver/identity/reconnects without APPLY/PREFLIGHT |
 | New MCP reader/private runtime/publisher | Preserve separate identities and reviewed modes; reader remains NOLOGIN until CRM both-leg gate passes |
 
+Current auth-free Node TLS1.3 transport probes passed on the approved Direct and
+local application Transaction6543 routes, with the approved CA pin, chain and
+hostname. No credentials/startup identity/SQL. They do not authenticate the
+installed Prisma/libpq clients, attest Vercel's captured Sensitive input or prove
+Pooler backend TLS. Retain the distinct observations and limitations.
+
 ## Concrete parameter preparation
 
 For locked Prisma5.22 Rust connections, preserve the approved host, credentials,

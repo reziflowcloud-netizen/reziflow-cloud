@@ -69,6 +69,15 @@ identity, backend metadata or installed live Runner compatibility. Those remain
 a separately scoped check. The initial failed receipt is retained alongside the
 successful subsequent observations; network state was not changed by the agent.
 
+At22:21:29Z the unchanged protected local application Transaction6543 route also
+passed strict TLS1.3/CA/chain/hostname verification with Node SSLRequest only.
+Its host/port was compared privately with the configured local route, never
+printed. No startup identity, password or SQL was transmitted. This is the
+Pooler frontend leg only: no backend TLS, actual Prisma authentication or
+deployed Vercel Sensitive input attestation. Prospective unused routes were not
+invented or tried as fallbacks. Existing Prisma negative-CA/hostname evidence
+was reused, not replaced by this different client's transport observation.
+
 Read-only provider metadata still shows#56 Production READY,33 environment
 entries and0 canary branch entries; public login HEAD200. Sensitive DB inputs
 remain unreadable through current metadata access. [Residual client closure](issue57-residual-client-closure-20261222.md)

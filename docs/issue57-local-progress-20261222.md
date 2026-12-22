@@ -30,6 +30,9 @@ restoration, TCP PASS22:16:53Z and strict TLS1.3 PASS22:17:57Z on the same Direc
 target. Node core SSLRequest only verified approved CA pin/chain/hostname, with
 no identity/password/SQL/fallback. Installed Prisma/libpq authentication/physical
 identity remain NOT VERIFIED. The agent changed no network state.
+The approved local app Transaction6543 route also passed strict Node TLS1.3
+CA/chain/hostname verification at22:21:29Z, no identity/password/SQL. This is
+frontend-only and not actual deployed Prisma or Pooler backend attestation.
 Fresh provider metadata shows
 Production#56 READY/33 settings/0 canary entries; public login HEAD200. DB inputs
 remain Sensitive/Production-only; no decrypted values. [Residual closure](issue57-residual-client-closure-20261222.md)
