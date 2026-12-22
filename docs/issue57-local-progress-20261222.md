@@ -24,7 +24,7 @@ capacity check. Installation is not backup-space or live compatibility proof.
 
 One bounded TCP-only probe of the unchanged approved Direct endpoint returned
 UNAVAILABLE. No TLS handshake/credentials/SQL, endpoint substitution or retry.
-Installed live compatibility remains NOT VERIFIED. Fresh provider metadata shows
+Installed live compatibility remains NOT VERIFIED.
 WARP status-only inspection was DISCONNECTED; no network state was changed.
 Restoring the approved protected channel is a prerequisite for later live proof.
 Fresh provider metadata shows
