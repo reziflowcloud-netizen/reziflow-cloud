@@ -1,5 +1,17 @@
 # LegalHub CRM Handoff
 
+## Password demo isolation candidate — 2026-12-22
+
+Before enabling shared access, verify the existing user and tenant privately.
+Set server-only SHARED_DEMO_BINDING to the exact organizationId:userId pair.
+Never configure anonymous conference access for this purpose. Preserve the
+credential hash and all assignments. Require a separate named admin for MCP.
+Confirm the built app gives this login only a demo session, rejects old admin
+sessions, blocks reset and settings, and retains list access. Keep the demo
+binding across deployments. A rollback to a version without this protection
+would restore the original privileges. Keep MCP off until isolation is verified.
+No changes to live configuration or database are implied by this note.
+
 NOTIFICATIONS — PRODUCTION COMPLETE
 
 Development 12 completed on 2026-10-11. Application merge `4adbf2f3e73aa54c38ee7e84e2f4ca266e0454e2`, Production deployment `dpl_He27oNwevfbt1KDc4sB2XyjUV7uU` READY. This documentation follow-up records the verified rollout; application code is unchanged. Canonical evidence: [notifications-production-complete.md](docs/notifications-production-complete.md).

@@ -1,12 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "git": {
     "deploymentEnabled": {
-      "codex/stripe-auto-after-48-20261222": false,
-      "codex/stripe-auto-activation-20261222": false,
-      "codex/stripe-link-qa-20261221": false,
-      "codex/stripe-isolated-20261221": false,
+      "codex/shared-demo-guard-20261222": false,
       "codex/crm-performance-rc-20261221": false,
       "codex/isolated-response-timing-20261221": false,
       "codex/latency-20261221": false,
@@ -29,7 +28,11 @@
       "feature/mobile-refresh-autosave": false,
       "feature/autosave-leads-clients-tasks": false,
       "codex/lead-multiselect-20261214": false,
-      "codex/notification-pagination-20261214": false
+      "codex/notification-pagination-20261214": false,
+      "codex/stripe-auto-after-48-20261222": false,
+      "codex/stripe-auto-activation-20261222": false,
+      "codex/stripe-link-qa-20261221": false,
+      "codex/stripe-isolated-20261221": false
     }
   }
 }

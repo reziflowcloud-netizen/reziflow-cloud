@@ -87,6 +87,11 @@ export async function middleware(request: NextRequest) {
   const payload = await verifyToken(token)
   if (!payload) return loginRedirect()
 
+  if (payload.sharedDemo === true && pathname.startsWith('/api/') &&
+      (request.method === 'DELETE' || pathname === '/api/mcp-connections' ||
+       pathname.startsWith('/api/mcp-connections/'))) {
+    return NextResponse.json({error:'Forbidden'}, {status:403})
+  }
   if (isConferenceDemoSession(payload)) {
     if (isConferenceDemoPageBlocked(pathname)) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
