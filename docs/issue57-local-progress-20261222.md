@@ -58,45 +58,22 @@ extract/reduce MCP against that ACTUAL released main preserving #56/dependency
 fixes, rerun exact diff and CI, deploy OFF, then only the approved pilot and both
 actual providers. Current ChatGPT and Claude pilot connection states: NOT VERIFIED.
 
-## B - Stripe: prepared, actual Sandbox activation NOT VERIFIED
+## B - Stripe: actual Sandbox activation PASS
 
-Independent read-only provider preflight PASS in the intended TEST sandbox:
-reserved synthetic Customer balance0, subscriptions across all statuses0,
-Checkout sessions0, relevant pending deliveries0. Exactly one active per-unit
-licensed price matches PLN1000/month. No customer/price/subscription/session was
-created by this local cycle and the legacy Payment Link was not opened or paid.
+Exact application revision de3adce37acb7e39aaedbaf3b56346e44bc9d445. Clean local build/artifact exclusion PASS, PostgreSQL11/11 and simulated signed lifecycle/duplicate/stale/renewal controls PASS. Separate owner-created restricted TEST key, fixed private sandbox/customer/price binding, filtered child environment and matching CLI signing secret in memory only. Unrelated balance access correctly denied403.
 
-Fresh owned loopback PostgreSQL, separate from CRM/pilot/private databases. Clean
-isolated build PASS, actual traced-artifact exclusion PASS, PostgreSQL route
-regressions11/11 PASS, synthetic signed Stripe lifecycle/duplicate race/renewal/
-stale-invoice/isolation PASS. These are SIMULATED provider tests, not Sandbox
-payment evidence. New Sandbox browser trial has NOT been run, SANDBOX_ACTIVE has
-NOT been observed and no external payment has been attempted.
+Exactly ONE invocation of node tests/stripe-browser-qa.mjs --sandbox and ONE Checkout. No legacy Payment Link or earlier purchase replay. Operator's first loopback metadata check refused the CIDR textual presentation BEFORE invoking the browser test; host(inet_server_addr()) now verifies the same exact loopback address without relaxing identity. No external order existed at that point.
 
-A dedicated CurrentUser-DPAPI credential importer and independently observed
-sandbox/customer/price binding are prepared OUTSIDE Git with closed ACL. Existing
-legacy full-access test key is NOT reused. Owner-only key creation is prepared in
-the correct Sandbox Dashboard with custom permissions: Customers/Events/Invoices/
-Prices/Subscriptions READ; Checkout Sessions and CLI Debugging Tools WRITE. Other
-permissions remain NONE. The key has not been generated. No API key, webhook
-secret or body is logged or published.
+The TEST Checkout was opened by the existing browser test; native window binding failed consistently. Owner completed only the existing test payment. Actual SANDBOX_ACTIVE observed2026-12-22T13:06:31.762Z. End-to-end receipt PASS2026-12-22T13:06:33.320Z: Free->Starter through two signed HTTP200 deliveries, paid invoice, exact test Customer/subscription/Price/period, control organization unchanged. Independent connected TEST provider read confirms one active matching monthly PLN10 subscription, paid invoice and remaining amount0. No simulated test is substituted for this result.
 
-Next: owner creates/copies the restricted TEST key into the local hidden importer;
-verify profile, same-sandbox listener and read-only provider state again. Capture
-listener secret privately in memory. Start exactly ONE
-`node tests/stripe-browser-qa.mjs --sandbox` with private runtime injection. Keep
-an interruption marker and existing order/database for reconciliation; never
-rerun/recharge on ambiguity. Require signed activation plus independent provider
-customer/subscription/invoice/period checks, unchanged control organization and
-SANDBOX_ACTIVE. Duplicate/stale tests use synthetic fixtures only. Shut down
-owned processes/listener and retire the test key after verification. No Live,
-Production deployment, price, VAT or commercial billing changes.
+[Sanitized actual receipt](evidence/issue57-stripe-sandbox-20261222.json). Order/identity/credential data remain private. Interruption marker prohibits automatic repeat. Local Next, CLI listener and owned loopback PostgreSQL stopped; disposable database retained privately for reconciliation. Restricted key retirement is pending and must be verified before claiming cleanup complete. No Live activity, Production deployment, new price/VAT or commercial billing changes.
 
 ## Pending mandatory owner input
 
-- Create the prepared restricted TEST key and save it locally with hidden input;
-  never send credentials in chat or GitHub. This is a new security-sensitive
-  credential, so final browser creation is left to the owner.
+- Retire the now-used restricted TEST key after preserving the receipt; no payment replay.
+- Authorize only the [reviewed narrow MCP identity window](issue57-mcp-identity-window-20261222.md),
+  separately from the earlier restriction on Production roles/grants. Existing
+  staged single-pilot release approval is retained.
 - Identify the approved off-machine recovery custody/destination. Do not upload
   keys to an arbitrary cloud service or treat a same-host copy as off-machine.
 
