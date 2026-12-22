@@ -17,7 +17,7 @@ export function automaticFixture(){
     url.pathname!=='/lead_assignment_qa' || url.search || url.hash) return null
   const simulated=gateway==='loopback'
   const apiKey=simulated?'sk_test_LocalOnly':process.env.STRIPE_FIXTURE_API_KEY
-  if(!apiKey || !/^sk_test_[A-Za-z0-9]+$/.test(apiKey) || (!simulated && gateway!=='stripe-test')) return null
+  if(!apiKey || !/^(?:sk|rk)_test_[A-Za-z0-9]+$/.test(apiKey) || (!simulated && gateway!=='stripe-test')) return null
   return {organization,reference,customer,price,webhookSecret,apiKey,simulated}
 }
 

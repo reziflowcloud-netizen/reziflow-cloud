@@ -3,7 +3,7 @@ import {createServer} from 'node:http'
 import {createHmac} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 
-export async function activate({db,env,qa,pay,origin,a,b,admin,other}) {
+export async function activate({db,env,qa,pay,origin,a,b,other}) {
   assert.equal(origin,'http://127.0.0.1:3119')
   const target=new URL(env.DATABASE_URL)
   assert.equal(target.hostname,'127.0.0.1')
@@ -19,7 +19,7 @@ export async function activate({db,env,qa,pay,origin,a,b,admin,other}) {
   const item={price:{id:env.STRIPE_FIXTURE_PRICE,currency:'pln',unit_amount:1000,recurring:{interval:'month',interval_count:1}},
     quantity:1,current_period_end:Math.floor(Date.now()/1000)+86400*30}
   const invoice={object:'invoice',id:session.invoice,livemode:false,customer,status:'paid',currency:'pln',amount_paid:1000,amount_due:1000,amount_remaining:0,
-    collection_method:'charge_automatically',parent:{subscription_details:{subscription:session.subscription}}}
+    collection_method:'charge_automatically',parent:{type:'subscription_details',subscription_details:{subscription:session.subscription}}}
   const sub={object:'subscription',id:session.subscription,livemode:false,customer,status:'active',metadata:{order,plan:'starter'},
     items:{data:[item],has_more:false},latest_invoice:invoice}
   const redirect='https://checkout.stripe.com/c/pay/cs_test_Isolated'
@@ -82,6 +82,9 @@ export async function activate({db,env,qa,pay,origin,a,b,admin,other}) {
     assert.equal((await send({...session,customer:'cus_Other'})).status,400)
     assert.equal((await send({...session,client_reference_id:b.id})).status,400)
     assert.equal(requests,count)
+    invoice.parent.type='quote_details'
+    assert.equal((await send(invoice)).status,400)
+    invoice.parent.type='subscription_details'
     item.price.id='price_Other'
     assert.equal((await send()).status,400)
     item.price.id=env.STRIPE_FIXTURE_PRICE

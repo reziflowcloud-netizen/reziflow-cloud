@@ -22,7 +22,7 @@ function check(value: unknown): asserts value {
 
 // No live keys or user-supplied return URLs. Construct only in an isolated test process.
 export function stripeSandbox(db: Database, config: Sandbox, transport: typeof fetch) {
-  check(/^sk_test_[A-Za-z0-9]+$/.test(config.apiKey) && /^whsec_[A-Za-z0-9]{16,}$/.test(config.webhookSecret))
+  check(/^(?:sk|rk)_test_[A-Za-z0-9]+$/.test(config.apiKey) && /^whsec_[A-Za-z0-9]{16,}$/.test(config.webhookSecret))
   check(/^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(config.origin))
   check(config.organization && /^[a-f0-9]{32}$/.test(config.reference))
   const offers = Object.values(config.offers)
@@ -94,6 +94,7 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
     const id=invoiceEvent ? obj.parent?.subscription_details?.subscription : obj.subscription
     check(typeof id==='string' && /^sub_[A-Za-z0-9]+$/.test(id))
     if(bound){
+      if(invoiceEvent) check(obj.parent?.type==='subscription_details')
       check(bound.session && obj.customer===bound.customer)
       if(!invoiceEvent) check(obj.id===bound.session)
       const session=await stripe('checkout/sessions/'+bound.session)
@@ -116,7 +117,7 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
     check(invoice.object==='invoice' && /^in_[A-Za-z0-9]+$/.test(invoice.id) && invoice.livemode===false && invoice.status==='paid' &&
       invoice.customer===sub.customer && invoice.currency==='pln' && invoice.amount_paid===offer.grosz &&
       invoice.parent?.subscription_details?.subscription===id && invoice.amount_remaining===0)
-    if(bound) check(invoice.collection_method==='charge_automatically' && invoice.amount_due===offer.grosz && !sub.pause_collection)
+    if(bound) check(invoice.parent.type==='subscription_details' && invoice.collection_method==='charge_automatically' && invoice.amount_due===offer.grosz && !sub.pause_collection)
     if(invoiceEvent && obj.id!==invoice.id) return 'superseded'
     if(!invoiceEvent && obj.invoice!==invoice.id) return 'superseded'
     if(!invoiceEvent) check(obj.invoice===invoice.id && obj.amount_total===offer.grosz && obj.currency==='pln')
