@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "2",
+  "month": "2026-11",
+  "timezone": "Europe/Warsaw",
+  "from": "2026-10-31T23:00:00.000Z",
+  "toExclusive": "2026-11-30T23:00:00.000Z",
+  "asOf": "2026-12-14T12:00:00.000Z",
+  "populations": {
+    "monthly": "records_created_in_selected_month_with_state_at_asOf",
+    "current": "all_records_existing_at_asOf;frozen_inventory;not_historical_organization_snapshot"
+  },
+  "privacy": {
+    "minimumCell": 5,
+    "policyVersion": "2",
+    "release": "immutable_organization_bundle",
+    "limitations": "joint_month_and_outside_window_complement_suppression;not_formal_differential_privacy;no_automatic_refresh"
+  },
+  "metrics": {
+    "leads_created": {
+      "state": "value",
+      "value": 20
+    },
+    "leads_by_source": {
+      "state": "value",
+      "value": {
+        "manual": 10,
+        "instagram": 0,
+        "facebook": 0,
+        "quiz": 0,
+        "target": 0,
+        "website": 10,
+        "facebook_lead_ads": 0,
+        "instagram_lead_ads": 0,
+        "meta_lead_ads_unknown": 0,
+        "other": 0
+      }
+    },
+    "leads_by_status": {
+      "state": "value",
+      "value": {
+        "new": 10,
+        "contact": 0,
+        "qualified": 0,
+        "warming": 0,
+        "ready": 0,
+        "rejected": 0,
+        "converted": 0,
+        "other": 10
+      }
+    },
+    "lead_conversion": {
+      "state": "value",
+      "value": {
+        "converted": 5,
+        "cohort": 20,
+        "rate": 0.25
+      }
+    },
+    "clients_created": {
+      "state": "value",
+      "value": 10
+    },
+    "cases_active": {
+      "state": "value",
+      "value": 10
+    },
+    "documents_ready": {
+      "state": "value",
+      "value": {
+        "ready": 5,
+        "active": 10,
+        "rate": 0.5
+      }
+    },
+    "tasks_open": {
+      "state": "value",
+      "value": 10
+    },
+    "tasks_overdue": {
+      "state": "value",
+      "value": 5
+    },
+    "current_cases_active": {
+      "state": "value",
+      "value": 10
+    },
+    "current_documents_ready": {
+      "state": "value",
+      "value": {
+        "ready": 5,
+        "active": 10,
+        "rate": 0.5
+      }
+    },
+    "current_tasks_open": {
+      "state": "value",
+      "value": 10
+    },
+    "current_tasks_overdue": {
+      "state": "value",
+      "value": 5
+    }
+  }
+}
