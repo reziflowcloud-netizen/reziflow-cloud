@@ -94,3 +94,13 @@ generation; they are not fabricated from the candidate.
 
 No issue closure, merge/deployment, Production migration/role/grant/SSL change,
 new paid service, repeated vendor trial, payment replay or historical audit.
+
+## Recovery input clarification
+
+Owner export refused before confirmation; no archive or receipt was created.
+The operator prompt previously hid password-validation errors behind a generic
+refusal. It now explains the unchanged 32-character minimum and mismatched
+confirmation in Russian, allows up to three hidden-input attempts, and never
+echoes the passphrase. Synthetic Windows regressions10/10 PASS locally, including
+short-input refusal, mismatch refusal and successful corrected input. Actual
+external backup and all deployment/connection claims remain pending.

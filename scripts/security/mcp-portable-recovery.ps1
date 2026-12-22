@@ -84,6 +84,34 @@ function Get-Bundle {
 function Assert-Equal([byte[]]$Left,[byte[]]$Right){
   if(-not [Security.Cryptography.CryptographicOperations]::FixedTimeEquals($Left,$Right)){throw 'RECOVERY_SOURCE_MISMATCH'}
 }
+function Read-RecoveryPassphrase([bool]$ConfirmPassword){
+  for($attempt=0;$attempt -lt 3;$attempt++){
+    $entry=$null;$confirmation=$null;$candidate=$null;$repeated=$null
+    try{
+      $entry=Read-Host 'Пароль восстановления: минимум 32 символа (ввод скрыт)' -AsSecureString
+      $candidate=[Net.NetworkCredential]::new('',$entry).Password
+      if($candidate.Length -lt 32){
+        Write-Host 'Пароль слишком короткий. Нужно минимум 32 символа. Повторите ввод; лучше использовать 8 случайных слов.'
+        continue
+      }
+      if($ConfirmPassword){
+        $confirmation=Read-Host 'Повторите тот же пароль (ввод скрыт)' -AsSecureString
+        $repeated=[Net.NetworkCredential]::new('',$confirmation).Password
+        if($candidate -cne $repeated){
+          Write-Host 'Пароли не совпадают. Введите пароль и подтверждение заново.'
+          continue
+        }
+      }
+      return $candidate
+    }finally{
+      if($null -ne $entry){$entry.Dispose()}
+      if($null -ne $confirmation){$confirmation.Dispose()}
+      $candidate=$null;$repeated=$null
+    }
+  }
+  Write-Host 'Три попытки ввода не прошли проверку. Архив не создан. Запустите файл ещё раз.'
+  throw 'RECOVERY_PASSPHRASE_ATTEMPTS_EXHAUSTED'
+}
 function Restore-Bundle([byte[]]$Bytes){
   $bundle=$utf8.GetString($Bytes)|ConvertFrom-Json
   if($bundle.format -ne 1 -or $bundle.purpose -ne 'LegalHub MCP host-loss recovery' -or $bundle.keys.version -ne 1 -or [Convert]::FromBase64String($bundle.keys.MCP_PRIVATE_KEY).Length -ne 32){throw 'RECOVERY_BUNDLE_REFUSED'}
@@ -142,16 +170,10 @@ try{
     Assert-Private $parent
     if(Test-Path -LiteralPath $full){throw 'RECOVERY_ARCHIVE_EXISTS_NO_OVERWRITE'}
   }elseif((Get-Item -LiteralPath $full).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'RECOVERY_ARCHIVE_REPARSE_REFUSED'}
-  Write-Host 'Use a NEW long recovery passphrase (at least eight independently random words).'
-  Write-Host 'Keep it on paper separately from the archive and this computer. Never paste it into chat.'
-  $secure=Read-Host 'Recovery passphrase (hidden)' -AsSecureString
-  $password=[Net.NetworkCredential]::new('',$secure).Password
-  if($password.Length -lt 32){throw 'RECOVERY_PASSPHRASE_TOO_SHORT'}
+  Write-Host 'Пароль восстановления: минимум 32 символа, лучше 8 независимо выбранных случайных слов.'
+  Write-Host 'Храните пароль на бумаге отдельно от архива и компьютера. Не отправляйте его в чат.'
+  $password=Read-RecoveryPassphrase ($Mode -eq 'Export')
   if($Mode -eq 'Export'){
-    $confirm=Read-Host 'Confirm recovery passphrase (hidden)' -AsSecureString
-    $second=[Net.NetworkCredential]::new('',$confirm).Password
-    if($password -cne $second){throw 'RECOVERY_PASSPHRASE_MISMATCH'}
-    $second=$null;$confirm.Dispose()
     $plain=Get-Bundle
     $cipher=Invoke-Age $plain $password $false
     $restored=Invoke-Age $cipher $password $true

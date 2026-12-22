@@ -19,13 +19,24 @@ try{$sealed=[Security.Cryptography.ProtectedData]::Protect($raw,[Text.Encoding]:
 $wrapper=Join-Path $root 'child.ps1'
 [IO.File]::WriteAllText($wrapper,@'
 param([string]$Operation,[string]$Source,[string]$Vault,[string]$Archive)
-function global:Read-Host {param([string]$Prompt,[switch]$AsSecureString) ConvertTo-SecureString $env:RECOVERY_TEST_PASSPHRASE -AsPlainText -Force}
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+$global:RecoveryTestInputCount=0
+function global:Read-Host {
+  param([string]$Prompt,[switch]$AsSecureString)
+  $global:RecoveryTestInputCount++
+  $text=$env:RECOVERY_TEST_PASSPHRASE
+  if($env:RECOVERY_TEST_INPUT_MODE -eq 'short' -or ($env:RECOVERY_TEST_INPUT_MODE -eq 'retry' -and $global:RecoveryTestInputCount -eq 1)){$text='short artificial fixture'}
+  if(($env:RECOVERY_TEST_INPUT_MODE -eq 'mismatch' -and $global:RecoveryTestInputCount % 2 -eq 0) -or ($env:RECOVERY_TEST_INPUT_MODE -eq 'retry' -and $global:RecoveryTestInputCount -eq 3)){$text+='different'}
+  ConvertTo-SecureString $text -AsPlainText -Force
+}
 & $Source -Mode $Operation -VaultDirectory $Vault -ArchivePath $Archive
 '@)
-function Run([string]$Mode,[bool]$Wrong=$false,[string]$Vault=$root){
+function Run([string]$Mode,[bool]$Wrong=$false,[string]$Vault=$root,[string]$InputMode='valid'){
   $start=[Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
   $start.UseShellExecute=$false;$start.CreateNoWindow=$true;$start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
+  $start.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
   $start.Environment['RECOVERY_TEST_PASSPHRASE']=$(if($Wrong){'different artificial password used only for a negative test'}else{'artificial recovery password for isolated fixtures only'})
+  $start.Environment['RECOVERY_TEST_INPUT_MODE']=$InputMode
   foreach($arg in @('-NoProfile','-File',$wrapper,$Mode,$script,$Vault,$archive)){$start.ArgumentList.Add($arg)}
   $child=[Diagnostics.Process]::Start($start)
   try{
@@ -33,9 +44,14 @@ function Run([string]$Mode,[bool]$Wrong=$false,[string]$Vault=$root){
     if(-not $child.WaitForExit(60000)){$child.Kill($true);throw 'RECOVERY_TEST_TIMEOUT'}
     $text=$stdout.GetAwaiter().GetResult();$null=$stderr.GetAwaiter().GetResult()
     return @{code=$child.ExitCode;text=$text}
-  }finally{$start.Environment.Remove('RECOVERY_TEST_PASSPHRASE')|Out-Null;$child.Dispose()}
+  }finally{$start.Environment.Remove('RECOVERY_TEST_PASSPHRASE')|Out-Null;$start.Environment.Remove('RECOVERY_TEST_INPUT_MODE')|Out-Null;$child.Dispose()}
 }
-$export=Run 'Export';if($export.code -ne 0 -or $export.text -notmatch 'MCP_PORTABLE_EXPORT_PASS'){throw 'EXPORT_FLOW_FAILED'}
+$short=Run 'Export' $false $root 'short'
+if($short.code -eq 0 -or $short.text -notmatch 'минимум 32' -or (Test-Path -LiteralPath $archive)){throw 'SHORT_PASSWORD_GUIDANCE_FAILED'}
+$mismatchInput=Run 'Export' $false $root 'mismatch'
+if($mismatchInput.code -eq 0 -or $mismatchInput.text -notmatch 'не совпадают' -or (Test-Path -LiteralPath $archive)){throw 'MISMATCH_GUIDANCE_FAILED'}
+$export=Run 'Export' $false $root 'retry'
+if($export.code -ne 0 -or $export.text -notmatch 'MCP_PORTABLE_EXPORT_PASS' -or $export.text -notmatch 'слишком короткий' -or $export.text -notmatch 'не совпадают'){throw 'EXPORT_WITH_INPUT_RETRY_FAILED'}
 $initial=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
 $verify=Run 'Verify';if($verify.code -ne 0 -or $verify.text -notmatch 'MCP_PORTABLE_SOURCE_MATCH_PASS'){throw 'INDEPENDENT_PROCESS_READBACK_FAILED'}
 $bad=Run 'Verify' $true;if($bad.code -eq 0){throw 'WRONG_PASSWORD_ACCEPTED'}
@@ -59,4 +75,4 @@ foreach($fixture in @($root,$restoreRoot)){
   }
   Remove-Item -LiteralPath $fixture
 }
-Write-Output 'MCP_PORTABLE_RECOVERY_INTEGRATION_PASS 7/7: export, separate-process readback, wrong-password refusal, archive overwrite refusal, source-free fresh restore, restore overwrite refusal, stale-source refusal; synthetic only'
+Write-Output 'MCP_PORTABLE_RECOVERY_INTEGRATION_PASS 10/10: short-password guidance/refusal, mismatch guidance/refusal, successful input retry, export, separate-process readback, wrong-password refusal, archive overwrite refusal, source-free fresh restore, restore overwrite refusal, stale-source refusal; synthetic only'

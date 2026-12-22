@@ -58,7 +58,13 @@ after inspecting the receipt rather than overwriting or activating it.
 
 ## Evidence boundary
 
-The isolated Windows test executes Export, separate-process Verify, rejection of
+Hidden input retains the minimum of 32 characters. Short input or mismatched
+confirmation produces fixed Russian guidance and can be retried up to three
+times; exhaustion refuses the operation without creating an archive. No entered
+text or actual length is logged.
+
+The isolated Windows test executes ten checks: short-input refusal, mismatch
+refusal, successful corrected input, Export, separate-process Verify, rejection of
 a wrong passphrase, archive overwrite refusal, source-free fresh Restore, restore
 overwrite refusal, and stale-source refusal. All fixtures are artificial. The
 workflow has read-only repository permission and no cloud secrets. It cannot
