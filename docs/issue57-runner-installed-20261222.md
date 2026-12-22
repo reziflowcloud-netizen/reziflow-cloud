@@ -58,9 +58,16 @@ UNAVAILABLE at22:07Z. No credential, TLS handshake or SQL was sent; no retry wit
 another host or setting. Live installed Direct compatibility is NOT VERIFIED.
 This is not a repeat historical audit. Obtain availability and separately scoped
 strict identity/TLS/reconnect proof before any live Runner operation.
-Read-only WARP status was subsequently DISCONNECTED; no connect/settings command
-was issued. The owner must restore the approved protected network manually for
-a later live verification window; this installation does not reactivate it.
+Read-only WARP status was initially DISCONNECTED; no connect/settings command
+was issued by the agent. After manual protected-network restoration, TCP PASS
+at22:16:53Z and strict TLS1.3 handshake PASS at22:17:57Z on the same approved
+Direct host/port. The public CA DER pin, certificate chain and hostname were
+verified. This used Node core net/tls and PostgreSQL SSLRequest only: no startup
+identity, password, SQL or endpoint fallback. This closes current transport
+availability/trust for that probe, not Prisma/libpq authentication, physical DB
+identity, backend metadata or installed live Runner compatibility. Those remain
+a separately scoped check. The initial failed receipt is retained alongside the
+successful subsequent observations; network state was not changed by the agent.
 
 Read-only provider metadata still shows#56 Production READY,33 environment
 entries and0 canary branch entries; public login HEAD200. Sensitive DB inputs

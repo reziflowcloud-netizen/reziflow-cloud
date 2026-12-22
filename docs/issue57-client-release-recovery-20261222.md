@@ -76,7 +76,7 @@ rollback or presumed authority to toggle SSL back.
 
 | Window | Concrete input required | Excluded operations |
 | --- | --- | --- |
-| Runner follow-up | Offline installation/profile/launcher PASS; separately restore approved Direct availability and scope any live strict identity/reconnect proof. Prior package/profile retained | Installation granted no DB migration/PREFLIGHT/APPLY, endpoint/credential/role/SSL change |
+| Runner follow-up | Offline installation/profile/launcher and auth-free Direct transport TLS PASS; separately scope actual installed-driver authentication/identity/reconnect proof. Prior package/profile retained | No DB migration/PREFLIGHT/APPLY, endpoint/credential/role/SSL change implied |
 | Client configuration | Authoritative input or explicitly approved replacement; exact CRM artifact and protected attestation method; immutable recovery target | No Enforcement, grants, compute or business-data smoke writes |
 | Enforcement | All used clients classified and strict-client ready; actual pre-change baseline; reconnect/mode checks and5/15/30-minute health criteria; named recovery authority | No combined migrations/roles/compute, no automatic rollback |
 

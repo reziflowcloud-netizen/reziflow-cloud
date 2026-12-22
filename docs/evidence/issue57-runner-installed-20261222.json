@@ -46,6 +46,23 @@
     "oldPlansAuthorized": false,
     "freshFuturePreflightRequired": true
   },
+  "directTransportAfterNetworkRestored": {
+    "tcpVerifiedUtc": "2026-12-22T22:16:53.0241438Z",
+    "tlsVerifiedUtc": "2026-12-22T22:17:57.815Z",
+    "warpConnected": true,
+    "tcpReachable": true,
+    "strictTlsHandshake": true,
+    "protocol": "TLSv1.3",
+    "approvedCaPinMatched": true,
+    "certificateAndHostnameVerified": true,
+    "driver": "Node core net/tls; PostgreSQL SSLRequest only",
+    "credentialsUsed": false,
+    "startupIdentitySent": false,
+    "sqlSent": false,
+    "endpointChanged": false,
+    "networkStateChangedByAgent": false,
+    "prismaOrLibpqAttested": false
+  },
   "databaseConnected": false,
   "liveCompatibility": "NOT_VERIFIED",
   "preflightRun": false,

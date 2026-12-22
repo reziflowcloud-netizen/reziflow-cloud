@@ -3,7 +3,8 @@
 Current result: the side-by-side installation, protected profile and explicit
 local launch selection are complete. [Actual installation and limits](issue57-runner-installed-20261222.md),
 [sanitized receipt](evidence/issue57-runner-installed-20261222.json). Live
-compatibility remains NOT VERIFIED; one TCP-only Direct check was unavailable.
+compatibility remains NOT VERIFIED; initial Direct unavailability was followed
+by TCP/strict auth-free TLS PASS after manual protected-network restoration.
 The procedure below records the reviewed installation scope, not live SQL proof.
 
 Preparation only. No installation, protected configuration/ACL access or change,

@@ -11,7 +11,8 @@ These are reviewed preparations, not new live attestations or authorizations.
 
 Update: Runner offline installation/profile/local selection now PASS at7e6ba826;
 [actual result](issue57-runner-installed-20261222.md). Live compatibility is NOT
-VERIFIED; the unchanged Direct TCP check was unavailable. Client/SSL windows
+VERIFIED; after initial unavailability, unchanged Direct TCP/strict auth-free
+TLS passed following manual network restoration. Client/SSL windows
 remain unexecuted. [Only two residual workload categories](issue57-residual-client-closure-20261222.md)
 need closure; no authoritative deployed DB-input receipt was found in the
 reviewed scope. No further installation approval is needed for the completed step.
@@ -48,7 +49,7 @@ account binding records private. Never copy a Sensitive URL into chat or Git.
 | Deployed CRM Prisma API/login | Actual deployed strict options, packaged runtime CA path, exact current revision and cold/warm query proof |
 | Notifications, scheduled/bulk flows | Confirm they share that same verified Prisma configuration; exercise representative bounded flows in an isolated staging equivalent |
 | Operator backups/import/export/migration clients | Complete active-client inventory and strict verify-full/CA evidence; migration execution excluded |
-| Installed Maintenance Runner | New pinned source/profile/launcher PASS, old pair retained; restore approved Direct availability and separately attest live strict identity/reconnects without APPLY/PREFLIGHT |
+| Installed Maintenance Runner | New pinned source/profile/launcher and auth-free Direct transport TLS PASS, old pair retained; separately attest actual driver/identity/reconnects without APPLY/PREFLIGHT |
 | New MCP reader/private runtime/publisher | Preserve separate identities and reviewed modes; reader remains NOLOGIN until CRM both-leg gate passes |
 
 ## Concrete parameter preparation

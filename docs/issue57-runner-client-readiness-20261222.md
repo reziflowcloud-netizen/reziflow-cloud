@@ -4,8 +4,10 @@ Current installed source is7e6ba826f01cb962a8f490ce48d4f278645a1d9e with the
 exact protected reader-only v1 profile and verified explicit local launchers.
 Oldbb0ef241/profile retained unchanged. [Actual installation](issue57-runner-installed-20261222.md).
 STATUS0 reports historical data/current DB UNKNOWN; installed live compatibility
-is NOT VERIFIED. The unchanged Direct TCP route was unavailable in the bounded
-non-authenticated check. Below is the historical comparison/preparation record.
+is NOT VERIFIED. Initial Direct unavailability was followed by TCP/strict TLS1.3
+PASS after manual network restoration, using Node SSLRequest only, no identity/
+password/SQL. Actual installed-driver authentication remains unverified. Below
+is the historical comparison/preparation record.
 
 Prepared on 2026-12-22 from operator source
 778e3a3a37b2981876326257f9456ace02cb75f3, released main

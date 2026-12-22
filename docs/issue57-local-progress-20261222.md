@@ -25,8 +25,11 @@ capacity check. Installation is not backup-space or live compatibility proof.
 One bounded TCP-only probe of the unchanged approved Direct endpoint returned
 UNAVAILABLE. No TLS handshake/credentials/SQL, endpoint substitution or retry.
 Installed live compatibility remains NOT VERIFIED.
-WARP status-only inspection was DISCONNECTED; no network state was changed.
-Restoring the approved protected channel is a prerequisite for later live proof.
+WARP status-only inspection was initially DISCONNECTED. Following manual network
+restoration, TCP PASS22:16:53Z and strict TLS1.3 PASS22:17:57Z on the same Direct
+target. Node core SSLRequest only verified approved CA pin/chain/hostname, with
+no identity/password/SQL/fallback. Installed Prisma/libpq authentication/physical
+identity remain NOT VERIFIED. The agent changed no network state.
 Fresh provider metadata shows
 Production#56 READY/33 settings/0 canary entries; public login HEAD200. DB inputs
 remain Sensitive/Production-only; no decrypted values. [Residual closure](issue57-residual-client-closure-20261222.md)
@@ -38,7 +41,7 @@ not applied. No installation step should be requested again.
 
 Production/SSL/roles/grants/migrations/Vercel unchanged; MCP OFF/reader NOLOGIN.
 Stripe calls0. Accepted CI/H1/vendor/history evidence reused, no new DB tests.
-Remaining windows: separately restore approved Direct availability/live proof,
+Remaining windows: separately scoped installed-driver live identity/reconnect proof,
 resolve deployed CRM input/trust and workload closure, then concrete client
 release/recovery and separate Enforcement with reconnect/health checks.
 
