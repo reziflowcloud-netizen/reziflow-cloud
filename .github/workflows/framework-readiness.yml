@@ -1,8 +1,8 @@
 name: Framework security and actual CRM browser regression
 on:
   pull_request:
-    branches: [main, 'codex/stripe-isolated-20261221']
-    paths: ['tests/stripe-subscription-qa.mjs','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','.github/workflows/framework-readiness.yml']
+    branches: [main, 'codex/stripe-link-qa-20261221', 'codex/stripe-isolated-20261221']
+    paths: ['tests/stripe-activation-qa.mjs','tests/stripe-orders-fixture.sql','tests/stripe-subscription-qa.mjs','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','.github/workflows/framework-readiness.yml']
 permissions:
   contents: read
 jobs:
@@ -49,5 +49,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Actual login, authenticated pages, profile refresh and isolation
         env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+        run: node tests/framework-upgrade-browser.mjs
+
+      - name: Static sandbox link remains navigation only
+        env:
+          STRIPE_LEGACY_LINK: '1'
           LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
         run: node tests/framework-upgrade-browser.mjs

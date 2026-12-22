@@ -44,6 +44,8 @@ try {
     return Response.json(sub)
   }
   const api=stripeSandbox(db,cfg,mock)
+  assert.doesNotThrow(()=>stripeSandbox(db,{...cfg,apiKey:cfg.apiKey.replace('sk_test_', 'rk_test_')},mock))
+  assert.throws(()=>stripeSandbox(db,{...cfg,apiKey:cfg.apiKey.replace('sk_test_', 'rk_live_')},mock))
   assert.throws(()=>stripeSandbox(db,{...cfg,apiKey:'live-disabled'},mock))
   await assert.rejects(api.checkout({...actor,organizationId:b},'starter'))
   await assert.rejects(api.checkout({...actor,sessionVersion:99},'starter'))

@@ -1,3 +1,4 @@
+import {activate} from './stripe-activation-qa.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID,randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
@@ -19,7 +20,9 @@ try{
   const testAdmin=await db.user.create({data:{organizationId:a.id,name:'Synthetic admin',role:'admin',email:randomUUID()+'@example.test',password:owner.password}})
   await db.organization.update({where:{id:a.id},data:{plan:'free'}})
   Object.assign(env,{STRIPE_FIXTURE_MODE:'isolated-local',STRIPE_FIXTURE_ORG:a.id,STRIPE_FIXTURE_ORDER:randomBytes(16).toString('hex'),
-    STRIPE_FIXTURE_LINK:'https://buy.stripe.com/test_6oU3cu76mbpqeoibXoenS00'})
+    STRIPE_FIXTURE_GATEWAY:'loopback',STRIPE_FIXTURE_CUSTOMER:'cus_Isolated',STRIPE_FIXTURE_PRICE:'price_SyntheticA',
+    STRIPE_FIXTURE_SECRET:'whsec_'+randomBytes(32).toString('hex'),STRIPE_FIXTURE_LINK:'https://buy.stripe.com/test_6oU3cu76mbpqeoibXoenS00'})
+  if(process.env.STRIPE_LEGACY_LINK==='1') delete env.STRIPE_FIXTURE_GATEWAY
   server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3119'],{env,stdio:'ignore',windowsHide:true})
   let ready=false
   for(let n=0;n<100;n++){try{if((await fetch(origin+'/login')).status===200){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200))}
@@ -37,6 +40,8 @@ try{
   try {
     const pay=await qa.newPage()
     assert.equal((await qa.request.post(origin+'/api/auth/login',{headers:{Origin:origin},data:{email:testAdmin.email,password}})).status(),200)
+    if(env.STRIPE_FIXTURE_GATEWAY) await activate({db,env,qa,pay,origin,a,b,other:context})
+    else {
     let targetUrl
     await qa.route('https://buy.stripe.com/**',async route=>{
       targetUrl=new URL(route.request().url())
@@ -49,12 +54,13 @@ try{
     assert.equal(targetUrl.href,env.STRIPE_FIXTURE_LINK+'?client_reference_id='+env.STRIPE_FIXTURE_ORDER)
     await pay.goto(origin+'/settings/billing?checkout=returned')
     assert.equal((await db.organization.findUniqueOrThrow({where:{id:a.id}})).plan,'free')
+    }
     await db.user.update({where:{id:testAdmin.id},data:{restrictedAccess:true}})
     await pay.reload()
     assert.equal(await pay.getByTestId('stripe-sandbox').count(),0)
     await page.goto(origin+'/settings/billing')
     assert.equal(await page.getByTestId('stripe-sandbox').count(),0)
-    console.log('SANDBOX_LINK_PASS synthetic reconciliation reference',env.STRIPE_FIXTURE_ORDER)
+
   } finally {await qa.close()}
   const me=await context.request.get(origin+'/api/auth/me');assert.equal(me.status(),200)
   const cookies=await context.cookies(),cookie=cookies.find(x=>x.name==='auth-token')
