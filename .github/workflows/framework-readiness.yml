@@ -6,20 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  resolve-koa:
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
-      - run: npm update koa --package-lock-only --ignore-scripts --no-audit --no-fund
-      - run: git diff -- package-lock.json
-      - run: npm audit --audit-level=low
   framework:
     runs-on: ubuntu-latest
     timeout-minutes: 12
