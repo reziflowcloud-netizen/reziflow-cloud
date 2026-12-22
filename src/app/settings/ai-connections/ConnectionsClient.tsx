@@ -10,6 +10,11 @@ const texts={
 }
 const consentCopy={ru:'Я уполномочен разрешить передачу сводных отчётов организации в подключённые ChatGPT и Claude. Настройки хранения данных этих аккаунтов проверены.',uk:'Я уповноважений дозволити передачу зведених звітів організації до підключених ChatGPT і Claude. Налаштування зберігання даних цих облікових записів перевірено.',pl:'Mam uprawnienie do udostępnienia raportów zbiorczych organizacji połączonym kontom ChatGPT i Claude. Sprawdzono ustawienia przechowywania danych tych kont.'}
 const privacyCopy={ru:'Отчёты имеют указанную дату asOf и ограничения конфиденциальности. k=5 не гарантирует анонимность человека. Отзыв прекращает новые запросы. Уже переданные данные нельзя отозвать у провайдера.',uk:'Звіти мають дату asOf та обмеження конфіденційності. k=5 не гарантує анонімність особи. Відкликання припиняє нові запити, але не повертає вже передані дані.',pl:'Raporty mają datę asOf i ograniczenia prywatności. k=5 nie gwarantuje anonimowości osoby. Cofnięcie blokuje nowe żądania, ale nie usuwa danych wcześniej przekazanych dostawcy.'}
+const retentionCopy = {
+  ru: 'Ответы с данными отчётов могут остаться в истории чатов после отключения. Проверьте, кто видит чаты и разрешено ли использовать их для обучения моделей. Для удаления беседы откройте её в ChatGPT или Claude и выберите удаление.',
+  uk: 'Відповіді з даними звітів можуть залишитися в історії чатів після відключення. Перевірте, хто бачить чати й чи дозволено використовувати їх для навчання моделей. Щоб видалити розмову, відкрийте її в ChatGPT або Claude та виберіть видалення.',
+  pl: 'Odpowiedzi z danymi z raportów mogą pozostać w historii czatów po odłączeniu. Sprawdź, kto widzi czaty i czy mogą być używane do trenowania modeli. Aby usunąć rozmowę, otwórz ją w ChatGPT lub Claude i wybierz opcję usunięcia.',
+}
 const guide = {
   ru: {
     owner: 'Подключения разрешает владелец организации.',
@@ -82,11 +87,12 @@ export default function ConnectionsClient({available, canEnable=false, managemen
     <h1>{copy.title}</h1>
     <p>{copy.intro}</p>
     <p>{privacyCopy[lang]}</p>
+    <p id="retention-note" data-testid="retention-note">{retentionCopy[lang]}</p>
     <Link href="/settings">{copy.back}</Link>
     {managementUrl ? <p><Link href={managementUrl}>{copy.title}</Link></p> : !available ? <p>{copy.off}</p> : <>
       {state && <>
         {!state.enabled && (canEnable ?
-          <label><input data-testid="ack" type="checkbox" disabled={busy} checked={acknowledged}
+          <label><input data-testid="ack" aria-describedby="retention-note" type="checkbox" disabled={busy} checked={acknowledged}
             onChange={e=>setAcknowledged(e.target.checked)}/> {consentCopy[lang]}</label>
           : <p>{help.owner}</p>)}
         {(state.enabled || canEnable) && <p><button className="btn btn-secondary" data-testid="configure"

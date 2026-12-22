@@ -9,6 +9,12 @@ separate control company. This document grants no access or release authority.
 - Verify the deployed revision and rollback target, trusted HTTPS discovery,
   registered public clients, exact callbacks, redacted logs, isolated private
   store, tested key recovery, and restricted database roles. Start with MCP off.
+- Check control of the admin recovery mailbox. Password login does not prove
+  mailbox ownership. Avoid sending resets to placeholder addresses. Adding a
+  second admin leaves the original account's recovery path intact.
+- Check who can view each provider chat and whether model improvement is enabled.
+  Record the test end date and who will remove pilot conversations independently
+  in each account. Grant revocation does not clear provider chat history.
 - Record explicit owner consent privately for one company, one named unrestricted
   CRM admin, both provider accounts, the aggregate scope and retention. Never
   grant system owner privileges for this. Pin the organization, consentActorId,
