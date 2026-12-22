@@ -24,6 +24,12 @@ reader18/18 and structure129/129, transport39/39 PASS with verified cleanup.
 A separate protected config copy was prepared offline: only the reader-profile
 field added; installed config/host/credentials/CA/application role unchanged.
 No package installed or Production preflight run. [Runner proof and window](issue57-runner-client-readiness-20261222.md).
+The full isolated Runner suite then exposed two stale test assumptions about
+the historical October migration boundary and the latest pending migration.
+Only fixtures were corrected: the historical54-file/53-applied example remains
+separate from the entire current55-file chain. Production checksum/ledger/lock/
+restore guards are unchanged. Full local Runner and full local synthetic
+preflight PASS on PostgreSQL18.6, including normal cleanup and exit0.
 
 [Hosted validation and exact redacted local option diff](issue57-hosted-tls-validation-20261222.md)
 and an inactive standalone canary package are prepared. Thirteen offline plan/
@@ -34,6 +40,20 @@ Linux CI prepares a secret-free artifact; no deployment/credential installation.
 Nine inherited Preview entries require explicit neutralization before H1; an
 ordinary Preview is not assumed isolated. Actual runtime CA path/deployed trust
 remain unverified. [Package procedure](issue57-hosted-canary-package-20261222.md).
+The Linux artifact at operator sourcee9d8cc60170603ee093cca8ebc0a6b57861fb8a7
+passed16 CI checks and was downloaded/hash-verified, safely unpacked, checked
+against all11 file hashes and three exact Git source blobs. Prisma5.22/Linux
+engine, no baked environment and one-function/fallback404 output confirmed.
+This is package proof, not a hosted DB connection. [Artifact](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51108515458/artifacts/17568467912).
+
+Dependent temporary [Draft60](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/60)
+at0a42d49ebe94f51744a40bd2787e5fc86f957dac prepares Git-based hosting without
+new broad CLI/PAT access or global project build changes. Three security source
+blobs remain identical; source/Git/provider identity is checked. Branch-local
+custom build emits only the standalone function; Production and automatic
+deployment refuse. NEVER merge that branch into main. Dedicated Linux CI is
+required at that exact head. H1 authorization is pending; no deployment or
+temporary branch environment entries have been created.
 
 Owner is uncertain about other project/tool connections. Available Vercel team
 metadata lists the LegalHub project; this does not prove other project DB targets.

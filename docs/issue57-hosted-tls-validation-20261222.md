@@ -46,6 +46,15 @@ Use fresh synthetic authentication material and invalid mail/file destinations;
 block any unreviewed new inherited variable. No CRM production credentials,
 personal records, integration keys or owner DB connection may enter the canary.
 [Vercel environment documentation](https://vercel.com/docs/environment-variables/sensitive-environment-variables).
+For the prepared Git transport, overrides are temporary entries scoped ONLY to
+the dedicated canary Preview branch. No other deployment uses that branch;
+automatic deployment is disabled. Save the created entry IDs privately and remove
+only those entries afterward. Existing shared/Production entries remain unchanged.
+Read-only project metadata confirms existing Vercel authentication for non-custom
+domains and password protection; default firewall, no custom header-log config.
+Do not disable these protections or create a project-wide bypass. Any required
+operator access link must be scoped only to this temporary deployment and expire
+within the window; keep its secret out of logs and public reports.
 
 ## Prepared inactive probe contract
 
@@ -89,13 +98,13 @@ actual Prisma correct/wrong CA, hostname and downgrade controls remain separate.
    already provisioned PRIVATE runtime credential with connection_limit1 and
    bounded timeouts, and mask all inherited real credentials. DIRECT_URL remains
    a dummy unreachable value. No publisher/CRM/owner credential and no fallback.
-   This deployment-scoped installation itself is NOT authorized by this document.
+   This temporary branch-scoped installation itself is NOT authorized by this document.
 4. Invoke once through the protected deployment. Compare the returned source
    revision, actual absolute CA location and sanitized cold/warm/reconnect result
    with the private operator record. Check safe platform logs and no outbound
    effects. A missing capability/privilege means STOP, never a new GRANT.
 5. Disable/remove the temporary deployment at completion or deadline, remove its
-   deployment-scoped credentials, discard the ephemeral canary bearer and verify
+   temporary branch-scoped credentials, discard the ephemeral canary bearer and verify
    refusal. Do not rotate/reinstall the established private role merely because
    a temporary probe was removed. Record any provider retention limitations.
 

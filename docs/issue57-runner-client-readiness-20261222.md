@@ -132,6 +132,17 @@ endpoint or Production profile used. Other-minor CI results remain pending until
 the parent reviews and publishes the candidate. This candidate does not implement
 a general runtime-role/outbox cutover; those remain separately reviewed work.
 
+Continuation verification: all four native-version structure jobs and five
+cross-version jobs passed in CI. The full Runner job exposed stale fixture
+assumptions: a historical October example accidentally included the later December
+migration; another harness still assumed the October migration was last. Test-only
+fixes preserve the exact historical54-file boundary and independently verify the
+entire current55-file chain, then select the actual final additive migration as
+the pending local test. No checksum/ledger/restore/lock guard source was changed.
+Full local Runner and full synthetic preflight both PASS on PostgreSQL18.6 with
+exit0 and successful cleanup. Final exact-head CI remains authoritative; failures
+at superseded fixture revisions are not a claim of Production DDL failure.
+
 Remaining gates: review the final exact operator commit and CI, protected-profile
 review and explicitly authorized package installation, current live Runner
 connection/reconnect proof if required/authorized, active non-app client inventory
