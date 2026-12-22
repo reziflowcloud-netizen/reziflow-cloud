@@ -2,7 +2,7 @@ name: Framework security and actual CRM browser regression
 on:
   pull_request:
     branches: [main]
-    paths: ['tests/billing-counts.mjs','tests/manual-billing-synthetic.mjs','vercel.json','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','tests/*.test.mjs','.github/workflows/framework-readiness.yml']
+    paths: ['tests/stripe-*.mjs','tests/stripe-orders-fixture.sql','tests/billing-counts.mjs','tests/manual-billing-synthetic.mjs','vercel.json','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','tests/*.test.mjs','.github/workflows/framework-readiness.yml']
 permissions:
   contents: read
 jobs:
@@ -38,6 +38,10 @@ jobs:
         env:
           LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
         run: node tests/lead-assignment-qa/run.mjs
+      - name: Isolated Stripe lifecycle and duplicate callback
+        env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+        run: node tests/stripe-subscription-qa.mjs
       - run: npm run build
       - name: No private files in deployed function traces or standalone output
         run: node tests/framework-artifacts.mjs
@@ -48,6 +52,15 @@ jobs:
         env:
           LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
         run: node tests/framework-upgrade-browser.mjs
+      - name: Local-only Stripe signed activation with disposable PostgreSQL
+        env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+        run: node tests/stripe-browser-qa.mjs
+      - name: Static sandbox link remains navigation only
+        env:
+          LEAD_ASSIGNMENT_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
+          STRIPE_LEGACY_LINK: '1'
+        run: node tests/stripe-browser-qa.mjs
 
   webhook:
     runs-on: ubuntu-latest

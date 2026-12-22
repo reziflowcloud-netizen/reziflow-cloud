@@ -1,3 +1,4 @@
+import { sandboxCheckout } from '@/lib/sandboxCheckout'
 import NotificationBell from '@/components/NotificationBell'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -65,6 +66,7 @@ export default async function BillingSettingsPage() {
   const trialDaysLeft = getTrialDaysLeft(snapshot.organization.trialEndsAt)
   const metrics = Object.keys(snapshot.usage) as BillingMetricKey[]
   const hasWarnings = snapshot.softLimitWarnings.length > 0
+  const sandbox = await sandboxCheckout(user)
   const showInternalBillingTools = isSystemAdmin(user)
 
   return (
@@ -78,6 +80,13 @@ export default async function BillingSettingsPage() {
       <NotificationBell /></div>
 
       <div className="page-body">
+        {sandbox && <section className="card">
+          <h2>Stripe Sandbox · QA</h2>
+          {sandbox==='automatic' ? <form method="post" action="/api/billing/stripe-test">
+            <button type="submit" className="btn btn-secondary" data-testid="stripe-sandbox">Stripe Checkout · TEST</button>
+          </form> : <a data-testid="stripe-sandbox" rel="noreferrer noopener" referrerPolicy="no-referrer"
+             className="btn btn-secondary" href={sandbox}>Stripe Checkout · TEST</a>}
+        </section>}
         <section className="billing-hero">
           <div>
             <div className="section-title" style={{ marginBottom: 10 }}><BillingText id="currentPlan" /></div>
