@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/local-maintenance/**'
       - 'tests/local-maintenance/**'
+      - 'tests/fixtures/analytics-reader-policy-reviewed.sql'
       - '.github/workflows/local-maintenance-m1.yml'
   workflow_dispatch:
 permissions:
@@ -28,6 +29,9 @@ jobs:
       - name: Strict real restore and semantic mutation negatives
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/structure-proof-tests.ps1 -WithPostgres -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
+      - name: Exact reader-only policy restore and refusal checks
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/analytics-reader-policy-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
   cross-version:
     runs-on: windows-2025
     timeout-minutes: 20

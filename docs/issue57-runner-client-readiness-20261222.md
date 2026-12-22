@@ -96,9 +96,40 @@ an incompatible old package must not consume new plans or process new policies.
 Enforcement reversal is a separate operator decision. Keep #56 protection in any
 application rollback and retain history/outbox semantics.
 
-Outstanding proof: actual active non-app client ownership/inventory, selected
-Runner candidate and protected profile review, isolated split-role/package
-rehearsal at that selected revision, current live Runner connection/reconnect
-evidence if authorized, and deployed CRM client TLS attestation. MCP remains OFF;
-the CRM reader remains NOLOGIN. No broad deployment/readiness claim follows from
-this local source/configuration inventory.
+## Selected minimal operator candidate
+
+Selection is now concrete: released-main/58 operator source with its corrected
+sslcert formatter, lock and Session modules, plus only the exact seven-reader
+policy verification contract. The #33 contract requires31runtime+7reader policies
+and is unsuitable for today's reader-only state; neither it nor its outbox/grant/
+application stack was copied. New analyticsReaderPolicyProfile v1 has exactly
+version and readerRole, bound to the exact existing seven definitions and table
+flags. It cannot substitute reader for application identity. Default refusal,
+unknown/runtime/outbox policy refusal and the split-role new-sequence STOP remain.
+
+The contract reads metadata only; it installs no roles, grants, policies or login.
+All policy definitions enter the sealed structure fingerprint and actual restore
+comparison. No existing protected profile or installed package was updated.
+The required profile diff for a later approved window is adding only this reader
+contract to a reviewed copy, retaining the existing application identity, Direct
+target and CA. Missing/mismatched version/role/definitions refuse rather than infer.
+
+New synthetic PostgreSQL regression uses the reviewed seven-policy SQL fixture
+(SHA2567d40442c19f9a3d5963046ceeb0f97a4f93629f7dcabd966940a8c3cd4e83bc3
+after EOL normalization), actual fresh dump/restore without source role creation,
+policy/RLS/role/version mutation refusals and split-role sequence refusal. CI matrix
+now runs this check on every already configured PostgreSQL17/18 minor. Existing
+structure, transport and lock guards are reused; no Production preflight.
+
+Local final candidate checks PASS: reader-only PostgreSQL18.6 suite18/18 with
+verified cleanup; existing actual structure/dump/restore suite129/129 with
+verified cleanup; targeted Prisma transport/diagnostic suite39/39. No new network
+endpoint or Production profile used. Other-minor CI results remain pending until
+the parent reviews and publishes the candidate. This candidate does not implement
+a general runtime-role/outbox cutover; those remain separately reviewed work.
+
+Remaining gates: review the final exact operator commit and CI, protected-profile
+review and explicitly authorized package installation, current live Runner
+connection/reconnect proof if required/authorized, active non-app client inventory
+and deployed CRM client TLS attestation. MCP OFF; CRM reader NOLOGIN. A local
+synthetic package rehearsal is not installed-package or Enforcement readiness.

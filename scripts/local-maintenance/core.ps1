@@ -1,6 +1,7 @@
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'session-pooler.ps1')
 . (Join-Path $PSScriptRoot 'structure-proof.ps1')
+. (Join-Path $PSScriptRoot 'analytics-reader-policy-contract.ps1')
 . (Join-Path $PSScriptRoot 'lock-safety.ps1')
 
 function Stop-Maintenance([string]$Code) {

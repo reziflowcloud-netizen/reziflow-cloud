@@ -1,5 +1,31 @@
 # Локальный раннер миграций LegalHub
 
+## Issue57: отдельный контракт семи reader policies
+
+Подготовленный операторский кандидат сохраняет исправленный Prisma `sslcert`,
+lock/restore/identity guards текущего main. Он **не установлен** вместо старого
+Runner. Для уже подготовленных семи `legalhub_reader_v1` предусмотрен отдельный
+закрытый профиль `analyticsReaderPolicyProfile` с ровно двумя полями:
+`version: 1` и `readerRole: <приватно утверждённая роль reader>`.
+Это параметр проверки структуры, а не установка policies, выдача прав или LOGIN.
+Роль reader не может подменять `applicationRole`.
+
+Без профиля любые public policies по-прежнему запрещены. С профилем принимаются
+только семь точных SELECT policies на Organization/User/Lead/Client/Case/Service/Task
+с утверждённым CURRENT_USER-предикатом, TO PUBLIC, прежними RLS/table flags и
+без WITH CHECK. Полные определения входят в fingerprint dump/restore. Любые
+runtime/outbox/дополнительные policies, drift роли/выражения/версии остаются STOP.
+Профили #33 для 38/41 policies сюда не перенесены. Новые sequences при разных
+owner/runtime по-прежнему запрещены. Никаких GRANT ради прохождения проверки.
+
+Изолированная регрессия: `pwsh -NoProfile -File tests/local-maintenance/analytics-reader-policy-tests.ps1`.
+Она создаёт только собственные loopback clusters и выполняет настоящий dump/restore;
+Production profiles не читает. Установка точного pinned package и отдельного
+защищённого профиля требуют отдельного согласованного окна. Тестовый SQL fixture
+не является разрешением на Production DDL. Не запускать старые sealed plans.
+
+Подробности: [готовность установленного Runner](../../docs/issue57-runner-client-readiness-20261222.md).
+
 BAT-оператор работает через **Windows PowerShell 5.1**. Синтетические тесты требуют **PowerShell 7** (`pwsh`): они проверяют версию и сразу отказывают в 5.1. Нужны Git, Node.js/npm, зависимости из `npm ci` (`node_modules`), а также PostgreSQL **18** с `initdb`, `pg_ctl`, `psql`, `pg_isready`, `createdb`, `pg_dump` и `pg_restore`. Используйте чистый отдельный checkout утверждённого commit.
 
 При отдельно разрешённом использовании PowerShell 7 можно запускать тот же `scripts/local-maintenance/runner.ps1` через `pwsh -NoProfile -File`, с теми же режимом и guards; BAT-файлы не изменены. Не менять Execution Policy и не выбирать другой интерпретатор для обхода отказа. UTC-время sealed plan сохраняется как исходная строка на версиях с `ConvertFrom-Json -DateKind String`; строгая проверка также принимает UTC `DateTime` старых версий PowerShell 7 без преобразования через локаль. Строки должны иметь исходный round-trip формат `o` с `Z`. Срок четыре часа и допуск будущего времени две минуты сохранены. Изменение даты не продлевает план: HMAC проверяется до чтения payload, редактирование без правильного seal отклоняется. Новый SHA требует нового preflight и не наследует старый plan/approval.
