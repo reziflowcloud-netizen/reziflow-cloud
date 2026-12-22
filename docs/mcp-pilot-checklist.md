@@ -17,6 +17,25 @@ separate control company. This document grants no access or release authority.
   off. Check expected month, asOf and permitted totals independently. Never enter
   client records, credentials, grant IDs or expected answers in a chat.
 
+## Offline comparison before deployment
+
+Run `node scripts/mcp-pilot-preflight.mjs` with private UTF-8 JSON on stdin.
+Use a trusted local operator process, without command-line values or shell history.
+Never add the private input to Git or CI. The two input fields are:
+
+- `raw` — exact string for MCP_DEPLOYMENT_MANIFEST, including any whitespace.
+- `expected` — independently reviewed manifestSHA256, organization, consentActorId,
+  consentReference, releaseHash, crmBinding, privateBinding, crmRole, privateRole,
+  ChatGPT and Claude. The final two fields are the approved public client IDs.
+  Compare against registration, approval and operator records. Copying expected
+  fields from the candidate defeats this check. Do not include private keys,
+  credentials, connection strings or company records.
+
+Exit 0 confirms one exact match and one callback per provider. Exit 1 means
+keep access off and reconcile the records. The command cannot verify consent
+authenticity, key custody, deployed roles, live network paths or database contents.
+It does not deploy, authorize, activate, issue tokens or connect to a network.
+
 ## Confirm the pilot after separate approval
 
 1. Enable the approved pilot and have its designated admin acknowledge sharing
