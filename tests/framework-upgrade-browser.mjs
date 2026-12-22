@@ -5,6 +5,7 @@ import {randomUUID,randomBytes,createHash} from 'node:crypto'
 import {spawn} from 'node:child_process'
 import {PrismaClient} from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import {SignJWT} from 'jose'
 import {chromium} from 'playwright'
 
 const target=new URL(process.env.LEAD_ASSIGNMENT_QA_URL||'about:blank')
@@ -196,6 +197,9 @@ try{
     const headers={Origin:origin}
     const api=demo.request
     const before=await db.user.findUniqueOrThrow({where:{id:guest.id}})
+    const previous=await new SignJWT({id:guest.id,organizationId:a.id,role:'admin',sessionVersion:guest.sessionVersion})
+      .setProtectedHeader({alg:'HS256'}).setExpirationTime('1h').sign(new TextEncoder().encode(env.JWT_SECRET))
+    assert.equal((await api.get(origin+'/api/auth/me',{headers:{cookie:'auth-token='+previous}})).status(),401)
     const login=()=>api.post(origin+'/api/auth/login',{headers,data:{email:guest.email,password}})
     assert.equal((await login()).status(),200)
     const who=await (await api.get(origin+'/api/auth/me')).json()

@@ -20,7 +20,7 @@ export async function verifyToken(token: string): Promise<JWTPayload | null> {
   try {
     const { payload } = await jwtVerify(token, jwtSecret())
     // Reject sessions issued before the account became a password demo.
-    if (isSharedDemo(payload) && (payload.sharedDemo !== true ||
+    if (isSharedDemo({id:payload.id, organizationId:payload.organizationId}) && (payload.sharedDemo !== true ||
         payload.sessionMode !== CONFERENCE_DEMO_SESSION_MODE || payload.role !== 'employee')) return null
     return payload
   } catch {
