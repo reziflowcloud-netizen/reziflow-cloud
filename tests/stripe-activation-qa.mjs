@@ -23,7 +23,11 @@ export async function activate({db,env,qa,pay,origin,a,b,other}) {
   const sub={object:'subscription',id:session.subscription,livemode:false,customer,status:'active',metadata:{order,plan:'starter'},
     items:{data:[item],has_more:false},latest_invoice:invoice}
   const redirect='https://checkout.stripe.com/c/pay/cs_test_Isolated'
-  let requests=0, failure, idem
+  const profile={object:'customer',id:customer,email:'fixture@example.test',balance:0,livemode:false}
+  const tariff={...item.price,object:'price',active:true,livemode:false,type:'recurring',billing_scheme:'per_unit',
+    recurring:{...item.price.recurring,usage_type:'licensed'}}
+  const history={object:'list',data:[],has_more:false,url:'/v1/subscriptions'}
+  let requests=0, failure, idem,created=0
   const stripe=createServer(async (req,res)=>{
     try{
       requests++
@@ -31,6 +35,7 @@ export async function activate({db,env,qa,pay,origin,a,b,other}) {
       assert.equal(req.headers['stripe-version'],'2025-03-31.basil')
       let payload
       if(req.method==='POST'){
+        created++
         assert.equal(req.url,'/v1/checkout/sessions')
         let text=''
         for await(const part of req)text+=part
@@ -45,7 +50,10 @@ export async function activate({db,env,qa,pay,origin,a,b,other}) {
         idem??=req.headers['idempotency-key']
         assert.ok(idem && req.headers['idempotency-key']===idem)
         payload={...session,status:'open',url:redirect}
-      } else if(req.url==='/v1/checkout/sessions/'+session.id)payload=session
+      } else if(req.url==='/v1/prices/'+env.STRIPE_FIXTURE_PRICE)payload=tariff
+      else if(req.url==='/v1/customers/'+customer)payload=profile
+      else if(req.url==='/v1/subscriptions?customer='+customer+'&status=all&limit=1')payload=history
+      else if(req.url==='/v1/checkout/sessions/'+session.id)payload=session
       else {assert.equal(req.url,'/v1/subscriptions/sub_Isolated?expand%5B%5D=latest_invoice');payload=sub}
       res.setHeader('content-type','application/json')
       res.end(JSON.stringify(payload))
@@ -68,6 +76,18 @@ export async function activate({db,env,qa,pay,origin,a,b,other}) {
     assert.equal((await start(other)).status(),403)
     assert.equal((await start(qa,'https://foreign.example.test')).status(),403)
     assert.equal(requests,0)
+    for(const [object,key,value] of [
+      [profile,'email','uncontrolled@example.org'],[profile,'balance',-100],[profile,'livemode',true],
+      [tariff,'unit_amount',2000],[tariff,'active',false],[tariff.recurring,'interval','year'],
+      [history,'data',[{status:'canceled'}]],[history,'has_more',true]
+    ]){
+      const saved=object[key]
+      object[key]=value
+      assert.equal((await start(qa)).status(),503)
+      object[key]=saved
+      assert.equal(created,0)
+      assert.equal((await snapshot()).plan,'free')
+    }
     await pay.route('https://checkout.stripe.com/**',r=>r.fulfill({status:200,body:'sandbox boundary'}))
     await pay.goto(origin+'/settings/billing')
     await pay.getByTestId('stripe-sandbox').click()

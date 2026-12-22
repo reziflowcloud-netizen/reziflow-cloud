@@ -31,14 +31,18 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
   check(offers.every(o=>/^price_[A-Za-z0-9]+$/.test(o.price) && Number.isSafeInteger(o.grosz) && o.grosz>0))
   check(offers.length>0 && new Set(offers.map(o=>o.price)).size===offers.length)
 
-  async function stripe(path:string, body?:URLSearchParams) {
+  async function request(path:string, body?:URLSearchParams) {
     const headers:Record<string,string> = {Authorization:'Bearer '+config.apiKey,'Stripe-Version':version}
     if (body) headers['Idempotency-Key'] = createHash('sha256').update('checkout-v1:'+config.reference).digest('hex')
     const response = await transport('https://api.stripe.com/v1/'+path,{
       method:body?'POST':'GET',headers,body,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)
     })
     check(response.ok)
-    const result = await response.json()
+    return response.json()
+  }
+
+  async function stripe(path:string, body?:URLSearchParams) {
+    const result = await request(path,body)
     check(result.livemode===false)
     return result
   }
@@ -52,6 +56,24 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
     check(user && user.role==='admin' && !user.restrictedAccess && user.sessionVersion===actor.sessionVersion)
     const org=user.organization
     check(org && org.status==='active' && org.plan==='free' && org.billingProvider==='manual' && !org.billingCustomerId && !org.billingSubscriptionId && !org.currentPeriodEndsAt)
+    if(bound){
+      // Check the sandbox before creating Checkout. Stripe list envelopes have no livemode.
+      const [price,customer,history]=await Promise.all([
+        stripe('prices/'+offer.price),
+        stripe('customers/'+bound.customer),
+        request('subscriptions?customer='+bound.customer+'&status=all&limit=1')
+      ])
+      check(price.object==='price' && price.id===offer.price && price.active===true &&
+        price.type==='recurring' && price.billing_scheme==='per_unit' && !price.transform_quantity &&
+        price.currency==='pln' && price.unit_amount===offer.grosz &&
+        price.recurring?.interval==='month' && price.recurring.interval_count===1 &&
+        price.recurring.usage_type==='licensed')
+      check(customer.object==='customer' && customer.id===bound.customer && !customer.deleted &&
+        customer.balance===0 && (customer.email===null ||
+          (typeof customer.email==='string' && /^[a-z0-9._+-]+@example\.test$/i.test(customer.email))))
+      check(history.object==='list' && history.url==='/v1/subscriptions' &&
+        Array.isArray(history.data) && history.data.length===0 && history.has_more===false)
+    }
     const back = config.origin+'/settings/billing'
     const form = new URLSearchParams({
       mode:'subscription',client_reference_id:config.reference,
@@ -67,7 +89,8 @@ export function stripeSandbox(db: Database, config: Sandbox, transport: typeof f
       session.status==='open' && /^cs_test_[a-zA-Z0-9]+$/.test(session.id) &&
       url.origin==='https://checkout.stripe.com' && !url.username && !url.password)
     if(bound){
-      check(session.customer===bound.customer && (!bound.session || bound.session===session.id))
+      check(session.object==='checkout.session' && session.currency==='pln' &&
+        session.amount_total===offer.grosz && session.customer===bound.customer && (!bound.session || bound.session===session.id))
       await bound.onSession(session.id)
     }
     return url.href
