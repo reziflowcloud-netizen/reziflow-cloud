@@ -1,8 +1,10 @@
 # Issue57 - inactive standalone hosted TLS canary package
 
-Preparation only. No deployment, environment/credential installation, database
-request or provider call is performed by the packager or its tests. The CRM app
-and routes are not bundled. Runtime access needs a separate reviewed window.
+The packager/tests perform no deployment, environment installation, database
+request or provider call. The CRM app/routes are not bundled. A separately
+owner-authorized H1 window subsequently passed and was cleaned up; see
+[actual hosted evidence and limits](issue57-hosted-tls-validation-20261222.md)
+and [sanitized receipt](evidence/issue57-h1-hosted-tls-20261222.json).
 
 Run after npm ci and prisma generate from an exact reviewed clean source:
 `node scripts/security/build-hosted-tls-canary.mjs hosted-tls-canary-<unique-name>`.
@@ -42,5 +44,7 @@ reviewed deployment request; the offline bundle itself cannot prove that masking
 Three local packaging/refusal checks PASS, including traced-file byte hashes,
 output overwrite refusal, forbidden file/path checks, single-function/fallback
 configuration, packaged Prisma version and production-disabled HTTP behavior.
-No successful hosted runtime/TLS result is implied. Linux exact-head CI plus
-protected hosted validation and shutdown are separate gates.
+Packaging alone implies no hosted runtime/TLS result. Dedicated Draft60 exact
+0a42d49ebe94f51744a40bd2787e5fc86f957dac passed18 Linux checks and the separate
+actual H1/teardown. That branch must NEVER merge into main; its branch-local
+custom build replaces CRM output with the single diagnostic function.

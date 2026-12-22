@@ -1,9 +1,43 @@
 # Issue57 - isolated hosted validation and redacted client diff
 
-Preparation only. No endpoint, deployment, environment edit or credential
-installation has occurred. MCP remains OFF and the CRM reader remains NOLOGIN.
+H1 executed with explicit owner authorization on 2026-12-22; actual hosted TLS
+and teardown PASS. MCP remains OFF and the CRM reader remains NOLOGIN.
 The inactive probe factory is scripts/security/hosted-tls-readiness.mjs; importing
 it neither mounts a route nor reads an environment variable or contacts a DB.
+
+## Executed H1 and cleanup
+
+Exactly one protected Preview was built from Draft60
+0a42d49ebe94f51744a40bd2787e5fc86f957dac; its [18-check Linux CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51112516524)
+and actual provider Git build receipt matched that revision. Existing project
+settings/protections were retained; no additional project or subscription.
+Eighteen temporary Sensitive entries targeted only the dedicated Preview branch,
+including nine neutral masks for inherited settings. The only reachable database
+credential was the existing private runtime; DIRECT_URL was unreachable dummy
+configuration. No owner, publisher or CRM credential was installed.
+
+At17:07:21Z actual Prisma5.22 returned HOSTED_TLS_METADATA_PASS: pinned CA at
+/var/task/certs/supabase-prod-ca-2021.pem, strict options, private role/physical
+binding and backend TLS true for cold/warm/disconnect-reconnect checks3/3.
+Reads were bounded own-connection metadata only. Unauthenticated platform access
+redirected302; wrong bearer refused401; authorized metadata response200.
+The probe emitted no application logs; a deployment-scoped runtime-log lookup
+returned none. This is intentionally not a server-log business-event receipt.
+
+The deployment-only share link had a bounded TTL and was revoked without
+regeneration. Preview deletion was visibly confirmed; its lookup and old
+authorized endpoint both return404/DEPLOYMENT_NOT_FOUND. All18 branch entries
+were removed, branch count0, original33 IDs/scopes/types unchanged. Teardown
+verified17:12:15Z, well before the configured17:51:57Z expiry and60-minute cap.
+Ephemeral bearer/access-cookie memory was discarded. Provider deletion has a
+one-day recovery period; this does not assert physical erasure of retained
+snapshots. Established private role credentials were not rotated or reinstalled.
+
+Production remained READY at e1d5406fa388dfe35dba02bdfa94ad2962baa7b9,
+public login200; no Production environment, aliases, deployment, database, roles,
+SSL or installed Runner change. Stripe calls0. [Sanitized receipt](evidence/issue57-h1-hosted-tls-20261222.json).
+H1 attests only this standalone artifact/private connection. It does not attest
+the deployed CRM Sensitive values, Next function layout or CRM Pooler backend leg.
 
 ## Current protected configuration classification
 
@@ -22,7 +56,8 @@ never prints a URL. Its private receipt contains redacted changes only.
 | pgbouncer | absent -> true | do not add |
 | host/credentials/database/limits | preserve | preserve |
 
-The Linux path remains PROPOSED, not attested. Direct operator/libpq clients do
+The Linux path is attested for the H1 standalone artifact only; its use in the
+currently deployed CRM remains PROPOSED. Direct operator/libpq clients do
 not use the Prisma URL plan: retain verify-full plus their approved CA. Installed
 Runner's formatter/profile must be updated separately using the reviewed candidate,
 not by editing its current raw URLs or borrowing Vercel credentials.
@@ -82,7 +117,7 @@ Six synthetic unit/refusal tests exercise this factory with an injected metadata
 client. They are NOT hosted, Prisma-engine or Production proof. Existing accepted
 actual Prisma correct/wrong CA, hostname and downgrade controls remain separate.
 
-## Proposed H1 validation window, separate authorization required
+## H1 procedure used under the owner's separate authorization
 
 1. Use the existing LegalHub Vercel project only, one protected non-Production
    deployment for at most60 minutes. Do not create a project/subscription, change
@@ -98,7 +133,8 @@ actual Prisma correct/wrong CA, hostname and downgrade controls remain separate.
    already provisioned PRIVATE runtime credential with connection_limit1 and
    bounded timeouts, and mask all inherited real credentials. DIRECT_URL remains
    a dummy unreachable value. No publisher/CRM/owner credential and no fallback.
-   This temporary branch-scoped installation itself is NOT authorized by this document.
+   This document alone never authorizes a branch-scoped installation; the owner
+   explicitly authorized the one completed H1 window separately.
 4. Invoke once through the protected deployment. Compare the returned source
    revision, actual absolute CA location and sanitized cold/warm/reconnect result
    with the private operator record. Check safe platform logs and no outbound
@@ -112,9 +148,9 @@ The standalone adapter and offline packager are now prepared and reviewed:
 see issue57-hosted-canary-package-20261222.md. Exact-head Linux CI generates the
 single-function artifact and source/file receipt. Windows output is not marked
 Linux-ready. The resulting Linux artifact and deployment-only configuration must
-be compared before requesting H1 launch. No hosted PASS is claimed.
-An H1 private-store PASS would establish that artifact's runtime trust/path only;
-it would NOT attest current Production Sensitive values, every CRM function or
+be compared before any later separately authorized launch. The completed H1
+private-store PASS establishes that artifact's runtime trust/path only;
+it does NOT attest current Production Sensitive values, every CRM function or
 the CRM Pooler backend leg. Those require the separate reviewed client release
 and Enforcement windows in issue57-tls-gate-20261222.md. Do not turn H1 into a
 public general-purpose DB diagnostic endpoint.
@@ -137,5 +173,6 @@ The owner's answer was uncertain; external-client closure is NOT confirmed.
 Do not treat another project as independent from the CRM DB solely by its name.
 
 No Stripe request/payment, historical data audit, Production write, role/grant,
-SSL setting, installed Runner, Vercel environment or deployment change in this
-continuation. Earlier authorized narrow MCP identity changes remain recorded.
+SSL setting or installed Runner change in this continuation. The one authorized
+Preview and temporary branch environment entries were created and removed as
+recorded above. Earlier authorized narrow MCP identity changes remain recorded.

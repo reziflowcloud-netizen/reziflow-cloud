@@ -1,5 +1,23 @@
 # LegalHub CRM Handoff
 
+## Issue57 H1 actual hosted TLS and cleanup - 2026-12-22
+
+Owner-authorized single protected Preview PASS at exact Draft60 source
+0a42d49ebe94f51744a40bd2787e5fc86f957dac; [Linux18 checks](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51112516524) PASS.
+Actual Prisma5.22 pinned CA at /var/task/certs/supabase-prod-ca-2021.pem, strict
+options, private role/binding and backend TLS, cold/warm/reconnect3/3; wrong
+bearer401, authorized200. Own metadata only, no CRM data. Endpoint deleted/access
+link revoked; old authorized URL404, all18 temporary branch entries removed,
+original33 IDs/scopes/types unchanged. Teardown17:12Z within the allowed60 minutes.
+[Sanitized evidence](docs/evidence/issue57-h1-hosted-tls-20261222.json) and
+[full hosted result/limits](docs/issue57-hosted-tls-validation-20261222.md).
+Production READY remains e1d5406fa388dfe35dba02bdfa94ad2962baa7b9, login200.
+SSL/Production/installed Runner unchanged; MCP OFF/reader NOLOGIN; Stripe calls0.
+Issue57 remains open: deployed CRM Sensitive/CA attestation, external-client
+closure and separate Runner/client/Enforcement windows still required. Older
+preparation-only statements below describe the state before this completed H1.
+
+
 ## Issue57 SSL preparation continuation - 2026-12-22
 
 [Canonical updated report](docs/issue57-local-progress-20261222.md). Coordinator/PR59 reconciled: current59 c01f536bd8e1de0ddb9a6bfd6af18dadc5aebb62,119handlers/116shared-Prisma CA traces, five Linux/regression jobs PASS. MCP reference54 03e2f5cb5db17d446003cf82643a149eaaadba5c, all five workflows PASS. Minimal reader-only Runner candidate/profile prepared; local reader18/18, structure129/129 and transport39/39 checks PASS, not installed. Inactive standalone hosted canary, safe packaging and redacted TLS diff prepared; no endpoint/deployment/credential installation. Preview inherits nine real environment entries, which must be neutralized. Owner external-client inventory uncertain; momentary aggregate is not closure. SSL NO-GO pending actual hosted/deployed attestation, client closure and separate Runner/client/Enforcement windows. Main/Production remain #56; MCP OFF/reader NOLOGIN. Stripe not rerun. [Hosted plan](docs/issue57-hosted-tls-validation-20261222.md), [Runner](docs/issue57-runner-client-readiness-20261222.md). Earlier sections are historical.

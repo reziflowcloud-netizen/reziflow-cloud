@@ -127,9 +127,9 @@ structure, transport and lock guards are reused; no Production preflight.
 
 Local final candidate checks PASS: reader-only PostgreSQL18.6 suite18/18 with
 verified cleanup; existing actual structure/dump/restore suite129/129 with
-verified cleanup; targeted Prisma transport/diagnostic suite39/39. No new network
-endpoint or Production profile used. Other-minor CI results remain pending until
-the parent reviews and publishes the candidate. This candidate does not implement
+verified cleanup; targeted Prisma transport/diagnostic suite39/39. No Production
+profile used. All four native-version and five cross-version jobs subsequently
+passed in the final operator CI recorded below. This candidate does not implement
 a general runtime-role/outbox cutover; those remain separately reviewed work.
 
 Continuation verification: all four native-version structure jobs and five
@@ -142,6 +142,12 @@ the pending local test. No checksum/ledger/restore/lock guard source was changed
 Full local Runner and full synthetic preflight both PASS on PostgreSQL18.6 with
 exit0 and successful cleanup. Final exact-head CI remains authoritative; failures
 at superseded fixture revisions are not a claim of Production DDL failure.
+
+Final tested operator code is00aaf1e0ee39d555e95c51d80c868601288e3c58;
+[full PostgreSQL/Runner CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51113089117)
+PASS, including all10 jobs and normal cleanup. H1 separately proved the standalone
+Vercel private runtime CA/strict-TLS/cold-warm-reconnect path and was removed;
+this is not installed Runner or deployed CRM proof.
 
 Remaining gates: review the final exact operator commit and CI, protected-profile
 review and explicitly authorized package installation, current live Runner

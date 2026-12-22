@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "event": "H1_HOSTED_TLS_AND_TEARDOWN_PASS",
+  "sourceRevision": "0a42d49ebe94f51744a40bd2787e5fc86f957dac",
+  "sourcePullRequest": 60,
+  "sourceCiRun": 51112516524,
+  "sourceCiChecks": 18,
+  "verifiedUtc": "2026-12-22T17:07:21.064Z",
+  "configuredExpiryUtc": "2026-12-22T17:51:57.9948259Z",
+  "scope": "one protected Preview, existing private runtime, own metadata only",
+  "requests": {
+    "withoutDeploymentAccessStatus": 302,
+    "wrongBearerStatus": 401,
+    "authorizedStatus": 200
+  },
+  "runtime": {
+    "event": "HOSTED_TLS_METADATA_PASS",
+    "prismaVersion": "5.22.0",
+    "runtimeCaPath": "/var/task/certs/supabase-prod-ca-2021.pem",
+    "caFingerprintVerified": true,
+    "strictClientOptions": true,
+    "readOnly": true,
+    "privateRoleAndBindingVerified": true,
+    "backendTls": true,
+    "coldWarmReconnectChecks": 3,
+    "crmDataRead": false,
+    "configurationChanged": false,
+    "productionAttested": false
+  },
+  "teardown": {
+    "verifiedUtc": "2026-12-22T17:12:15.533Z",
+    "deploymentDeleted": true,
+    "deploymentLookupStatus": 404,
+    "oldAuthorizedEndpointStatus": 404,
+    "deploymentNotFound": true,
+    "shareLinkRevokedWithoutRegeneration": true,
+    "temporaryBranchEnvironmentEntriesRemoved": 18,
+    "remainingBranchEnvironmentEntries": 0,
+    "baselineEnvironmentEntries": 33,
+    "baselineEnvironmentIdsScopesTypesUnchanged": true,
+    "ephemeralBearerDiscarded": true,
+    "providerSoftDeleteRecoveryDays": 1
+  },
+  "production": {
+    "revision": "e1d5406fa388dfe35dba02bdfa94ad2962baa7b9",
+    "state": "READY",
+    "loginStatus": 200,
+    "changed": false,
+    "sslEnforcementChanged": false,
+    "rolesOrGrantsChanged": false,
+    "mcpEnabled": false
+  },
+  "stripeCalls": 0,
+  "limits": [
+    "Operator-observed hosted private metadata result; not current CRM deployed Sensitive configuration attestation",
+    "No repeated vendor trial, historical data audit or Stripe request",
+    "Application logs intentionally empty; no token, body or raw query logging",
+    "Deleted deployment remains recoverable under provider retention; not a claim of physical erasure"
+  ]
+}

@@ -12,6 +12,7 @@ this document. Existing staged single-pilot release approval remains conditional
 | CRM Session5432 | PASS | false | Dashboard-confirmed prospective Session route, no profile replacement |
 | Private runtime Session5432 | PASS | true | Actual independent Prisma5.22 LOGIN and narrow rights |
 | Private runtime Transaction6543 | PASS | true | Actual independent Prisma5.22 LOGIN, pgbouncer=true |
+| H1 standalone Vercel private runtime | PASS | true | Exact Draft60 artifact, actual CA path and cold/warm/reconnect3/3; endpoint deleted |
 | Private publisher Session5432 | PASS | true | Actual independent Prisma5.22 LOGIN, existing one-connection limit |
 | Deployed CRM Vercel clients | NOT ATTESTED | NOT ATTESTED | Sensitive metadata is not the deployed value |
 
@@ -44,8 +45,9 @@ For locked Prisma5.22 Rust connections, preserve the approved host, credentials,
 database and unrelated settings, adding explicit `sslmode=require`,
 `sslaccept=strict` and URL-encoded `sslcert` for the verified packaged CA path.
 Existing public CA artifact is certs/supabase-prod-ca-2021.pem. Proposed Vercel
-path /var/task/certs/supabase-prod-ca-2021.pem is a candidate, not an attested path;
-confirm actual Linux runtime packaging before installation. Do not insert libpq
+path /var/task/certs/supabase-prod-ca-2021.pem passed the standalone H1 runtime;
+the actual deployed CRM function layout/options remain unattested. Confirm that
+specific Linux CRM packaging before installation. Do not insert libpq
 verify-full/sslrootcert parameters into a Prisma URL. Operator libpq retains
 verify-full with the approved CA. Do not weaken trust or change endpoints.
 
@@ -57,7 +59,8 @@ rerun only if the driver/trust artifact/configuration changes.
 
 ## Sequential windows and rollback decisions
 
-1. Finish inventory and an approved isolated hosted runtime check. Prepare a
+1. Isolated H1 hosted check and teardown PASS; reuse that evidence. Finish actual
+   deployed-client and external-client inventory. Prepare a
    redacted exact client diff, previous deployment/environment revision and CA
    artifact reference. Unknown clients, unknown CA path or unreviewed Sensitive
    values mean STOP. This prerequisite is not yet complete.
