@@ -1,3 +1,5 @@
+import { isSharedDemo } from './sharedDemo.ts'
+import { CONFERENCE_DEMO_SESSION_MODE } from './conferenceDemo.ts'
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 
 function jwtSecret() {
@@ -17,6 +19,9 @@ export async function signToken(payload: Record<string, unknown>, expiresIn: str
 export async function verifyToken(token: string): Promise<JWTPayload | null> {
   try {
     const { payload } = await jwtVerify(token, jwtSecret())
+    // Reject sessions issued before the account became a password demo.
+    if (isSharedDemo({id:payload.id, organizationId:payload.organizationId}) && (payload.sharedDemo !== true ||
+        payload.sessionMode !== CONFERENCE_DEMO_SESSION_MODE || payload.role !== 'employee')) return null
     return payload
   } catch {
     return null

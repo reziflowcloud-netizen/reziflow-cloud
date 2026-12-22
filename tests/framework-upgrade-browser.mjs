@@ -1,10 +1,11 @@
 import {checkManualBilling} from './manual-billing-synthetic.mjs'
 import {createServer,createConnection} from 'node:net'
 import assert from 'node:assert/strict'
-import {randomUUID,randomBytes} from 'node:crypto'
+import {randomUUID,randomBytes,createHash} from 'node:crypto'
 import {spawn} from 'node:child_process'
 import {PrismaClient} from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import {SignJWT} from 'jose'
 import {chromium} from 'playwright'
 
 const target=new URL(process.env.LEAD_ASSIGNMENT_QA_URL||'about:blank')
@@ -172,6 +173,8 @@ try{
   orgs.push(a.id,b.id)
   const password=randomBytes(24).toString('base64url'),owner=await db.user.create({data:{organizationId:a.id,name:'Synthetic owner',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10),role:'owner'}})
   const foreign=await db.client.create({data:{organizationId:b.id,firstName:'Synthetic',lastName:'Foreign'}})
+  const guest=await db.user.create({data:{organizationId:a.id,name:'Shared demonstration',email:randomUUID()+'@example.test',password:owner.password,role:'admin'}})
+  env.SHARED_DEMO_BINDING=a.id+':'+guest.id
   env.DATABASE_URL=await timing.start()
   server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3119'],{env,stdio:'ignore',windowsHide:true})
   let ready=false
@@ -190,6 +193,52 @@ try{
   const cookies=await context.cookies(),cookie=cookies.find(x=>x.name==='auth-token')
   assert.ok(cookie?.httpOnly);assert.ok(cookie?.secure);assert.equal(cookie.sameSite,'Lax')
   const local=await db.client.create({data:{organizationId:a.id,firstName:'Synthetic',lastName:'Local'}})
+  const demo=await browser.newContext()
+  try {
+    const headers={Origin:origin}
+    const api=demo.request
+    const before=await db.user.findUniqueOrThrow({where:{id:guest.id}})
+    const previous=await new SignJWT({id:guest.id,organizationId:a.id,role:'admin',sessionVersion:guest.sessionVersion})
+      .setProtectedHeader({alg:'HS256'}).setExpirationTime('1h').sign(new TextEncoder().encode(env.JWT_SECRET))
+    assert.equal((await api.get(origin+'/api/auth/me',{headers:{cookie:'auth-token='+previous}})).status(),401)
+    const login=()=>api.post(origin+'/api/auth/login',{headers,data:{email:guest.email,password}})
+    assert.equal((await login()).status(),200)
+    const who=await (await api.get(origin+'/api/auth/me')).json()
+    assert.equal(who.id,guest.id)
+    assert.equal(who.isConferenceDemo,true)
+    assert.equal(who.role,'employee')
+    assert.equal(who.canManageAll,false)
+    const visitor=await demo.newPage()
+    for(const width of [1440,390]){
+      await visitor.setViewportSize({width,height:844})
+      await visitor.goto(origin+'/clients')
+      await visitor.getByText('Synthetic Local',{exact:true}).filter({visible:true}).first().waitFor({timeout:12000})
+      assert.equal(new URL(visitor.url()).pathname,'/clients')
+      assert.equal(await visitor.getByText('Synthetic Foreign').count(),0)
+      assert.ok(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    }
+    await visitor.close()
+    for(const path of ['/leads','/cases','/clients']) assert.equal((await api.get(origin+'/api'+path)).status(),200)
+    assert.equal((await api.get(origin+'/api/billing')).status(),403)
+    assert.equal((await api.get(origin+'/settings/users',{maxRedirects:0})).status(),307)
+    for(const id of [owner.id,guest.id]){
+      assert.equal((await api.patch(origin+'/api/users/'+id,{headers,data:{name:'Forbidden'}})).status(),403)
+    }
+    assert.equal((await api.post(origin+'/api/users',{headers,data:{}})).status(),403)
+    assert.equal((await api.post(origin+'/api/auth/forgot-password',{headers,data:{email:guest.email}})).status(),200)
+    assert.equal(await db.passwordResetToken.count({where:{userId:guest.id}}),0)
+    const token=randomBytes(32).toString('hex')
+    await db.passwordResetToken.create({data:{userId:guest.id,tokenHash:createHash('sha256').update(token).digest('hex'),expiresAt:new Date(Date.now()+900000)}})
+    assert.equal((await api.post(origin+'/api/auth/reset-password',{headers,data:{token,password:randomUUID()}})).status(),400)
+    assert.equal((await login()).status(),200)
+    assert.deepEqual(await db.user.findUniqueOrThrow({where:{id:guest.id}}),before)
+    assert.equal((await db.user.findUniqueOrThrow({where:{id:owner.id}})).name,owner.name)
+    console.log('SHARED_DEMO_PASS login, CRM lists, privileges, reset blocked, password and identity unchanged')
+  } finally {
+    await demo.close()
+    await db.passwordResetToken.deleteMany({where:{userId:guest.id}})
+    await db.user.delete({where:{id:guest.id}})
+  }
   for (const width of [1440, 390, 360]) {
     await page.setViewportSize({width, height: 844})
     for (const path of ['/leads','/clients','/cases','/tasks','/settings/users']) {

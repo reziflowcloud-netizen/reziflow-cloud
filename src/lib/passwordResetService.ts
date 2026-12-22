@@ -1,3 +1,4 @@
+import { isSharedDemo } from './sharedDemo.ts'
 import bcrypt from 'bcryptjs'
 import { prisma } from './prisma.ts'
 import { normalizeEmail } from './identity.ts'
@@ -93,7 +94,7 @@ export function createPasswordResetService(overrides: Partial<ResetDependencies>
         where: { email },
         select: { id: true, email: true, organizationId: true },
       })
-      if (!user) return FORGOT_PASSWORD_PUBLIC_RESULT
+      if (!user || isSharedDemo(user)) return FORGOT_PASSWORD_PUBLIC_RESULT
 
       const rawToken = deps.createToken()
       const tokenHash = hashPasswordResetToken(rawToken)
@@ -137,7 +138,7 @@ export function createPasswordResetService(overrides: Partial<ResetDependencies>
           where: { tokenHash },
           include: { user: { select: { id: true, organizationId: true } } },
         })
-        if (!token?.user || !isResetTokenUsable(token, now)) return null
+        if (!token?.user || isSharedDemo(token.user) || !isResetTokenUsable(token, now)) return null
 
         const claimed = await tx.passwordResetToken.updateMany({
           where: { id: token.id, usedAt: null, expiresAt: { gt: now } },
