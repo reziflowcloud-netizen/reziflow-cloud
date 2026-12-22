@@ -1,10 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
+  "buildCommand": "npx prisma generate && node scripts/security/stage-hosted-tls-canary.mjs",
   "regions": [
     "dub1"
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/issue57-tls-canary-20261222": false,
       "codex/shared-demo-guard-20261222": false,
       "codex/crm-performance-rc-20261221": false,
       "codex/isolated-response-timing-20261221": false,
