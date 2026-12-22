@@ -1,5 +1,5 @@
 import { isSharedDemo } from '@/lib/sharedDemo'
-import { CONFERENCE_DEMO_SESSION_MODE, CONFERENCE_DEMO_SESSION_SECONDS } from '@/lib/conferenceDemo'
+import { CONFERENCE_DEMO_SESSION_MODE, CONFERENCE_DEMO_SESSION_SECONDS, CONFERENCE_DEMO_SESSION_EXPIRES_IN } from '@/lib/conferenceDemo'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
       trialEndsAt: organization?.trialEndsAt ? organization.trialEndsAt.toISOString() : null,
       currentPeriodEndsAt: (organization as any)?.currentPeriodEndsAt ? (organization as any).currentPeriodEndsAt.toISOString() : null,
       sessionVersion: user.sessionVersion,
-    }, ttl)
+    }, shared ? CONFERENCE_DEMO_SESSION_EXPIRES_IN : '7d')
 
     const cookieStore = await cookies()
     cookieStore.set('auth-token', token, {
