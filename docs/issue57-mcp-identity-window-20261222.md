@@ -1,4 +1,4 @@
-# Issue57 - authorized narrow MCP identity window; execution pending gates
+# Issue57 - authorized narrow MCP identity window; partial preparation executed
 
 Owner has now explicitly authorized this concrete narrow preparation boundary. Existing
 owner approval for staged Analytics/MCP releases to one synthetic pilot remains
@@ -7,7 +7,8 @@ changes. No additional approval for the same staged release is requested here.
 
 ## Exact reviewed sources
 
-Use only these files from #54 exact70ccd44ee38632b0151d5e38ca778385f8ddf3bb:
+The applied SQL profiles were reviewed at #54 exact70ccd44ee38632b0151d5e38ca778385f8ddf3bb
+and remain byte-identical in corrected reference68fd63e2ee09aa7b09a1eeb6257f35b902631846:
 
 - scripts/security/mcp-crm-reader.sql
 - scripts/security/crm-analytics-reader-rls-profile.sql
@@ -17,7 +18,7 @@ Use only these files from #54 exact70ccd44ee38632b0151d5e38ca778385f8ddf3bb:
 Existing candidate CI validates actual restricted-role behavior. Do not copy the
 whole integrated stack into Production or replace it with an owner connection.
 
-## Bounded proposed operation
+## Reviewed operation boundary
 
 After confirmed off-machine key/pin recovery, independently verified pilot
 identity and recoverable provider backups:
@@ -59,11 +60,42 @@ pilot and personal unrestricted admin, both actual providers, independent
 results/asOf/receipt/isolation/revocation. Never infer the pilot from the first
 admin or reconnect without valid consent. No publication or other organizations.
 
-## Owner decision recorded; prerequisites remain
+## Actual reconciled execution
 
-Owner authorized only the narrow identity/grant preparation above and selected
-their existing private cloud drive for an encrypted archive. Three pending service
-credentials are sealed locally. Actual export/external readback, portable restore,
-custody and independent pin records must pass before applying the operation.
-No new paid service; no passwords/keys in chat. A local DPAPI backup alone cannot
-satisfy host-loss recovery.
+Owner authorized this narrow identity/grant preparation. Encrypted cloud export,
+actual downloaded-copy comparison, source-free fresh protected restore and owner
+custody confirmations PASS before execution. Independently resolved pilot/admin/
+excluded shared-login bindings are protected; no first-admin inference.
+
+- Private transaction committed: only the two prepared service roles enabled
+  LOGIN with their previously archived independent credentials. Eight empty
+  FORCE-RLS tables/eleven policies, grants, ownership/membership and connection
+  limits preserved. Real libpq LOGIN checks PASS. Actual Prisma5.22 runtime
+  Session5432/Transaction6543 and publisher Session5432 checks PASS, strict client
+  and backend TLS, current_user=session_user, narrow rights. The publisher
+  cross-mode probe refused P2037 under the unchanged one-connection limit;
+  supported publisher use remains one manually controlled Session connection.
+- First CRM transaction refused SQLSTATE42809 in a sequence privilege guard;
+  rollback verified reader0/policies0. Do not retry the whole identity window or
+  reapply private passwords. Protected attempt markers and results retained.
+- Corrected CASE guard prevents calling the sequence-only function on other
+  relation kinds regardless of plan order. Reference68fd regression tests both
+  scan configurations and refuses explicitly granted sequence USAGE; all five
+  exact-head workflows PASS.
+- Separately reconciled CRM-only transaction committed: reader NOLOGIN,
+  NOINHERIT/no admin flags/memberships, 31 SELECT columns on seven tables and seven
+  exact reviewed reader policies. No writes or sequence privileges. Reader
+  password is NOT installed. No claim that CRM PUBLIC database TEMP was revoked.
+- Actual standard CRM Transaction6543 and Session5432 have strict client TLS but
+  backend TLS false. Retain reader NOLOGIN and MCP OFF until the separate TLS gate
+  is resolved. No unapproved Direct/alternate-host fallback.
+
+Existing CRM application identity/grants, history, outbox, installed Maintenance
+Runner, Vercel environment, deployment, migrations and SSL Enforcement unchanged.
+This is an authorized Production database metadata change, not a claim that all
+Production state was untouched. No real records loaded into the private store.
+
+See [current capability receipt](evidence/issue57-mcp-readiness-20261222.json) and
+[TLS gate](issue57-tls-gate-20261222.md). No new paid service; no passwords/keys in
+chat or public evidence. Future disclosure pins/release/manifest custody is still
+pending; the current archive cannot cover records that do not yet exist.

@@ -15,15 +15,19 @@ company, user, customer, order, key, grant and filesystem identifiers are exclud
   Exact CI: [Analytics](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51048005037),
   [framework](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51048004978),
   [release](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51048005053): PASS.
-- #54 integrated REFERENCE ONLY: 70ccd44ee38632b0151d5e38ca778385f8ddf3bb.
-  All five exact-head workflows PASS, including
-  [MCP](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51048011635).
+- #54 integrated REFERENCE ONLY: 68fd63e2ee09aa7b09a1eeb6257f35b902631846.
+  All five exact-head workflows PASS:
+  [MCP](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077759720),
+  [Analytics](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077762472),
+  [framework/browser](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077760308),
+  [notifications](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077759681),
+  [release](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51077759640).
   Retains released main and corrected dependency pin. Do not merge this combined
   stack or obsolete dependency PRs.
 - #53 Stripe: de3adce37acb7e39aaedbaf3b56346e44bc9d445.
   [Framework](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51051195934)
   and [release](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51051195930): PASS.
-- Two isolated new local worktrees; credentials/data not shared between tracks.
+- Separate local worktrees; credentials/data not shared between tracks.
   Local operator branches explicitly excluded from automatic Vercel deployments.
 
 ## A - Analytics / MCP: BLOCKED, no deployed or connected claim
@@ -38,18 +42,29 @@ closed ACL, encrypted backup/sign/recovery checks; exact candidate CI; strict TL
 rehearsal evidence reused. An actual provider physical recovery point AFTER
 bootstrap is present at 2026-12-22T04:17:03Z. No repeat restore or historical audit.
 
-Actual missing capabilities:
+Actual current capabilities and remaining gates:
 
-1. Dedicated CRM analytics reader does not exist in the actual project's role
-   inventory. No owner/admin connection may substitute for it.
-2. Prepared private runtime and publisher remain NOLOGIN. No active protected
-   service credentials or server key/manifest installation was verified.
-3. Off-machine key/disclosure-pin custody and recovery are NOT VERIFIED. Local
-   same-profile DPAPI recovery is not machine-loss recovery.
-4. Independent protected manifest input and approved closed-month release/pin
-   comparison are not ready. Pilot preflight NOT RUN; do not manufacture expected
-   values from the candidate. Live ingress, provider consent/settings and actual
-   tool/revocation receipts remain NOT VERIFIED.
+1. Owner-only encrypted cloud backup/download comparison/source-free restore PASS,
+   with custody and account recovery confirmed by the owner. No actual second-host
+   drill claimed. This generation covers existing keys, prepared service secrets
+   and the verified approval scope; future disclosure pins/manifest are absent.
+2. The two private service roles now have LOGIN. Actual libpq and Prisma5.22
+   independent logins, strict CA/hostname, backend TLS and narrow rights PASS.
+   Runtime Session5432 and Transaction6543 PASS; publisher Session5432 PASS.
+   The publisher cross-mode probe refused P2037 at its existing one-connection
+   limit; no limit/grant expansion. Publisher is not a web-runtime credential.
+3. CRM reader exists at the reviewed 31-column/seven-table/seven-policy envelope,
+   but remains NOLOGIN without an installed password. Both standard CRM Pooler
+   modes have strict client TLS but backend TLS false. Deployed Sensitive client
+   options/CA path remain unattested. No owner fallback or alternate host.
+4. Independent protected manifest and approved closed-month release/disclosure
+   pins are not ready. Pilot preflight NOT RUN; do not manufacture expected
+   values from the candidate. Live ingress, provider privacy/retention consent,
+   registration and actual current-pilot tool/revocation receipts NOT VERIFIED.
+
+[Sanitized capability receipt](evidence/issue57-mcp-readiness-20261222.json).
+[Executed narrow identity window](issue57-mcp-identity-window-20261222.md).
+[Concrete TLS gate and change-window sequence](issue57-tls-gate-20261222.md).
 
 Do not bypass these gates by deploying/enabling the provider stack, widening
 unrelated grants, changing CRM runtime roles, installing outbox changes or
@@ -68,14 +83,7 @@ The TEST Checkout was opened by the existing browser test; native window binding
 
 [Sanitized actual receipt](evidence/issue57-stripe-sandbox-20261222.json). Order/identity/credential data remain private. Interruption marker prohibits automatic repeat. Local Next, CLI listener and owned loopback PostgreSQL stopped; disposable database retained privately for reconciliation. Restricted TEST key retirement independently verified2026-12-22T13:18:43.2370010Z by a bounded read-only provider request refused with HTTP401. No further payment or subscription operation. No Live activity, Production deployment, new price/VAT or commercial billing changes.
 
-## Authorized continuation and remaining recovery gate
-
-Owner explicitly authorized the bounded MCP identity window. No repeated release
-approval is needed. Three independent new service credentials are prepared in a
-protected pending profile outside Git; no database identity/grant changes have
-executed. Apply remains conditional on verified external recovery and the other
-reviewed gates. Unrelated CRM roles, history, outbox, Runner and SSL remain outside
-this window.
+## Actual cloud recovery PASS
 
 Owner selected their existing private cloud drive for the encrypted archive.
 Destination account was verified in the browser; the available connector belongs
@@ -84,23 +92,60 @@ restricted; destination details are protected locally and omitted here.
 
 [Portable recovery procedure](mcp-portable-recovery.md): official pinned age1.4.0,
 no plaintext key/password file, no secret arguments or raw logs. Synthetic
-self-test and seven separate-process integration checks PASS locally, including
-source-free restore and overwrite/stale-source refusals. This is operator-tool
-evidence, not a real cloud backup or second-host recovery claim. The actual
-archive is waiting for the owner's hidden passphrase input; upload, download
-comparison, actual archive restore, paper custody and cloud-account recovery
-remain pending. Missing approval/manifest/pins will require a later archive
-generation; they are not fabricated from the candidate.
+self-test and ten separate-process integration checks PASS locally and in
+[Windows CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51072161548)
+at tool revision5a669d5353ccc43312cb6017cdabd8e9ef9d58e0. Tests cover source-free
+restore, overwrite/stale-source refusals, hidden-input minimum and retry behavior.
 
-No issue closure, merge/deployment, Production migration/role/grant/SSL change,
-new paid service, repeated vendor trial, payment replay or historical audit.
+Actual owner export PASS; only ciphertext uploaded. The actual cloud file was
+downloaded and compared byte-for-byte by length/hash (4328 bytes). Owner entered
+the same passphrase once privately; Verify matched the source, then Restore
+re-sealed into a fresh protected vault without using the original DPAPI source.
+Actual MCP_ACTUAL_CLOUD_RECOVERY_PASS receipt verified. Restored key, key-backup,
+prepared-service-secret and approval records present. Owner confirmed paper
+passphrase custody and cloud-account recovery without this computer. No plaintext
+or passphrase file uploaded; no database data in this archive. Actual different
+machine/user-profile drill was not performed. Independent future release/pin/
+manifest records need a new generation and downloaded-copy recovery before use.
 
-## Recovery input clarification
+## Executed identity window and discovered catalog defect
 
-Owner export refused before confirmation; no archive or receipt was created.
-The operator prompt previously hid password-validation errors behind a generic
-refusal. It now explains the unchanged 32-character minimum and mismatched
-confirmation in Russian, allows up to three hidden-input attempts, and never
-echoes the passphrase. Synthetic Windows regressions10/10 PASS locally, including
-short-input refusal, mismatch refusal and successful corrected input. Actual
-external backup and all deployment/connection claims remain pending.
+Only the expressly authorized MCP identities were changed. Two private role
+LOGINs committed and independently checked. The first CRM preparation transaction
+failed with SQLSTATE42809 in the catalog guard and rolled back completely:
+reader0/policies0 independently reconciled; private role success was not replayed.
+A separately recorded CRM-only continuation with the corrected guard installed
+the inert reader/policies. No CRM reader password installed; NOLOGIN retained.
+Existing CRM application grants, history/outbox, installed Runner, SSL settings,
+environment and application deployment are unchanged.
+
+PostgreSQL may evaluate a sequence-only privilege function before a WHERE kind
+filter. Reference #54 now guards the function itself with CASE. Isolated tests
+cover alternate catalog scan plans and explicitly refuse sequence USAGE; the
+change broadens no rights. Full local synthetic hosting/OAuth/real password-login
+suite PASS; TypeScript, full dummy-DB build and traced artifact exclusion PASS.
+Exact-head CI independently confirms those checks. These are SDK/synthetic
+regressions, not a repeated or newly successful real provider connection.
+Owned disposable PostgreSQL stopped and its evidence retained; no other processes
+or database instances changed. No historical audit repeated.
+
+## Next release sequence; no bypass of remaining gates
+
+1. Complete nonsecret deployed-client inventory and staged actual runtime CA/
+   pooling attestation; prepare the reviewed reversible client diff. Use the
+   separately approved TLS/client and SSL windows in the linked plan. Do not
+   enable SSL or install the reader login before those gates.
+2. After both-leg TLS/roles/recovery checks, prepare only the already approved
+   synthetic pilot's independently reviewed immutable closed-month release,
+   k=5/joint suppression, provider privacy/retention consent, registrations and
+   protected manifest. Keep refresh OFF. Archive and verify the resulting pins.
+3. Use existing staged approval: Analytics #55 first; verify READY deployment,
+   smoke and #56-compatible rollback. Extract/reduce MCP from the reference onto
+   ACTUAL released main, preserve Koa3.3.1/#56/Dublin/exclusions and rerun diff/CI.
+4. Deploy MCP OFF only after all applicable prerequisites. Test the one approved
+   pilot in both real providers, match independent aggregates/asOf and server
+   receipts, test isolation and revocation. No actual current-pilot PASS claimed.
+
+No issue closure, app merge/deployment, environment/Enforcement change, Production
+migration, unrelated role/grant change, new paid service, repeated accepted vendor
+trial, payment replay or historical audit. PR30 and unrelated backlog retained.
