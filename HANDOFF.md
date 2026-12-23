@@ -1,5 +1,13 @@
 # LegalHub CRM Handoff
 
+## Atomic deletion candidate on #62 — 2026-12-23
+
+Isolated Issue #57 follow-up to #36. Preserve the released demo and case status
+guards. Validate rollback of payments, comments and revisions plus queued files
+with tests/atomic-deletion.mjs. See docs/atomic-deletion-readiness-20261215.md
+for the original design and operational prerequisites. No live migration, worker,
+key provisioning, Runner update or role switch implied by this candidate.
+
 ## Case status filter candidate — 2026-12-23
 
 Existing case rows may store a default translation absent from the tenant's
