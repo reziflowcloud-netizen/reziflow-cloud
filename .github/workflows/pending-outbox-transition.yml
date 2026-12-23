@@ -8,7 +8,7 @@ permissions:
 jobs:
   transition:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

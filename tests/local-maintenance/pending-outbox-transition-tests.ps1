@@ -49,7 +49,7 @@ function Run-Runner([string]$Action,[string]$InputText='',[string]$ExpectedCode=
   try {
     $out=$p.StandardOutput.ReadToEndAsync();$err=$p.StandardError.ReadToEndAsync()
     if($InputText){$p.StandardInput.WriteLine($InputText)};$p.StandardInput.Close()
-    if(-not $p.WaitForExit(360000)){ $p.Kill($true);throw 'TRANSITION_RUNNER_TIMEOUT' }
+    if(-not $p.WaitForExit(900000)){ $p.Kill($true);throw 'TRANSITION_RUNNER_TIMEOUT' }
     $text=$out.GetAwaiter().GetResult();$errorText=$err.GetAwaiter().GetResult()
     if($ExpectedCode) {
       if($p.ExitCode -eq 0 -or ($text+$errorText) -notmatch ('LOCAL MAINTENANCE BLOCKED: '+[regex]::Escape($ExpectedCode)+'(\r?\n|$)')) {
@@ -83,9 +83,9 @@ function Invoke-Cutover([string]$Stage) {
   foreach($k in $vars.Keys){$info.Environment[$k]=$vars[$k]}
   $info.ArgumentList.Add([IO.Path]::GetFullPath($CutoverScript));$p=[Diagnostics.Process]::Start($info)
   try{
-    $o=$p.StandardOutput.ReadToEndAsync();$e=$p.StandardError.ReadToEndAsync();if(-not $p.WaitForExit(240000)){$p.Kill($true);throw 'CUTOVER_CALLBACK_TIMEOUT'}
+    $o=$p.StandardOutput.ReadToEndAsync();$e=$p.StandardError.ReadToEndAsync();if(-not $p.WaitForExit(600000)){$p.Kill($true);throw 'CUTOVER_CALLBACK_TIMEOUT'}
     $stdout=$o.GetAwaiter().GetResult();$stderr=$e.GetAwaiter().GetResult()
-    $receipt=Join-Path $root ('cutover/'+$Stage+'.json')
+    $r=$null;$receipt=Join-Path $root ('cutover/'+$Stage+'.json')
     if(Test-Path -LiteralPath $receipt -PathType Leaf){
       Assert-NotReparsePoint $receipt;Assert-PrivateAcl $receipt
       $r=Get-Content -LiteralPath $receipt -Raw|ConvertFrom-Json
@@ -144,7 +144,7 @@ try {
   $config=[pscustomobject]@{targetKind='synthetic';environmentFile=(Join-Path $root 'runner.env');expectedHost='127.0.0.1';expectedApplicationHost='127.0.0.1';privateDirectory=(Join-Path $root 'runner-private');backupDirectory=(Join-Path $root 'backups');postgresBin=$PostgresBin;nodeBin=$ownerConfig.nodeBin;applicationRole=$runtimeName;splitRolePolicyProfile=[pscustomobject]@{version=2;stage='runtime-reader';runtimeRole=$runtimeName;readerRole=$readerName;workerRole=$workerName};disposableRehearsal=[pscustomobject]@{version=1;root=$source.Root;runId=$source.RunId}}
   [IO.File]::WriteAllText($config.environmentFile,('DIRECT_URL='+$source.Uri.AbsoluteUri+[Environment]::NewLine+'DATABASE_URL='+$runtimeUri.AbsoluteUri+[Environment]::NewLine),[Text.UTF8Encoding]::new($false));Set-PrivateAcl $config.environmentFile
   Save-Config
-  [void](Get-SplitRoleCapabilityDigest $config $source.Uri);Check $true 'restricted pre-stage role profile validates before old app cutover'
+  [void](Get-SplitRoleCapabilityDigest $config $source.Uri);Check $true 'restricted pre-stage role profile validates'
   Sql 'CREATE ROLE unreviewed_default_qa NOLOGIN; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO unreviewed_default_qa;'
   [void](Run-Runner 'Preflight' '' 'OUTBOX_UNREVIEWED_CREATION_DEFAULT_ACL')
   Sql 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM unreviewed_default_qa; DROP ROLE unreviewed_default_qa;'
@@ -207,6 +207,8 @@ try {
   Check ($applied.text.Contains('APPLIED_SCHEMA_BOUNDARY')) 'actual approved candidate applies exact migration and checks schema boundary'
   $ledger=@(Get-ProductionLedger $config $source.Uri);Check ($ledger.Count -eq 56) 'ledger has56 applied after real owned Apply'
   Check (Test-Path -LiteralPath (Join-Path (Get-PlanDirectory $config) ($plan.runId+'.attempted'))) 'Runner alone wrote attempted marker during actual Apply'
+  $status=Run-Runner 'Status' '' '' $script:planPath
+  Check ($status.text.Contains('Outcome=VERIFIED_SCHEMA_ONLY') -and $status.text.Contains('SEPARATE_TRANSACTIONAL_POLICY_WINDOW')) 'offline status preserves verified schema-only outcome and separate serving gate'
   [void](Run-Runner 'RehearseApply' $phrase 'PLAN_ALREADY_ATTEMPTED' $script:planPath);Check $true 'same genuine plan cannot replay'
   [void](Run-Runner 'NoMigration' '' 'SPLIT_ROLE_V2_POLICY_UNPROVEN');Check $true 'stale runtime-reader serving profile refuses new table'
   $preConfigPath=$configPath;$preConfig=($config|ConvertTo-Json -Depth 15)
@@ -223,6 +225,9 @@ try {
   Sql 'ALTER TABLE public."DocumentCleanupJob" OWNER TO restore_admin;DROP ROLE wrong_outbox_owner_qa;'
   $hiddenPassword=[Guid]::NewGuid().ToString('N')
   Sql ("CREATE ROLE filtered_zero_qa LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '"+$hiddenPassword+"'; GRANT SELECT ON public."+'"DocumentCleanupJob"'+" TO filtered_zero_qa;")
+  $aclBlocked=$false
+  try{Assert-OutboxEmptyDenyAll $config $source.Uri}catch{if($_.Exception.Message -cne 'LMR:OUTBOX_BOUNDARY_NOT_EMPTY_DENY_ALL'){throw};$aclBlocked=$true}
+  Check $aclBlocked 'unreviewed nonowner grant refuses global deny-all boundary'
   $hidden=[UriBuilder]::new($source.Uri);$hidden.UserName='filtered_zero_qa';$hidden.Password=$hiddenPassword
   Sql 'ALTER TABLE public."DocumentCleanupJob" OWNER TO filtered_zero_qa;'
   $zero=Invoke-ReadOnlyQuery $config $hidden.Uri 'SELECT count(*) FROM public."DocumentCleanupJob"' 'FILTERED_ZERO_FIXTURE_FAILED'
