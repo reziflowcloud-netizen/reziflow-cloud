@@ -1,4 +1,24 @@
-# Issue57 actual Next rehearsal — prepared, not executed
+# Issue57 actual Next rehearsal — project created, app not executed
+
+## Current continuation
+
+The new isolated synthetic Free/Nano project in Ireland is now created and
+observed Healthy. Data API disabled and no repository connection were verified
+in its dashboard. Protected bootstrap and session password values match locally,
+but authentication is refused on the verified Session Pooler and same-project
+Direct path, retaining strict CA/hostname validation. No guessing or alternate
+project/credential substitution. [Sanitized bootstrap receipt](evidence/issue57-c1-synthetic-bootstrap-20261223.json).
+
+No migration, role/grant installation, fixture seed, Preview environment or
+deployment has been attempted. The endpoint lifetime has not started. Secure
+owner credential synchronization for this new test project is required before
+further connection attempts. The password never belongs in chat/Git/logs. Private
+setup and test harnesses are prepared; they check fixed project/source identity,
+logging policy and empty schema, separate bootstrap from restricted app secrets,
+and refuse administrative app roles and replay of ambiguous mutation attempts.
+The accepted Production-driver matrix and H1 were not repeated.
+
+Earlier form/not-created notes below describe preparation before project creation.
 
 Coordinator7984636065 accepts the completed installed-driver check and requests
 actual-Next candidate evidence for C1, not a cutover. No installation, H1,
@@ -33,7 +53,7 @@ pin its final exact source/build and explicitly enumerate every test-only delta.
 The actual shared application Prisma module is used by normal CRM login/read
 routes; no standalone H1 substitute and no public diagnostic route.
 
-Draft61 adapter sourcec3218065c9435a7a71ff1681518f30d2f2c22d13 contains eleven
+Draft61 adapter sourcec3218065c9435a7a71ff1681518f30d2f2c22d13 contains twelve
 explicit test-only deltas. [Adapter and server-only configuration contract](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/c3218065c9435a7a71ff1681518f30d2f2c22d13/docs/issue57-next-rehearsal-adapter-20261223.md).
 Five focused refusal tests and offline canonical-source equivalence PASS. Linux
 [dedicated build/trace CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51286231238)

@@ -1,5 +1,21 @@
 # LegalHub CRM Handoff
 
+## Issue57 isolated project created; bootstrap blocked - 2026-12-23
+
+New synthetic Free/Nano project in Ireland observed Healthy, Data API disabled,
+no repository connection. [Bootstrap receipt](docs/evidence/issue57-c1-synthetic-bootstrap-20261223.json).
+Protected bootstrap/session passwords are locally consistent but authentication
+is refused on both the verified Session Pooler and same-target Direct path with
+strict certificate/hostname checks. No password guessing, weaker TLS or fallback.
+No schema/role/grant/fixture operation attempted, no Preview values/deployment or
+endpoint lifetime started. Secure owner credential synchronization for this new
+synthetic project is required; no Production credential is requested or borrowed.
+Draft61 c321806 actual-Next build/CI evidence remains valid, hosted test pending.
+Root prepared private setup/fixture/HTTP harnesses with bounded calls, closed ACL,
+fixed new-project/source checks and no raw secret/error output. Completed H1,
+installation, driver matrix/vendor/history/Stripe tests not repeated. Production
+and SSL unchanged; MCP OFF. Earlier not-created statements below are historical.
+
 ## Issue57 C1 decision evidence - 2026-12-23
 
 Coordinator7984636065: completed driver4/4/installation/H1 accepted and not
