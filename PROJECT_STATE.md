@@ -1,5 +1,39 @@
 # Project State
 
+## Issue57 coordinator7996475341 — isolated completion and R2 stop, 2026-12-23
+
+[Current single decision packet](docs/issue57-client-release-recovery-20261222.md).
+Accepted58/65 sources and prior evidence remain unchanged. The authorized narrow
+[R2 precheck](docs/issue57-r2-7996475341.md) privately matched the intended target;
+one project-metadata call returned INVALID_ARGUMENT. Per stop conditions no logs,
+SQL connection, credentials or new snapshot followed. Two historical origins and
+provider coverage remain UNKNOWN; this is not an absence-of-events finding.
+
+New dependent [67](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/67)
+812926a1b824af911001862da2efdb7d9a782fb1 tests exact66 actual handlers/worker/CLI:
+local23/23, CI2/2 jobs with23/23 each on17.12/18.7 PASS, zero skipped steps.
+All three old unsafe reproductions now prove complete rollback in the candidate;
+old62 evidence is preserved separately. Application/migration/worker/grants SQL
+remain exact66; no history privilege expansion or real provider use.
+
+New [Runner68](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/68)
+1ba52140090b20048f66ac0d65fd9655b8e42105 is based on67, forming66→67→68.
+Closed v2 preserves v1 and pins narrow65 reader31 columns/7 tables, exact66 SQL,
+policy stages and complete capabilities. Local17.12 52/52 /18.6 53/53 PASS; exact
+CI is tracked on68. JSON-loaded profiles now pass65/65 v2 and30/30 v1 on18.6;
+the corrected frozen62/current-Runner full lifecycle also passes locally. Initial
+1b CI9/10 failed an obsolete ordinary fixture; final CI51372321413 is separate.
+Earlier41/48 broad-reader runs are superseded. Full pending
+outbox transition remains NO-GO without reviewed postmigration profile/ACL windows;
+installed Runner/profile/launcher/sealed records untouched. All owned clusters stopped.
+
+R1 remains unapproved/unavailable on62; current Production actor/input remain
+UNKNOWN. Existing non-public proof proposal is sufficient; no new public hook,
+instrumented deployment or administrator substitute. C1/E1/role switch/pilot are
+unexecuted; MCP stays OFF. No Production change, additional provider access beyond
+the authorized failed R2 precheck, Preview/vendor/installed-driver/Stripe rerun,
+merge/deployment or new paid service. Earlier entries below are historical.
+
 ## Issue57 coordinator7989027213 — offline C1/MCP preparation, 2026-12-23
 
 [Single decision/recovery packet](docs/issue57-client-release-recovery-20261222.md)

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "event": "C1_R2_STOPPED_BEFORE_LOG_QUERY",
+  "coordinatorComment": 7996475341,
+  "utc": "2026-12-23T14:45:44.9539406Z",
+  "localTargetBoundToOriginalOperatorSourceAndConfig": true,
+  "providerProjectMetadataCalls": 1,
+  "providerResultCode": "INVALID_ARGUMENT",
+  "providerTargetAndAccessVerified": false,
+  "metadataCoverageEstablished": false,
+  "logQueryCalls": 0,
+  "databaseConnections": 0,
+  "sessionSnapshots": 0,
+  "windowUtc": ["2026-12-22T16:06:49.206Z", "2026-12-22T16:08:49.206Z"],
+  "originsAttributed": 0,
+  "unclassifiedOriginalConnections": 2,
+  "result": "UNKNOWN",
+  "stopReason": "Existing provider access and remote target verification not established at precheck. No alternate route, expanded scope or retries.",
+  "productionChanges": 0,
+  "credentialsRead": false,
+  "rawLogsRead": false,
+  "protectedReceiptReadbackPass": true
+}
