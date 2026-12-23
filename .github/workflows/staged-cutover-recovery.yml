@@ -1,0 +1,58 @@
+name: Staged restricted cutover and recovery (synthetic only)
+on:
+  pull_request:
+    branches: [main, 'codex/runner-transition-8000262052']
+    paths:
+      - 'tests/issue57-cutover/**'
+      - 'scripts/local-maintenance/**'
+      - 'tests/local-maintenance/**'
+      - 'src/**'
+      - 'prisma/**'
+      - 'certs/**'
+      - 'scripts/document-cleanup-worker.mjs'
+      - 'scripts/security/cleanup-role-profile.sql'
+      - 'scripts/vercel-migrate.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/staged-cutover-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  staged-cutover:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['17.12', '18.7']
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      CHECKPOINT_DISABLE: '1'
+      PRISMA_HIDE_UPDATE_MESSAGE: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install exact locked dependencies without lifecycle scripts
+        shell: pwsh
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate the exact atomic schema Prisma client without database access
+        shell: pwsh
+        run: |
+          node node_modules/prisma/build/index.js generate --schema prisma/schema.prisma
+          exit $LASTEXITCODE
+      - name: Fetch hash-pinned native PostgreSQL test tools
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/install-test-postgres.ps1 -Version '${{ matrix.postgres }}' -Destination "$env:RUNNER_TEMP/pg"
+      - name: Real pending Runner lifecycle followed by staged app, worker and recovery callbacks
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests/local-maintenance/pending-outbox-transition-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin" -ReceiptPath "$env:RUNNER_TEMP/transition-cutover.json" -CutoverScript "$PWD/tests/issue57-cutover/staged-cutover.mjs" -CutoverDependencyRoot "$PWD"
+          exit $LASTEXITCODE
