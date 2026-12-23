@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {spawn,spawnSync} from 'node:child_process'
 import {materialize,verifyArtifact,sourceLoader,digest,childPath,regular,RELEASE62,ATOMIC66} from './artifact.mjs'
+import {awaitWorkerGate} from './worker-control.mjs'
 
 const here=dirname(fileURLToPath(import.meta.url)),source=resolve(here,'../..')
 assert.equal(process.env.TRANSITION_QA_CUTOVER,'owned-local-synthetic-only')
@@ -101,7 +102,13 @@ function workerProcess({artifact,dbUrl=workerUrl.href,physicalBinding=expectedBi
  children.add(child);let stdout='',stderr='';child.stdout.on('data',b=>{stdout+=b;assert.ok(stdout.length<8192)});child.stderr.on('data',b=>{stderr+=b;assert.ok(stderr.length<8192)})
  const result=new Promise((ok,reject)=>{
   const timer=setTimeout(()=>{child.kill();reject(Error('OWNED_WORKER_TIMEOUT'))},15000)
-  child.on('message',m=>{if(m?.event==='SYNTHETIC_DELIVERY_STARTED')onStarted?.(child)})
+  child.on('message',m=>{
+   if(m?.event==='SYNTHETIC_DELIVERY_STARTED')onStarted?.(child)
+   if(m?.event==='SYNTHETIC_WORKER_REFUSAL'){
+    const phases=['CONFIG','ARTIFACT','DEPENDENCIES','IDENTITY','WORKER_GUARD','KEY_RECOVERY','BATCH','RESULT'],classes=['ASSERTION','PERMISSION','DATABASE','FILESYSTEM','REFUSED']
+    report.workerFailure=phases.includes(m.phase)&&classes.includes(m.errorClass)?{phase:m.phase,errorClass:m.errorClass}:{phase:'UNKNOWN',errorClass:'REFUSED'}
+   }
+  })
   child.on('error',()=>{clearTimeout(timer);children.delete(child);reject(Error('OWNED_WORKER_START_REFUSED'))})
   child.on('close',code=>{clearTimeout(timer);children.delete(child);if(code!==0)return reject(Error('OWNED_WORKER_REFUSED'));try{const r=JSON.parse(stdout);assert.equal(r.event,'SYNTHETIC_WORKER_RESULT');assert.equal(stderr,'');ok(r)}catch{reject(Error('OWNED_WORKER_RESULT_REFUSED'))}})
  })
@@ -183,7 +190,7 @@ try{
   })
   await check('pause closes new admission and waits for actual in-flight bounded worker before declaring drained',async()=>{
    context.supervisorPaused=false;let signal;const started=new Promise(ok=>signal=ok)
-   const work=workerProcess({artifact:retained,mode:'gate',onStarted:()=>signal()});await Promise.race([started,new Promise((_,no)=>setTimeout(()=>no(Error('WORKER_NOT_STARTED')),5000))])
+   const work=workerProcess({artifact:retained,mode:'gate',onStarted:()=>signal()});await awaitWorkerGate(started,work.result)
    context.supervisorPaused=true;assert.equal(children.size,1);assert.throws(()=>workerProcess({artifact:retained}),/paused supervisor/)
    const boundedDrain=await Promise.race([work.result.then(()=>({status:'DRAINED'})),new Promise(ok=>setTimeout(()=>ok({status:'UNKNOWN'}),50))]);assert.equal(boundedDrain.status,'UNKNOWN');assert.equal(context.supervisorPaused,true);assert.equal(children.size,1)
    const row=await owner.documentCleanupJob.findUniqueOrThrow({where:{id:pausedJob.id}});assert.equal(row.status,'processing');assert.ok(row.leaseUntil>new Date())

@@ -51,6 +51,9 @@ jobs:
       - name: Fetch hash-pinned native PostgreSQL test tools
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/install-test-postgres.ps1 -Version '${{ matrix.postgres }}' -Destination "$env:RUNNER_TEMP/pg"
+      - name: Verify early worker refusal reaches a bounded receipt without database access
+        shell: pwsh
+        run: node --test tests/issue57-cutover/worker-control.test.mjs
       - name: Real pending Runner lifecycle followed by staged app, worker and recovery callbacks
         shell: pwsh
         run: |
