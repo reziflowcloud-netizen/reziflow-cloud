@@ -1,0 +1,407 @@
+{
+  "scope": "isolated local synthetic read-only pilot; real MCP OFF",
+  "branch": "codex/readonly-pilot-8009095144",
+  "commitStatus": "uncommitted source freeze for coordinator review",
+  "baseline": {
+    "released62": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+    "analytics64": "13cf12758b291990714907521163209ecad86cb5",
+    "mcp65": "a3e3e18f22acf1a266d6d43eb1bc6b58a3e7b324",
+    "no66Imported": true
+  },
+  "versions": {
+    "node": "24.14.0",
+    "python": "3.11.9",
+    "postgresql": "18.6",
+    "next": "16.5.3"
+  },
+  "finalLocalHttps": {
+    "status": "PASS",
+    "workStatus": "PASS",
+    "phase": "actual-next-pilot",
+    "steps": [
+      {
+        "name": "fresh-ca",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "fresh-untrusted-ca",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "fresh-server-key",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "sign-loopback",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "initdb",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "pg-start",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "strict-tls-ready",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "untrusted-ca",
+        "exit": 2,
+        "expectedRefusal": true
+      },
+      {
+        "name": "wrong-hostname",
+        "exit": 2,
+        "expectedRefusal": true
+      },
+      {
+        "name": "create-db",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "schema55-migrate",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "actual-next-pilot",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false,
+        "ownedProcessJobStopped": true
+      },
+      {
+        "name": "pg-stop",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      }
+    ],
+    "freshSyntheticOnly": true,
+    "expectedSchemaMigrationCount": 55,
+    "clusterStopped": true,
+    "ownedNextStopped": true,
+    "privateRoot": true,
+    "externalCalls": 0,
+    "storageDeliveries": 0,
+    "runnerCalls": 0,
+    "productionAccess": false,
+    "publicIngressTested": false,
+    "localHttpsMode": true,
+    "globalE1Tested": false,
+    "elapsedSeconds": 99.469
+  },
+  "observedCanonicalAssertions": [
+    "consent URL origin equals canonical HTTPS origin",
+    "consent resume origin equals canonical HTTPS origin",
+    "callback origin/state/issuer exact",
+    "logged-out redirect canonical HTTPS origin"
+  ],
+  "observedTransportAssertions": [
+    "libpq verify-full positive",
+    "libpq unrelated CA refuses",
+    "libpq wrong hostname refuses via127.0.0.1 hostaddr; no external DNS",
+    "Prisma same-role positive TLS and native certificate-related unrelated CA refusal",
+    "HTTPS Node/API/SDK fresh trusted CA",
+    "HTTPS unrelated CA refusal",
+    "HTTPS wrong hostname refusal with socket127.0.0.1",
+    "direct and forged internal proxy proof refusals",
+    "supplied forwarding/proof headers replaced",
+    "secure CRM and OAuth cookies"
+  ],
+  "observedApplicationAssertions": [
+    "actual password login and auth-role extra-column/INHERIT drift refusal",
+    "current role/restricted/sessionVersion checks",
+    "owner acknowledgement and consent pins",
+    "S256 PKCE; two client grants",
+    "analytics_catalog and analytics_summary values10/5",
+    "tenant foreign revoke no-op; individual revoke denies",
+    "durable token/release restart",
+    "missing/tampered release fails without refresh",
+    "marked and current shared-demo refusals",
+    "logout removes auth cookie"
+  ],
+  "privacyAndPrivilege": {
+    "analytics64UnchangedBlobs": 15,
+    "finishedSchemaMigrations": 55,
+    "documentCleanupJobAbsent": true,
+    "authSelectColumns": 16,
+    "readerSelectColumns": 31,
+    "readerTables": 7,
+    "runtimeCrmWrites": "denied by separate auth/reader grants and read-only transactions; fixture setup/admin changes separate",
+    "readerRlsSingleTenantFence": false,
+    "immutablePins": true,
+    "noAutomaticRefresh": true,
+    "jointK5Policy": "unchanged exact64 source and accepted protocol/Analytics evidence; not newly reimplemented"
+  },
+  "budgets": {
+    "authPoolPerProcess": 2,
+    "readerPoolPerProcess": 2,
+    "privatePoolPerProcess": 2,
+    "publisherPool": 1,
+    "fleetCapacityProven": false,
+    "workLimitSeconds": 1650,
+    "totalLimitSeconds": 1800,
+    "ownedWindowsJobActiveProcessesAtEnd": 0,
+    "clusterState": "preserved private and stopped"
+  },
+  "build": {
+    "status": "PASS",
+    "defaultTurbopack": true,
+    "compilationSeconds": 25.5,
+    "typeScriptSeconds": 18.7,
+    "runtimeSourcesUnchangedAfterBuild": true,
+    "hostedLinuxBuild": false,
+    "materializedCachedDependencies": true,
+    "dependencyNetworkFetch": false,
+    "artifactExclusion": "PASS;72521 traced files; public approved CA present; no private QA/secret environment/maintenance data"
+  },
+  "offline": {
+    "tests": 12,
+    "pass": 12,
+    "fail": 0,
+    "skip": 0,
+    "commands": [
+      "node --test tests/mcp-isolated-pilot.mjs tests/mcp-reduction-scope.mjs tests/mcp-demo-policy.mjs tests/mcp-artifact-binding.mjs tests/mcp-pilot-preflight.mjs",
+      "node tests/framework-artifacts.mjs",
+      "git diff --check"
+    ],
+    "independentRegressionReceipt": "issue57-8009095144-regressions.json",
+    "independentRegression": "32/33 PASS; one inherited stale static regex, unchanged route/test; conference5/5 PASS"
+  },
+  "httpFunctionalRun": {
+    "attempt": 6,
+    "allFunctionalAssertionsReachedPass": true,
+    "chromiumWidths": [
+      1440,
+      390
+    ],
+    "overallStatus": "REFUSED",
+    "cause": "reverse-DDL cleanup exceeded deliberately bounded runtime client socket budget",
+    "ownedProcessesStopped": true,
+    "sourceCorrection": "strict fixtures preserved and stopped; ordinary CI cleanup retained"
+  },
+  "attemptHistory": [
+    {
+      "attempt": 1,
+      "status": "REFUSED",
+      "elapsedSeconds": 46.171,
+      "clusterStoppedInOriginalReceipt": true,
+      "ownedApplicationStopped": true,
+      "receiptSha256": "89216c6bccf9972cee12444e72b6d7e4372ee635e38dd0d5b74688efa3a96053"
+    },
+    {
+      "attempt": 2,
+      "status": "REFUSED",
+      "elapsedSeconds": 40.64,
+      "clusterStoppedInOriginalReceipt": true,
+      "ownedApplicationStopped": true,
+      "receiptSha256": "4f50c309a220c6d33dc1b7844b22f31cde64316121cb9b7552842e2da608e3d3"
+    },
+    {
+      "attempt": 3,
+      "status": "REFUSED",
+      "elapsedSeconds": 39.578,
+      "clusterStoppedInOriginalReceipt": true,
+      "ownedApplicationStopped": true,
+      "receiptSha256": "2978c2b63167d0faeccc54fec296a885f5179b60b98a4a780a3b0b3cacc8c262"
+    },
+    {
+      "attempt": 4,
+      "status": "REFUSED",
+      "elapsedSeconds": 45.828,
+      "clusterStoppedInOriginalReceipt": false,
+      "ownedApplicationStopped": true,
+      "receiptSha256": "2db471d694f5a4968c552092da9f0c5e7c781af7b0f4afca5a66e705955beda4",
+      "reconciliation": {
+        "ownedClusterStopped": true,
+        "method": "PID/executable/datadir/start-time verified; pg_ctl fast; PID absence and server shutdown observed after27s checkpoint",
+        "originalRefusalRetained": true
+      }
+    },
+    {
+      "attempt": 5,
+      "status": "REFUSED",
+      "elapsedSeconds": 101.656,
+      "clusterStoppedInOriginalReceipt": true,
+      "ownedApplicationStopped": true,
+      "receiptSha256": "6b3f0f4f0ccbb73910276017ad6df66c5a5a891efd3bed39a5fb38a06c751c75"
+    },
+    {
+      "attempt": 6,
+      "status": "REFUSED",
+      "elapsedSeconds": 79.281,
+      "clusterStoppedInOriginalReceipt": true,
+      "ownedApplicationStopped": true,
+      "receiptSha256": "dac047bcc84f5af90db12b4c6215468fd0ff16bb263d71a0bab7d52a79025763"
+    },
+    {
+      "attempt": 7,
+      "status": "PASS",
+      "elapsedSeconds": 90.719,
+      "clusterStoppedInOriginalReceipt": true,
+      "ownedApplicationStopped": true,
+      "receiptSha256": "7d29dc2b70e8f42ec9174ef467765ec3c85be5e658c61d096fdbd3e4ce6e449a"
+    },
+    {
+      "attempt": 8,
+      "status": "PASS",
+      "elapsedSeconds": 99.469,
+      "clusterStoppedInOriginalReceipt": true,
+      "ownedApplicationStopped": true,
+      "receiptSha256": "3d5ddd8b64f0aae833ab87556f6511a371ef192f9084a0a7240d425e0fee11f3"
+    }
+  ],
+  "journalAggregate": {
+    "localQueryExecuted": false,
+    "lateAssertionAddedAfterFinalModuleImport": true,
+    "exactHeadCiAssertionEnabled": true,
+    "counts": null,
+    "note": "No stopped cluster reopened. Successful tool responses and unchanged atomic Journal insert source observed; no independent local aggregate count claimed."
+  },
+  "limits": {
+    "chromiumHttpsUiTested": false,
+    "nativeBrowserHttpsFormTested": false,
+    "publicIngressTested": false,
+    "hostedCandidateTested": false,
+    "globalE1Tested": false,
+    "historicalPoolerBackendTlsResolved": false,
+    "current62IdentityAttested": false,
+    "realTestRezidentsBindingOrConsentAttested": false,
+    "providerInvocations": 0,
+    "providerZeroEvidence": "source/harness behavior, not packet capture",
+    "storageDeliveries": 0,
+    "productionAccess": false,
+    "cloudAccessByThisCandidate": false,
+    "newCost": false,
+    "vendorTrialRepeated": false,
+    "productionMcpEnabled": false
+  },
+  "remainingHostedCode": [
+    "isolatedPilotAuth deliberately refuses VERCEL/remote hosts/nonfixture roles",
+    "reviewed separate hosted auth profile and same-CRM binding required",
+    "supported strict Direct route and capacity/instance contract unverified",
+    "canonical hosted ingress and own actual C1 process/transport proof required"
+  ],
+  "sourceHashes": [
+    {
+      "path": ".github/workflows/mcp-e2e.yml",
+      "sha256": "4ff4968f7f72b2d51e96f2395fb244979aa5bb869e9f0fe0fc5c331f7c39abed"
+    },
+    {
+      "path": ".github/workflows/readonly-pilot.yml",
+      "sha256": "b43324556ba2762bd963c9a1cbdb639d9a71e4c146128b54e85c8213a3710099"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "71c703e219ffd6e6ec93c63113c84da129536b9087d4bd03829b2eea5183f345"
+    },
+    {
+      "path": "scripts/readonly_pilot_job.py",
+      "sha256": "a528da06740281f61ccc7cacee1b84322225ade0f21a552017e47e13598ebe5f"
+    },
+    {
+      "path": "scripts/run-readonly-pilot-fixture.py",
+      "sha256": "3fae794d1a9b543ea78c0d37bc62a2acf24abc4d12f236a23b4242bef70e3608"
+    },
+    {
+      "path": "src/app/api/auth/login/route.ts",
+      "sha256": "3dcc47a84729eda1abd57a13308e96e6b508943c2c09fc4eef6a4d532c42181b"
+    },
+    {
+      "path": "src/lib/auth.ts",
+      "sha256": "fc8eea2688a7ee0d03cea0c17553bdeb47a38a4e465270945d69dd25e34afe25"
+    },
+    {
+      "path": "src/lib/mcp/databaseUrlPolicy.mjs",
+      "sha256": "a0b9ff916dbb4678208aee558e8169d1b82fdb20e9f48a06e85f02be87216eb7"
+    },
+    {
+      "path": "src/lib/mcp/hostedHandler.ts",
+      "sha256": "ae48a34d22079aa43e5f22887180c316a6ddb9844afd355dbd8058a5af571123"
+    },
+    {
+      "path": "src/lib/mcp/hostingConfig.mjs",
+      "sha256": "9a3a713d2a03a32ae60687b2ad84da8c7c8d695721f085c70ccf8146cb410313"
+    },
+    {
+      "path": "src/lib/mcp/isolatedPilotAuth.ts",
+      "sha256": "6dfb8331f38ba56499e79bb49ffe7b2049c94d7973f052ad5b2d143b16f68b44"
+    },
+    {
+      "path": "src/lib/mcp/isolatedPilotPolicy.ts",
+      "sha256": "000ee1e5f55d1b86019beb6ecc1fb01a30bf6cb96b33ae1e8eb34e8ccd47f12a"
+    },
+    {
+      "path": "src/lib/mcp/isolatedPilotProxy.ts",
+      "sha256": "cbf9f1db89f9cc33af4d5f413a75988f59746e39667994e38ff4d06785ebbbbe"
+    },
+    {
+      "path": "src/lib/prisma.ts",
+      "sha256": "ca5eb0ed7301ad025226362b2a37823a0845664a1b0071182d33e9761dd33a5d"
+    },
+    {
+      "path": "src/middleware.ts",
+      "sha256": "de84a0c71cd8b11e2c805a2b11a1864deb30ac0946079ab7b5bd0fd15c3ced86"
+    },
+    {
+      "path": "tests/fixtures/local-tls-gateway.mjs",
+      "sha256": "9d7bf62a8030631f250f5350e95981eb8f486a46c42dbcedf6562a47641e1bf0"
+    },
+    {
+      "path": "tests/fixtures/mcp-reduction-source-blobs.json",
+      "sha256": "0f4536478046a90ceea7e5f806b8f764980cd6c204874fb133d1d49b59545449"
+    },
+    {
+      "path": "tests/fixtures/strict-loopback.mjs",
+      "sha256": "794712d4bf7989983c094af871cb031d3aadd1aa1dc83705cfa60974676055c5"
+    },
+    {
+      "path": "tests/mcp-hosting.mjs",
+      "sha256": "85a3d81b17f784550c9509d34c8b2c841fc15a658ac764c5b648839077c55d53"
+    },
+    {
+      "path": "tests/mcp-isolated-pilot.mjs",
+      "sha256": "8b9645cbad7f0f6588e9d40dc275c4bb6587d5a29c0679c8ec00757a5857628d"
+    },
+    {
+      "path": "tests/run-isolated-pilot-integration.mjs",
+      "sha256": "bc865422bc126461fb194ed91688af31b04f997155c654e98bc651bcbaededd8"
+    },
+    {
+      "path": "vercel.json",
+      "sha256": "4387584dc0407516b7d0cdb89797cc36d4471f2173a87d1253c44222f2b168bb"
+    }
+  ]
+}

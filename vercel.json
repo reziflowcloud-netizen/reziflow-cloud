@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/readonly-pilot-8009095144": false,
       "codex/analytics-stage-one-62-20261223": false,
       "codex/mcp-pilot-rc-20261222": false,
       "codex/one-pilot-check-20261222": false,

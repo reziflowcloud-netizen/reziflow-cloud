@@ -1,6 +1,7 @@
 // src/lib/auth.ts
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
+import {isolatedPilotAuthRead} from '@/lib/mcp/isolatedPilotAuth'
 import { isSessionVersionCurrent, signToken, verifyToken } from '@/lib/authToken'
 
 export { signToken, verifyToken } from '@/lib/authToken'
@@ -14,10 +15,10 @@ export async function getUser() {
   const organizationId = String(payload?.organizationId || '')
   if (!payload || !Number.isInteger(userId) || userId <= 0 || !organizationId) return null
 
-  const current = await prisma.user.findFirst({
+  const current = await isolatedPilotAuthRead(prisma,client=>client.user.findFirst({
     where: { id: userId, organizationId },
     select: { sessionVersion: true },
-  })
+  }))
   if (!current || !isSessionVersionCurrent(payload, current.sessionVersion)) return null
   return payload
 }

@@ -1,0 +1,25 @@
+{
+  "authority": "Issue57 coordinator8009095144",
+  "baseline": "a3e3e18f22acf1a266d6d43eb1bc6b58a3e7b324",
+  "command": "node --test tests/security/hardening.test.mjs tests/conference-demo-session.test.mjs",
+  "exitCode": 1,
+  "tests": 33,
+  "passed": 32,
+  "failed": 1,
+  "skipped": 0,
+  "conferenceDemoSession": {
+    "passed": 5,
+    "failed": 0
+  },
+  "failure": {
+    "name": "integration settings responses expose state and masks, never stored credentials",
+    "classification": "inherited stale source-shape assertion; not a new candidate failure",
+    "expected": "settings: normalizeSettings(nextSettings)",
+    "actual": "settings: normalizeSettings(organization.settings)",
+    "routeBlob": "73a92c1014eb61ff1341e038a68f72dbdf77402a",
+    "testBlob": "9ae4f345674f014a08401c8dee678d032e968d5e",
+    "bothFilesUnchangedFromBaseline": true,
+    "independentSourceReviewConfirmed": true
+  },
+  "limitations": "This combined regression run failed overall. It is not labelled PASS. No assertion or application code was changed to conceal it."
+}

@@ -35,6 +35,27 @@ and RU/UA/PL translations. Make targeted changes with evidence of need.
   Preserve consent, revocation, separate private store, pinned dated aggregates,
   k=5 and joint suppression. No customer data transfer or refresh by default.
 
+## Owner-approved autonomous local testing — Issue57 / 8009095144
+- The owner authorizes isolated local synthetic tests, unique strong disposable
+  passwords supplied noninteractively, infrastructure fixes and safe local retries
+  without further owner approval. This supersedes older local no-retry rules only.
+  Never ask for local test passwords or expose them in chat, arguments or logs.
+- Preserve earlier STOP evidence; use corrected drivers and fresh privately marked
+  paths/identities. At most30 minutes per attempt; keep one global durable delivery
+  intent/result across restarts and at most one actual storage delivery batch total.
+  Never replay an uncertain/completed delivery or touch unknown/unowned materials.
+- First verify actual supervisor start/ready/stop without storage effects. Bound
+  process exit and both output readers; do not await inherited daemon-pipe EOF or
+  the live server process tree. Verify target/ownership; clean only owned materials
+  after a known outcome. Stop/reconcile uncertain ownership or external effects.
+- Prioritize the smallest read-only TestRezidents ChatGPT/Claude pilot; prove real
+  dependencies with disposable integrations while preserving TLS, tenant/privacy,
+  pins, consent, demo blocks and recovery. No hosted-path or vendor PASS by inference.
+- No Production/provider access or changes, cloud calls except existing GitHub
+  coordination, external delivery, live roles/grants, non-disposable migration,
+  deployment/merge, new spend, Stripe, R1/R2 or installed Runner switch. MCP stays
+  OFF outside explicitly isolated synthetic tests. Never merge/deploy proof-only70.
+
 ## Verify and finish
 - Use isolated synthetic tenants and disposable DBs. Check target first. Reuse
   relevant .github/workflows and tests. Verify success and refusal across roles
