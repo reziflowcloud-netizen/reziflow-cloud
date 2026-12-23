@@ -28,7 +28,8 @@
       "feature/mobile-refresh-autosave": false,
       "feature/autosave-leads-clients-tasks": false,
       "codex/lead-multiselect-20261214": false,
-      "codex/notification-pagination-20261214": false
+      "codex/notification-pagination-20261214": false,
+      "codex/atomic-split-66-20261223": false
     }
   }
 }
