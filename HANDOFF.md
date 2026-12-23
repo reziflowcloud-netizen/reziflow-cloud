@@ -1,5 +1,46 @@
 # LegalHub CRM Handoff
 
+## Issue57 coordinator7989027213 — offline C1/MCP preparation, 2026-12-23
+
+[Single decision/recovery packet](docs/issue57-client-release-recovery-20261222.md)
+now selects#62 672f3cb2301c27ab1a4963cf912dd6378a14a4a0. Separate inactive DPAPI
+source/recovery record prepared/readback PASS from existing protected metadata
+and coordinator alias/READY confirmation; old56 proposal byte-unchanged, no
+credential copied/approved and no fresh provider call. [Receipt](docs/evidence/issue57-c1-inactive-62-recovery-20261223.json).
+Existing install receipts do NOT establish current Vercel actor/input. [R1 protocol](docs/issue57-c1-current-process-proposal-20261223.md)
+is bounded own-metadata only, NOT executed; safe current-process invocation is
+unestablished and a new build cannot retroactively attest an old captured input.
+
+[New local restricted-role evidence](docs/issue57-c1-role62-local-20261223.md):
+17/17 PG18.6 checks PASS including62 scoped bulk CaseStatus, metadata bounds,
+history refusals and separate exact Draft36 outbox web/worker capabilities. Known
+Client partial DB loss, Organization history refusal and external cleanup before
+commit on all3 deletion paths keep role switch NO-GO. No history grant widened.
+[Installed Runner compatibility](docs/issue57-c1-runner-role-compatibility-20261223.md)
+requires a separately reviewed closed runtime/outbox contract/profile/restore
+candidate; existing7e6 install/guards unchanged. pg_control_system works locally
+without GRANT; Production capability UNKNOWN, no default denial inferred.
+
+[Original session review](docs/issue57-c1-install-session-review-20261223.md):
+exact client-result anchor2026-12-22T16:07:49.206Z retained; exact SQL start/end and
+individual metadata were not retained. Provider retention UNKNOWN; both origins
+unattributed. Bounded R2 retention/continuity request prepared, no fresh snapshot/
+log read or repeated owner question. [Source63/64 review](docs/issue57-c1-source-63-64-review-20261223.md)
+reuses existing5/5+6/6 CI;119/116 build-only,64 unwired and privacy unchanged.
+MCP-only [Draft65](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/65)
+HEAD a3e3e18f22acf1a266d6d43eb1bc6b58a3e7b324 depends on64. All15 Analytics blobs
+and62 core/status/schema/CA preserved;13 UI edits are nullable navigation only.
+Shared-demo denial added at5 MCP boundaries; no normal CRM permission change.
+Local build/OAuth9/9/source+demo2/2/private restore/actual Next adapter PASS;
+Linux-only HTTPS intentionally not run on Windows, exact CI tracked on Draft65.
+Historical private bindings redacted before first publication; default OFF and
+auto-deploy OFF. New MCP client inventory is not inherited119/116 runtime proof.
+
+No Production/provider/access/env/roles/grants/migration/deploy/Enforcement/merge
+or cost change; no Preview/installed-driver/Stripe rerun. C1/E1/pilot unexecuted,
+MCP OFF. Future-build recovery stays separate from immutable deployment rollback.
+Earlier snapshot/source-pin/pending-bootstrap sections below are historical.
+
 ## Case status filter candidate — 2026-12-23
 
 Existing case rows may store a default translation absent from the tenant's

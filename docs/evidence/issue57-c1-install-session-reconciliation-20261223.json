@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "event": "C1_EXISTING_INSTALL_AND_ORIGINAL_SESSION_RECEIPTS_RECONCILED",
+  "coordinatorComment": 7989027213,
+  "selectedSource": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "recordsReviewed": [
+    {
+      "event": "RUNNER_OFFLINE_INSTALL_PASS",
+      "subject": "Local on-demand Runner installation, not Vercel captured DB input",
+      "utc": "2026-12-22T22:03:31.3651053Z",
+      "source": "7e6ba826f01cb962a8f490ce48d4f278645a1d9e"
+    },
+    {
+      "event": "RUNNER_LOCAL_SELECTION_PASS",
+      "subject": "Local launcher/profile selection, not deployed app actor",
+      "utc": "2026-12-22T22:04:53.4129996Z"
+    },
+    {
+      "credentialsInstalled": false,
+      "event": "CRM_CLIENT_OPTIONS_OFFLINE_PLAN",
+      "databaseConnected": false,
+      "utc": "2026-12-22T15:58:04.429Z"
+    },
+    {
+      "event": "CRM_CLIENT_REPLACEMENT_DECISION_PREPARED",
+      "subject": "Inactive local input proposal pinned to56; not an installation event"
+    },
+    {
+      "event": "H1_EXISTING_BASELINE_AND_TEARDOWN",
+      "subject": "Synthetic canary plus original environment metadata only; no captured Production secret value"
+    }
+  ],
+  "installedVercelActorEstablished": false,
+  "deployedInputEqualityEstablished": false,
+  "localAdministrativeCredentialApproved": false,
+  "authoritativeCurrentInstallationReceiptFoundInReviewedScope": false,
+  "globalAbsenceClaimed": false,
+  "originalSessions": {
+    "event": "CRM_CLIENT_ACTIVITY_METADATA_PASS",
+    "receiptResultUtc": "2026-12-22T16:07:49.206Z",
+    "clockBasis": "Client process Date().toISOString after transaction; server capture timestamp not retained",
+    "localReceiptCreatedUtc": "2026-12-22T16:07:49.2091990Z",
+    "localReceiptLastWriteUtc": "2026-12-22T16:07:49.2102262Z",
+    "exactSqlObservationStartUtc": null,
+    "exactSqlObservationEndUtc": null,
+    "exactOriginalQueryWindowEstablished": false,
+    "preciseClientResultAnchorEstablished": true,
+    "aggregateClasses": [
+      {
+        "class": "provider_labeled",
+        "connections": 4,
+        "backend_tls": 1,
+        "active": 0
+      },
+      {
+        "class": "unclassified",
+        "connections": 2,
+        "backend_tls": 1,
+        "active": 0
+      }
+    ],
+    "rawIndividualSessionMetadataRetained": false,
+    "sessionIdsOrStartTimesRetained": false,
+    "identifiableOriginsRetained": false,
+    "providerRetentionEstablished": false,
+    "providerRetention": "UNKNOWN; no fresh provider or log read permitted/performed",
+    "unclassifiedConnections": 2,
+    "originsAttributed": 0
+  },
+  "minimumRemainingReadOnlyRequest": {
+    "executed": false,
+    "target": "Previously approved CRM target only, privately bound",
+    "phase1": "Determine retained metadata types and oldest/newest UTC coverage only; no query text or event rows",
+    "phase2IfAvailable": "Read bounded retained session-continuity/connection metadata around original client result anchor; correlate privately with existing attributable operator records",
+    "proposedSearchWindowUtc": [
+      "2026-12-22T16:06:49.206Z",
+      "2026-12-22T16:08:49.206Z"
+    ],
+    "windowMeaning": "Proposed bounded lookup around client result anchor, NOT the unrecorded exact SQL snapshot interval",
+    "output": "Only counts/classifications and private equality/continuity conclusions; no identities, addresses, SQL text or CRM records",
+    "ifUnavailableOrDenied": "Stop; keep both origins unresolved; no new snapshot, widened search/access/grants or inferred attribution"
+  },
+  "freshDatabaseConnections": 0,
+  "freshSessionSnapshots": 0,
+  "freshLogReads": 0,
+  "providerActivity": 0,
+  "productionChanges": 0,
+  "stripeCalls": 0
+}

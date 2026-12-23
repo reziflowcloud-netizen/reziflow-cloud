@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "event": "C1_SOURCE_COMPATIBILITY_63_64_REVIEW",
+  "coordinatorComment": 7989027213,
+  "selectedReleasedSource": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "scope": "Git blobs plus existing exact-head GitHub Actions records only; no new tests or deployment/database-provider activity",
+  "liveStateReverified": false,
+  "productionAccess": false,
+  "productionChanges": 0,
+  "databaseConnections": 0,
+  "testsRerun": 0,
+  "previewOrDriverOrStripeRuns": 0,
+  "pr63": {
+    "draft": true,
+    "observedLogJob": 158502201736,
+    "head": "164f7ea10650eba3c24cb72b0f10d97f8986024d",
+    "unchangedProofBlobCount": 4,
+    "unchangedProofBlobSource": "c01f536bd8e1de0ddb9a6bfd6af18dadc5aebb62",
+    "observedInventory": {
+      "caCanonicalLinuxSha256": "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7",
+      "evidenceScope": "build traces only, no runtime proof",
+      "sharedPrismaCaTraces": 116,
+      "handlers": 119
+    },
+    "passedJobs": 5,
+    "applicationAndDependenciesUnchanged": true,
+    "merged": false,
+    "proofOnlyNeverMerge": true,
+    "skippedStepsObserved": 0,
+    "base": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+    "skippedJobs": 0,
+    "workflows": [
+      51308776941,
+      51308776949
+    ]
+  },
+  "pr64": {
+    "analyticsMetricsAndPinsPassCount": 9,
+    "skippedJobs": 0,
+    "coordinatorReportedLocalAssertions": 398,
+    "analyticsRefreshReviewPassCount": 6,
+    "merged": false,
+    "workflows": [
+      51308926634,
+      51308926666,
+      51308926789
+    ],
+    "sharedDemoBrowserPass": true,
+    "actualLogJobs": [
+      158502710361,
+      158502711345
+    ],
+    "supersedesPr55": true,
+    "caseUiBulkAndDemoModulesByteEqualTo62": true,
+    "base": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+    "mcpRoutesAdded": false,
+    "liveWiring": false,
+    "archiveAndClosedMarkerSemanticsPreservedByInspection": true,
+    "privacy": {
+      "minimumCell": 5,
+      "crmReadOnly": true,
+      "wholeFamilyAndComplementSuppressionPreserved": true,
+      "currentInventoryNotHistoricalOrgSnapshot": true,
+      "formalDifferentialPrivacyClaimed": false,
+      "refreshHelpersPublicationReadyAlwaysFalse": true,
+      "automaticRefreshEnabled": false,
+      "immutableOrganizationBundle": true
+    },
+    "head": "13cf12758b291990714907521163209ecad86cb5",
+    "smallOrganizationUtility": "Can remain sparse under joint suppression; do not lower k or promise live reporting",
+    "unchangedAnalyticsBlobSource": "70709eb7ee560b6946947e749bcc11bff0aa5213",
+    "skippedStepsObserved": 0,
+    "draft": true,
+    "coordinatorAssertionsIndependentlyRerun": false,
+    "caseResolverTextUnchanged": true,
+    "passedJobs": 6,
+    "caseStatusDesktopAndMobilePass": true,
+    "unchangedAnalyticsBlobCount": 15
+  },
+  "regions": {
+    "analytics": [
+      "dub1"
+    ],
+    "proof": [
+      "dub1"
+    ]
+  },
+  "existingDeploymentExclusionsPreserved": true,
+  "manifest": {
+    "proof": [
+      {
+        "path": "tests/crm-client-inventory.mjs",
+        "unchanged": true,
+        "blob": "1091f27f711ff16dba6f8b9a9e308879c5f13df1"
+      },
+      {
+        "path": "tests/crm-client-inventory.test.mjs",
+        "unchanged": true,
+        "blob": "eb2ecc14413c56208d3cfc9412d131d1335c31b0"
+      },
+      {
+        "path": "tests/crm-client-source-graph.mjs",
+        "unchanged": true,
+        "blob": "c287a51fa7e32e9756e4158671479cb296e97de7"
+      },
+      {
+        "path": ".github/workflows/framework-readiness.yml",
+        "unchanged": true,
+        "blob": "ab852441f9ae14aa1689f7b1e9901fb01aadb546"
+      }
+    ],
+    "analytics": [
+      {
+        "path": ".github/workflows/analytics-mvp.yml",
+        "unchanged": true,
+        "blob": "c1bc37da557be7f6116fa47b5552fdf8e31001c5"
+      },
+      {
+        "path": "docs/analytics-mvp-synthetic-response.json",
+        "unchanged": true,
+        "blob": "fd2fb36c9d9f577e196325b6104943b7e0bf94dd"
+      },
+      {
+        "path": "docs/analytics-mvp.md",
+        "unchanged": true,
+        "blob": "2835ab4548767aaee258401b9acf91f5bf95a79c"
+      },
+      {
+        "path": "docs/analytics-privacy-readiness-20261215.md",
+        "unchanged": true,
+        "blob": "eb0e35a77e85b86a2bd15f13ea298d11329daf9f"
+      },
+      {
+        "path": "src/lib/analytics/bundle.ts",
+        "unchanged": true,
+        "blob": "5251320004ddc48e8710e2aa8bf92d45e792b03d"
+      },
+      {
+        "path": "src/lib/analytics/policy.ts",
+        "unchanged": true,
+        "blob": "121e2b08b5310ba4e6ce36e410618196351b9499"
+      },
+      {
+        "path": "src/lib/analytics/queries.ts",
+        "unchanged": true,
+        "blob": "db85745136cc90714b5a6a5f5ac1483e2f11ce6a"
+      },
+      {
+        "path": "src/lib/analytics/refreshReview.ts",
+        "unchanged": true,
+        "blob": "8b7ddd489f493776b93142838f4bcff4427b0918"
+      },
+      {
+        "path": "src/lib/analytics/releaseIdentity.ts",
+        "unchanged": true,
+        "blob": "5a8b83f5d04660b10c28ac8a9d9d4c7e38fb8939"
+      },
+      {
+        "path": "src/lib/analytics/releaseStore.ts",
+        "unchanged": true,
+        "blob": "a3713ad4c82c7d405f9393f361a1479a7a0c2817"
+      },
+      {
+        "path": "src/lib/analytics/service.ts",
+        "unchanged": true,
+        "blob": "d29b4e2c5f232ea45becebe32aa5eaeee2cc85db"
+      },
+      {
+        "path": "tests/analytics-mvp.mjs",
+        "unchanged": true,
+        "blob": "a7629e18ec2c9b7135414ba162f1fe9449f5790d"
+      },
+      {
+        "path": "tests/analytics-pins.mjs",
+        "unchanged": true,
+        "blob": "c84c1c7408f965e944f8f429b63895b22d142dde"
+      },
+      {
+        "path": "tests/analytics-refresh-review.mjs",
+        "unchanged": true,
+        "blob": "70784c22c290ae60662cc64ac39f3a03389d55ab"
+      },
+      {
+        "path": "tests/setup-analytics.mjs",
+        "unchanged": true,
+        "blob": "bce488ddfb55b3feba8ed6f1c4f9dd87838ada12"
+      }
+    ],
+    "preserved": [
+      {
+        "path": "package.json",
+        "unchangedInBothCandidates": true,
+        "blob": "83a77a44f6915f57e2c2a3a2a2faa4c6f83241f7"
+      },
+      {
+        "path": "package-lock.json",
+        "unchangedInBothCandidates": true,
+        "blob": "ff8146264de3d151422ea225fb49c1e84ad32e16"
+      },
+      {
+        "path": "next.config.js",
+        "unchangedInBothCandidates": true,
+        "blob": "d3dbb066db591103c6d63d280b5ba515bfb66188"
+      },
+      {
+        "path": "src/lib/sharedDemo.ts",
+        "unchangedInBothCandidates": true,
+        "blob": "2906c8607b9d2631d1a80e8ad9e2732360c5e65b"
+      },
+      {
+        "path": "src/lib/auth.ts",
+        "unchangedInBothCandidates": true,
+        "blob": "2608801e20d54041c5f9ee224e37d54b92fa247d"
+      },
+      {
+        "path": "src/lib/authToken.ts",
+        "unchangedInBothCandidates": true,
+        "blob": "ed17d5bf6d119e4cde14d97f40579439e0ea38b6"
+      },
+      {
+        "path": "src/app/api/auth/login/route.ts",
+        "unchangedInBothCandidates": true,
+        "blob": "c538c34b56e11a883d99a5f6b4d896872afda57c"
+      },
+      {
+        "path": "src/middleware.ts",
+        "unchangedInBothCandidates": true,
+        "blob": "70f3b8e542af846bdf4ce2b727ff957d84b5a9b9"
+      },
+      {
+        "path": "src/lib/bulkActionServices.ts",
+        "unchangedInBothCandidates": true,
+        "blob": "cb664d3b88c7c065ab91657e398bba0e2516afa2"
+      },
+      {
+        "path": "src/app/cases/page.tsx",
+        "unchangedInBothCandidates": true,
+        "blob": "27ba6144488e8ed8ac3f402c5d7e20146c0b583d"
+      },
+      {
+        "path": "src/app/cases/new/page.tsx",
+        "unchangedInBothCandidates": true,
+        "blob": "7a771e119f0b2ecf54bfd0ad86ee7aca707fc35d"
+      },
+      {
+        "path": "src/lib/caseListFilters.ts",
+        "unchangedInBothCandidates": true,
+        "blob": "2c7888e8f6c4d0518d31739ee7d1befa0c04ebdc"
+      }
+    ]
+  },
+  "remainingIntegrationBoundaries": [
+    "C1 source/recovery and installed actor are separate from source/build PASS",
+    "MCP-only candidate depends on64 and must retain54 OAuth/demo/private-store fixes; no merge of old combined stacks",
+    "New MCP clients/pages adapters need explicit inventory and CA trace extension;63 does not attest those future modules",
+    "Pinned approved private releases and separate runtime/publisher roles required before enablement; no lazy recomputation after missing/tampered release",
+    "Regular refresh and real pilot require separate privacy/release/consent decisions"
+  ],
+  "newAccessApproved": false
+}

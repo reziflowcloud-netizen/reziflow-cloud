@@ -1,322 +1,211 @@
-# Issue57 — single C1 client-release decision and recovery packet
+# Issue57 — single C1 decision and recovery packet
 
-Preparation plus the separately owner-authorized synthetic setup and isolated
-actual-Next Preview rehearsal only. This work changed no Production deployment,
-environment, SSL, roles, grants, schedules or migrations; this document
-authorizes no Production operation or rollback. A later independent release is
-recorded below and must not be attributed to this rehearsal. MCP stays OFF; CRM reader
-stays NOLOGIN. Stripe is excluded.
-Coordinator7984636065 accepts the completed installed-driver checks; do not
-repeat installation, H1 or that matrix.
+Current authority: coordinator7989027213. This batch is offline preparation and
+new disposable LOCAL fixture tests only. No Production/deployment/database-provider
+activity, new access/cost, environment/role/grant/migration/Enforcement change,
+Preview, installed-driver or Stripe rerun. Integration stays OFF. A document,
+Draft PR or green fixture does not authorize a release, role switch or rollback.
 
-## Evidence and decision status
+## Selected source and separately protected recovery record
 
-A PASS belongs to its subject: source/build coverage, local installed drivers,
-the new isolated Next candidate, or the future Production process. The Preview
-rehearsal is neither C1 installation nor Production attestation.
+Released#62 `672f3cb2301c27ab1a4963cf912dd6378a14a4a0` is expressly selected by the
+coordinator for this review. [Inactive62 receipt](evidence/issue57-c1-inactive-62-recovery-20261223.json):
+existing protected immutable-target metadata was reconciled privately against
+that source and the coordinator's accepted alias/READY confirmation. A NEW
+separate DPAPI/closed-ACL source/recovery record was created and decrypted back
+successfully. It contains NO credential and approves no administrative actor.
+There was no fresh provider call or claim of current online revalidation.
 
-| Gate | Existing evidence / current status | Limit or remaining decision |
+The original#56 protected proposal remains byte-for-byte unchanged and inactive.
+The#62 record is not a relabeled#56 connection string or an overwritten sealed
+plan. Preserve#62 case filtering, its organization-scoped bulk CaseStatus lookup
+and#56's shared-demo restrictions. Retained#56 is not an automatic fallback that
+can discard those later guards. Privately revalidate the selected then-current
+immutable target/alias/source only within a future explicitly approved window;
+drift stops the release. Source/recovery preparation is complete, activation is
+not approved and no new DB input has been installed.
+
+## Evidence ledger and its subject
+
+| Subject | Current result | Boundary / remaining gate |
 | --- | --- | --- |
-| Current released application | At the final pin check, main/Production advanced independently to #62 672f3cb2301c27ab1a4963cf912dd6378a14a4a0, new immutable deployment READY | Existing sealed C1 source/recovery bindings still refer to #56; current source/deployment/alias must be rebound and reviewed before any C1 request |
-| Historical rehearsal/recovery baseline | #56 e1d5406fa388dfe35dba02bdfa94ad2962baa7b9 was latest and unchanged at this work's recorded teardown; its immutable deployment is retained privately | Retained does not mean latest or automatically eligible fallback after #62; no silent sealed-packet regeneration or restore approval |
-| Source/build trust | PR59 c01f536bd8e1de0ddb9a6bfd6af18dadc5aebb62:119 handlers,116 shared-Prisma paths/CA traces, five jobs PASS | Static coverage, not deployed URL/CA-path attestation |
-| Installed operator clients | libpq18.6 / Prisma5.22, Direct5432 and app Transaction6543:4/4 PASS; prior own role/session/physical binding and READ ONLY matched, one reconnect each | Completed separate subject; no live PREFLIGHT/APPLY or broader Runner authorization |
-| Actual Next Preview | [Actual synthetic hosted receipt](evidence/issue57-c1-next-hosted-20261223.json): PASS for protected Next candidate, normal logins/scoped reads and same-instance cold/warm/reconnect; completed before window expiry | Candidate-only, not Production attestation. Strict frontend TLS=true, observed Pooler backend TLS=false. Endpoint/access/settings retired; Free DB PAUSED confirmed |
-| Actual Next candidate build | Draft61 exactc321806: [Linux CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51286231238) PASS, TypeScript/Next build/artifact exclusion/login CA and observer traces; five exact base inputs byte-equal on Linux | Build receipt alone made no DB call; hosted evidence is separate. Ordinary framework browser job skipped on this exact private test branch, not a PASS |
-| Sealed candidate app actor | Existing sealed own-role evidence: ADMINISTRATIVE; matches prior approved LOCAL app identity | create-role/create-DB/replication/bypass-RLS true, superuser false; captured Vercel actor unknown; membership/admin-option envelope not collected |
-| Current captured Vercel input | DATABASE_URL / DIRECT_URL Sensitive, Production-only; values not decrypted/exported; authoritative installed-input receipt absent in reviewed records | Equality to LOCAL candidate, actor and privilege envelope NOT established |
-| Operator inventory | [Known / retired / unresolved reconciliation](issue57-residual-client-closure-20261222.md) | No repeated personal-use questions; unresolved attribution remains explicit |
-| C1 / E1 | Neither executed; C1 remains NO-GO | Stale source/recovery pin plus unresolved actor/provenance; separate concrete release and Enforcement decisions |
+| Proof63 `164f7ea10650eba3c24cb72b0f10d97f8986024d` | Four unchanged59 proof blobs;119 handlers/116 shared-Prisma CA traces, existing5/5 CI jobs PASS | Build/source proof only; NEVER merge proof branch; not captured input/actor/runtime trust |
+| Analytics64 `13cf12758b291990714907521163209ecad86cb5` | Fifteen unchanged55 Analytics blobs, reconciled status markers/resolver, existing6/6 CI jobs PASS | Draft/unwired;398 accepted local status assertions reused, not rerun; privacy/refresh not activated |
+| Accepted actual Next rehearsal61 `c3218065c9435a7a71ff1681518f30d2f2c22d13` | Actual password/scoped reads and same-instance cold/warm/reconnect PASS; endpoint retired, DB PAUSED | Its original#56-derived candidate only; backendTLS=false remains explicit; no repeat or Production attestation |
+| Existing installation receipts | On-demand Runner install/selection and offline client plan reconciled | Installed Vercel actor/input NOT established; local administrative actor remains unapproved |
+| Restricted-role alternative on exact62 |17/17 new LOCAL PG18.6 checks PASS, all owned clusters stopped | Known unsafe deletion failures were reproduced; role switch NO-GO, no grant workaround |
+| Separate Draft36 outbox fixture | Exact SQL blobs/profile verified; enqueue-only web and separate limited worker rights PASS | Fixture capability proof, not integrated36 release, migration, worker/storage deployment or grant installation |
+| Installed Runner7e6 | Existing guarded source/installation unchanged, accepted10/10 evidence reused | Closed v1 seven-reader-policy contract does not support new runtime/outbox set; reviewed compatibility candidate/profile/restore/plan needed |
+| Original two historical connections | Client-result UTC anchor and aggregate receipt retained | Individual/session continuity and exact SQL interval not retained; provider retention UNKNOWN; both origins unattributed |
+| MCP-only dependent candidate | [Draft65](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/65) exact a3e3e18f22acf1a266d6d43eb1bc6b58a3e7b324 on64; fifteen Analytics blobs preserved; local build/OAuth/actual Next adapter and demo guards PASS. Linux HTTPS and exact-head CI are tracked on the PR; local Windows guard refusal is not PASS. | Keep Draft/default OFF; separate-client inventory, exact64 preservation and local results belong to its own review |
+| C1 / E1 / pilot | NONE executed | Exact actor/input/recovery and concrete operation approvals remain separate |
 
-Preserve #56 demo restrictions, Dublin placement and reviewed deployment
-exclusions. Do not merge operator58/canary60 or test-only rehearsal61 as a CRM release. Reference54 and
-obsolete integrated33 are not the selected application artifact.
+[Source63/64 manifest and actual existing CI records](issue57-c1-source-63-64-review-20261223.md).
+The#64 library preserves k=5, joint suppression/complement protection, immutable
+organization-wide releases, closed-month bounds, bounded READ ONLY CRM queries,
+Meta Lead Ads classification and cohort/current-inventory distinctions. No new
+privacy mechanism or automatic refresh is enabled. Small organizations can still
+receive mostly suppressed results; do not lower k or promise live reporting.
 
-## Source drift and the exact scope of existing equivalence
+## Installed actor and bounded R1 proposal
 
-The original sealed application proposal and actual rehearsal base remain
-#56 e1d5406fa388dfe35dba02bdfa94ad2962baa7b9. They are historical frozen
-subjects, not a selection of the current application for installation. Against PR59c01f536, src, prisma,
-certs, package.json, package-lock.json and next.config.js were identical;
-vercel.json differed only by that test branch's deployment exclusion, preserving
-Dublin. Reuse PR59's reviewed119/116 coverage within that source scope.
+[Existing installation/session reconciliation](issue57-c1-install-session-review-20261223.md)
+found no attributable installed Vercel DB-input receipt in the reviewed scope.
+Local Runner installation22:03/selection22:04, the15:58 offline options plan,
+old inactive#56 proposal and retired H1 metadata are different subjects. None
+proves current captured input equality. This finding does not assert global
+absence of an owner-held record elsewhere.
 
-At the final pin check, the executor independently observed merged PR62 head
-b17d432228fd2e3038c30e74cb64ff0c581d3347 and current main
-672f3cb2301c27ab1a4963cf912dd6378a14a4a0, with a different READY Production
-deployment. This was not a merge, deployment or authorization by the C1 executor.
-The reviewed difference from #56 is eight files,76 additions/12 removals:
-handoff, Case/new-Case UI and localization/list filtering, an organization-scoped
-CaseStatus lookup in bulkActionServices, browser regression coverage and a
-branch-specific Vercel deployment exclusion. No migration or dependency change
-was found in that diff. PR62's [framework CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51303915925)
-and [Meta/release CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51303915937)
-PASS are reused, not rerun by this work.
+Existing sealed LOCAL flags are administrative: create-role/create-DB/replication/
+bypass-RLS true, superuser false. Identity matching to a prior LOCAL principal
+is not approval of that privilege envelope or equality to the deployed actor.
+Do not borrow a maintenance credential or approve the administrative candidate
+because an isolated least-privilege fixture works.
 
-The executor's narrow critical-input comparison found package/lock, prisma,
-certs, next.config, the shared application Prisma client and auth/login unchanged
-between #56 and #62. This prepares a reviewed source-rebinding decision; it
-does not make the entire application byte-identical or transfer the #56-based
-Preview receipt into Production attestation for #62. The completed candidate
-PASS remains attached to its exact recorded rehearsal source. Do not repeat
-accepted H1/driver/rehearsal tests merely because a different release appeared.
+[Concrete R1 protocol](issue57-c1-current-process-proposal-20261223.md) proposes
+ONE bounded own-metadata READ ONLY observation on the actual existing shared
+client in the privately pinned current deployment: maxWait1s/total6s,
+statement3s/lock1s, own flags/membership/admin-option/ownership counts and own TLS
+row; private identity/target comparison, fixed sanitized output, no business
+rows, other-session snapshot, secrets, disconnect or retry. This is NOT executed.
+No supported safe invocation capability is established in the current#62 records;
+there is no accepted one-shot hook. Do not invent a public SQL endpoint, extract
+credentials, attach a debugger or use unsupported process injection.
 
-Before a future C1 request, review and privately record the selected #62 (or
-other explicitly selected) application artifact, new immutable baseline/alias,
-critical-input equivalence, recovery eligibility and any relevant new guards.
-The existing sealed secret proposal remains source#56 and inactive; do not
-silently rewrite it, adopt current main automatically or install it against #62
-under the old source pin. Any newly bound protected packet needs its exact
-review and release decision in addition to the unresolved actor/provenance gates.
+A newly instrumented build is a NEW artifact with newly captured settings and
+cannot retroactively attest the current#62 process. If no approved existing-
+process capability is available, mark it UNAVAILABLE and require an explicit
+protected-replacement/provenance decision instead. A future instrumented release
+needs its own exact source/delta/window and proves only that selected future
+artifact. SQL backendTLS is not frontend TLS/CA-file attestation.
 
-Public CA: certs/supabase-prod-ca-2021.pem. Canonical Git/LF PEM SHA256 for
-the Linux build is
-700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7.
-The existing Windows CRLF checkout PEM SHA256 is
-1dcaafbf6fda7f21e34ff35825c1a1354408ea11e5839157e690af851c73453a.
-Both encode the same certificate, DER SHA256 fingerprint
-807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA.
-This is checkout line-ending conversion, not CA rotation. Do not claim identical
-PEM bytes across the two line-ending forms; compare the canonical Linux bytes
-and certificate identity for the actual hosted artifact.
-Locked Prisma/client5.22, Next16.5.3, Node24.x. The Preview receipt must pin exact
-commit/build, lockfile, generated client, CA bytes, actual runtime CA location
-and every test-only delta. Separately built deployments are not binary-identical.
-Do not call an instrumented artifact byte-identical to released source; review
-its deltas and exclude test-only instrumentation from Production selection.
+The proposed own-metadata query works under the new local restricted role;
+that validates its query scope, not a Production execution mechanism. Local18.6
+pg_control_system() execution also succeeded under existing defaults without a
+new GRANT. Production capability is UNKNOWN; no default denial or need for a
+new metadata helper is inferred. Any later denial stops without expanding access.
 
-## Bounded actual-Next rehearsal contract
+## Restricted roles, history and outbox: tested outcome
 
-The separate Free/Nano Ireland synthetic project was created with Data API OFF
-and no GitHub connection. The earlier uncreated-form/initial-credential stage
-and bootstrap authentication refusals are historical attempts; the completed
-executor receipt supersedes them without authorizing replay. The synthetic
-bootstrap owner stayed in local setup only, never Preview runtime. Fifty-five
-migrations were applied only to the new synthetic database. Two active artificial
-tenants and one inaccessible migration-bootstrap organization were preserved.
-The new test role had DML on52 model tables, no migration-ledger access, ownership,
-administrative flags or memberships. No Production/maintenance/private-MCP secret
-was borrowed. [Current execution record](issue57-next-rehearsal-20261223.md) and
-[sanitized hosted receipt](evidence/issue57-c1-next-hosted-20261223.json) describe
-the actual bounded window and cleanup. The separate Free database dashboard
-confirmed PAUSED; this was not inferred from Preview deletion or NOLOGIN.
+[17-check local report](issue57-c1-role62-local-20261223.md) pins exact62 source,
+Prisma5.22, all reviewed fixture blobs and actual test hashes. Actual handlers run
+with a stubbed synthetic authentication context and provider stubs; it is not a
+new HTTP/login/vendor/TLS result. The conservative52-table DML profile keeps three
+history tables direct SELECT/INSERT only and denies history UPDATE/DELETE, DDL,
+TRUNCATE, migration-ledger access and owner SET ROLE. Historical RLS baseline32
+and exact31 proposed runtime policies are simulated locally; no current live
+policy snapshot was read. A shared role is not per-tenant RLS; route predicates
+remain necessary. Positive/foreign-tenant Case bulk tests verify the#62 scoped
+CaseStatus read; removing existing SELECT refuses atomically, with no wider grant.
 
-Use existing protected Preview infrastructure, no new paid service, one recorded
-start/expiry window and an independent teardown path. No Production credentials,
-real records/copied dumps, fallback or maintenance/private-MCP credential borrowing.
-Builds never migrate. Use the actual shared application Prisma module and Next
-runtime/route packaging, not a standalone diagnostic substituted for CRM.
+Three confirmed release blockers remain:
 
-Use newly isolated synthetic credentials and artificial tenants/fixtures.
-Provider integrations and notifications must be inert/mocked: no payment,
-email, push, CRM webhook, upload-provider or scheduled-job side effects.
-Verify protected unauthenticated refusal; do not disable deployment protection,
-expose a public DB diagnostic endpoint, log secrets/URLs/request bodies or persist
-token-bearing traces. Test-only instrumentation must be reviewed, private and
-absent from the selected Production release. Publish bounded sanitized results.
+1. Client DELETE500 can already remove Payment/Comment/cascaded CommentRevision
+   before a denied StatusHistory DELETE; Client/Case/history remain. This is
+   partial DB loss, not an acceptable role-switch result.
+2. Organization DELETE refuses its direct protected-history deletion. Its DB
+   transaction rolls back and retains tested children/CaseDocument; grants must
+   not be widened to make the destructive path pass.
+3. Client, Case AND Organization call external cleanup before DB success. Real
+   local provider stubs ran before later DB refusals; no real file/provider was
+   touched. DB rollback cannot restore an external object.
 
-The actual receipt must distinguish:
+Close these through a separately reconciled atomic-deletion/outbox candidate
+preserving current deletion/history policy and tenant/admin/archive rules.
+Do not port the obsolete application stack or grant direct history DELETE.
 
-- Actual Next process/shared client, approved CA bytes/resolved path and strict
-  options; exact source/build and isolation binding held privately.
-- Cold and warm application requests; controlled client/pool reconnect on that
-  same isolated target. Repeated ordinary requests are not a controlled reconnect.
-  Frontend and observed backend TLS are separate; continuity is not proof of a
-  new backend process.
-- Real synthetic login, tenant-scoped reads and bounded read-only metadata
-  transactions, preserving auth, CSRF, secure cookies and isolation with provider
-  effects inert. Broader bulk/notification/concurrency regressions retain their
-  accepted source/CI scope, not a new hosted execution claim.
-- Safe error codes and observed scope limitations, no raw identities or records.
-- Teardown: revoke temporary access, stop owned processes/tunnels, remove only
-  rehearsal-specific Preview deployment/settings, verify old authorized URL
-  unavailable and original Production metadata unchanged.
+Released62 has NO DocumentCleanupJob. Only a separate local stage applies frozen
+Draft36 migration/profile blobs: FORCE RLS/default managed-role revocation;
+web INSERT-only with same-transaction organization context/initial pending state;
+no SELECT/RETURNING/update/delete/truncate. A distinct worker can SELECT and
+update only payload/lease/state/retry columns, with no CRM/history/ledger/insert/
+delete/key move/sequence/schema capability. These SQL fixture successes do not
+claim integrated atomic handler, encrypted worker/storage or Production readiness.
 
-Reuse accepted negative CA/hostname, installed-driver, H1, vendor and restore
-proof unless a changed artifact specifically requires a new test. Rehearsal PASS
-proves its Next candidate only, never current Production actor/options/backend.
+[Runner compatibility decision](issue57-c1-runner-role-compatibility-20261223.md)
+keeps7e6 installation/profile/launchers unchanged. Its physical target/actor/TLS,
+source/ledger, strict closed-policy/sequence/default-ACL, lock, backup/restore and
+sealed-plan/final-Apply guards stay intact. The seven-reader-policy v1 contract
+cannot be silently used for31 runtime plus3 outbox policies. Prepare/review an
+explicit closed compatible source/profile contract with mutation/restore refusals
+before a separately authorized install/role/outbox window. No count/name-only
+approval, missing-policy ignore, RLS disable, old-plan edit or broad GRANT.
 
-## Hosted receipt ledger — actual synthetic Next candidate
+Four identities stay separate: authorized maintenance/migration owner, limited
+CRM web actor, isolated MCP reader and distinct outbox worker. A changed identity/
+policy/structure requires a NEW protected profile/binding and fresh sealed plan,
+not administrative web/maintenance substitution. Public-data backup with no owner/
+ACL does not restore logins/grants/private-store contents or prove worker rights.
 
-One protected Dublin Preview at rehearsal source
-c3218065c9435a7a71ff1681518f30d2f2c22d13, derived from released#56
-e1d5406fa388dfe35dba02bdfa94ad2962baa7b9, reached READY. The executor's
-[sanitized receipt](evidence/issue57-c1-next-hosted-20261223.json) records the
-following observed results. These PASS results belong only to that candidate,
-not the current Production process, client identity or configuration.
+## Original session window and minimum R2 request
 
-| Hosted subject | Current receipt slot | Required evidence boundary |
-| --- | --- | --- |
-| Isolated target and test app role | PASS | Separate synthetic database; bootstrap-only owner never in app; new test role52-model DML only, no ledger/ownership/admin flags/memberships; READ ONLY own-metadata identity checks passed |
-| Deployed actual Next artifact | PASS | One READY/dub1 Next16.5.3/Prisma5.22 Preview at exact source above; reviewed deltas and approved canonical CA at /var/task/certs/supabase-prod-ca-2021.pem, SHA256700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7 |
-| Platform and private request protection | PASS within recorded window | Platform unauthenticated access refused; missing/wrong private token404; cross-origin login403; contact write blocked404; access retired and endpoint unavailable before expiry |
-| Normal synthetic password sessions | PASS | Three ordinary password logins A/A/B; Secure/HttpOnly/SameSite=Lax cookies; synthetic identity privately matched, no pre-signed-session substitute |
-| Cold/warm/controlled reconnect | PASS | Three server-log receipts on the SAME opaque application-process instance and actual imported Prisma client: cold, warm, controlled disconnect/reconnect; HTTP success alone was not used as proof |
-| Tenant-scoped app reads | PASS | Eighteen HTTP requests: exact A10/B5 Leads, Clients2/1 and Cases2/1; nested foreign fixture identifiers absent; organizationId override retained own scope |
-| Frontend/backend TLS | Frontend PASS; backend=false observed | Strict frontend trust=true and own READ ONLY metadata passed; Pooler-to-PostgreSQL backend=false is explicit, never relabeled true or used to authorize Enforcement |
-| Endpoint/access/settings teardown and unchanged Production at that observation | PASS | Bounded share revoked, test role NOLOGIN, Preview soft-deleted (provider retention one day),19 branch settings removed, original33 environment metadata unchanged and then-current#56 READY; old authorized login404/DEPLOYMENT_NOT_FOUND before expiry. Later independent#62 is recorded separately above |
-| Separate synthetic database pause | PASS | Dashboard explicitly confirmed PAUSED after the request completed. No physical deletion or immediate erasure claim |
+The exact retained client-result UTC marker is **2026-12-22T16:07:49.206Z**.
+The producer records it AFTER the transaction; SQL start/end and server capture
+time are not retained. Thus the exact original SQL interval cannot be supplied
+honestly. Local file creation/write metadata corroborate receipt writing only.
+Aggregate metadata WAS retained: four provider-labeled and two unclassified
+connections, none counted active; one of the two unclassified had backend TLS.
+Individual IDs/start times/labels/role/address/continuity were NOT retained.
+No origin is inferred from those counts or from a later Runner installation.
 
-This rehearsal exercises login and scoped reads only. Broader transaction/bulk/
-notification regressions are reused accepted source/CI evidence, not newly
-executed hosted workload coverage. A middleware404 on a blocked route proves
-the private guard, not that route's tenant authorization. Existing vendor and
-MCP revocation acceptance is a separate subject and is not repeated or claimed
-by this Next receipt.
+R2, if separately authorized, first determines retained metadata types and oldest/
+newest UTC coverage only. If suitable continuity/connection metadata exists,
+request bounded retained metadata around the client-result anchor, proposed
+16:06:49.206Z–16:08:49.206Z on2026-12-22, correlated privately with attributable
+existing operator records. This proposed lookup is NOT the missing exact SQL
+window. Output only counts/classifications and private equality/continuity
+conclusions; no identities/addresses/query text/CRM records. Stop on absence,
+clock ambiguity or denial. No fresh snapshot, wider search, new access/grants,
+prospective observation or repeated owner question is silently substituted.
+Provider retention remains UNKNOWN because no fresh provider/log read occurred.
+If historical attribution is impossible, retain the two unresolved origins and
+make that E1 residual-risk decision explicit. It is not a global inventory PASS.
 
-## Protected replacement candidate and app-actor decision
+## Release decisions and recovery after future builds
 
-Exact secret-bearing bytes and immutable recovery deployment reference are
-DPAPI-sealed locally and inactive. [Public parameter-only receipt](evidence/issue57-crm-client-candidate-20261222.json).
-No private account/role/host/credential binding belongs in this packet.
+1. Complete actor/input/provenance selection through an attributable current
+   installation record, approved bounded current-process capability, or explicit
+   exact protected replacement decision. The separate inactive62 source/recovery
+   record alone contains no DB input and cannot approve a credential.
+2. If choosing a new restricted CRM actor, first reconcile/review atomic deletion,
+   history/outbox/worker/storage and Runner compatibility candidates on the then-
+   current baseline, preserving62 and demo guards. Their separate migration/
+   grants/installation windows are NOT implicit in a TLS-only C1 decision.
+3. Bind a concrete C1 request to the exact selected artifact/build, protected
+   approved input/actor/privilege classification, immutable pre-C1 target/alias,
+   safe parameter diff, operator, health method and recovery authority. Planned
+   TLS keys are DATABASE_URL sslmode=require, sslaccept=strict, canonical bundled
+   sslcert path and pgbouncer=true; preserve approved target/credential/limits and
+   unrelated query values. Leave DIRECT_URL, topology and roles untouched unless
+   separately authorized. Do not treat a LOCAL diff as the captured Vercel diff.
+4. Observe the actual selected future process within its approved scope; source/
+   CA traces, earlier Preview or a different DB client are not its attestation.
+   Stop on source, binding, actor, privilege, trust or health mismatch. No weaker
+   TLS, alternate target, widened rights or automatic rollback.
+5. Recover an approved retained IMMUTABLE deployment only under that concrete
+   recovery authority. It uses its own captured environment and preserves62's
+   guards; it does not restore project settings. Sensitive/write-only original
+   DB input has no attributable recoverable value in the reviewed records.
+   **Freeze later builds after immutable rollback** until an authoritative old
+   input is restored by its custodian or a separately reviewed replacement is
+   explicitly approved. Rebuilding an old SHA captures current project settings
+   and is not restoration. Source, alias/deployment and settings recovery remain
+   separately evidenced; no automatic recovery action is authorized.
+6. E1 Enforcement is a later separate decision after actual strict C1 client proof
+   and classified used-client readiness/residual inventory handling. Existing
+   observed Pooler backendTLS=false stays explicit. A pre-C1 artifact is not an
+   automatic strict-compatible post-Enforcement fallback; any reversal needs
+   separate named authority. No toggle or reversal occurs in this batch.
+7. Analytics64 stays Draft/unwired. The MCP-only dependent diff must be reviewed
+   on it, then reconciled again after its eventual release. Retain all54 fixes,
+   new demo refusals and exact64 privacy/status semantics, separate reader/private
+   clients, approved release pins and no recompute fallback, OFF-by-default and
+   no model/API-key/chat UI. Installation OFF, first real-organization consent/
+   privacy/recovery/pilot enablement and later catalog publication are separate
+   future decisions. Accepted vendor/Preview/driver/history evidence is reused.
 
-| Proposed key/setting | Frozen candidate | Evidence boundary |
-| --- | --- | --- |
-| DATABASE_URL route/actor/password/database | Existing protected LOCAL app Transaction6543 input, preserved by planner | Completed local drivers authenticated this input; equality to captured Vercel input/actor NOT established |
-| sslmode | require | Installed Prisma5.22 compatibility already tested |
-| sslaccept | strict | Preserve CA/hostname validation; negative controls reused |
-| sslcert | /var/task/certs/supabase-prod-ca-2021.pem | Actual synthetic Next candidate path/CA verified; eventual Production process still needs its separate artifact/configuration attestation |
-| pgbouncer | true | Existing6543 route; not a TLS flag |
-| Other values/limits | Preserve identified LOCAL input | Probe-only connection_limit1 and5-second pool/socket controls NOT promoted |
-| Vercel DIRECT_URL | No change proposed | Do not move maintenance credentials into the web application |
-
-The [sanitized role review](evidence/issue57-c1-role-review-20261223.json) records
-the result. Existing sealed technical evidence was reconciled offline; no new DB query or
-driver check was performed. Across the six libpq observations on approved LOCAL
-application and Direct inputs, the same previously approved local identity had:
-
-| Own-role flag | Existing observed value |
-| --- | --- |
-| superuser | false |
-| create-role | true |
-| create-DB | true |
-| replication | true |
-| bypass-RLS | true |
-| login | true |
-
-Therefore this sealed candidate actor is ADMINISTRATIVE, not least privilege.
-No difference from the prior approved LOCAL app identity was found in that
-record. This is principal-identity matching, not an independently established
-comparison to a prior approved privilege envelope. This does not establish
-equality to the current deployed Vercel actor.
-Membership/admin-option and complete ownership/privilege envelopes were not
-collected and remain UNKNOWN. No names or raw role rows are published.
-
-Do not install an administrative/different actor merely because it authenticates.
-The candidate's administrative status and missing deployed-actor provenance are
-material C1 decision blockers: do not automatically substitute this actor into
-CRM. An exact actor/privilege review and explicit identity decision are needed;
-preparing a restricted-role alternative would require its separate reviewed
-role window. C1 includes no new role, role switch, password rotation, grant
-expansion or borrowing maintenance/owner credentials. Roles/grants remain
-unchanged in Production. This identity decision is separate from the TLS-parameter proposal.
-
-The actor decision must explicitly select an attributable installed-input
-record or the named protected replacement and acknowledge its known privilege
-classification. An administrative LOCAL actor is not approved by a successful
-synthetic least-privilege test, by principal-name equality, or by this document.
-If the chosen actor differs or a restricted Production actor is needed, stop
-for that separately reviewed role/credential window; no C1 TLS setting proposal
-implicitly authorizes a role switch. If provenance/actor authority remains
-unresolved, C1 remains NO-GO rather than silently accepting a new identity.
-
-Two provenance paths: reconcile an authoritative current installed-input receipt;
-or explicitly approve the exact protected replacement because that receipt is
-unavailable. The latter is not an exact Production before/after diff. Privately
-verify approved target/actor/topology and the diff against the named input.
-Hashing an unrelated local URL or copying PASS cannot manufacture provenance.
-
-## One future C1 release decision
-
-A final C1 request binds these fields into one protected packet:
-
-1. Exact selected source/build, Node/Prisma/CA identity and reviewed deltas;
-   the observed drift to#62 invalidates the old source/recovery selection until
-   explicitly rebound and reviewed. No automatic current-main adoption.
-2. Chosen provenance path, exact inactive replacement reference, actor privilege/
-   equality result, target/topology and safe parameter diff.
-3. Actual-Next rehearsal and expiry/teardown receipt, explicitly candidate-only.
-4. Inventory outcome/residual risk and smallest additional read-only evidence
-   needed for unresolved attribution; no extended access or repeated owner questions.
-5. Exact retained pre-change immutable#56-safe deployment/alias, permitted recovery
-   action, named operator and future-build setting strategy.
-6. Authorized method to attest selected actual Production CRM process: own technical
-   metadata/strict options/CA resolution, cold/warm/reconnect, safe login/scoped-flow
-   health; inert synthetic workloads only where separately approved. No public
-   diagnostic endpoint or real-record smoke writes.
-
-Evidence-ready is not release-authorized. The executor supplies one immutable
-packet with the filled hosted ledger and remaining actor/inventory decisions;
-the owner/coordinator then considers the concrete C1 operation. The two old
-unattributed sessions remain an explicit inventory limitation even if the new
-synthetic app succeeds. They are not retrospectively assigned to pgAdmin,
-Runner, QStash or another known client. C1 must preserve that residual risk;
-global Enforcement readiness still requires the separate used-client closure.
-
-Only after that concrete approval install its DATABASE_URL configuration on the
-selected CRM artifact. Leave DIRECT_URL, topology, roles, grants, schedules,
-compute, MCP and Enforcement unchanged. Preview PASS authorizes no release.
-Require correct identity/binding, strict trust and packaged CA path, successful
-cold/warm/reconnect and representative health under the approved scope.
-
-Record baseline; observe at5/15/30 minutes: /login200, authenticated scoped flows,
-no new P1001/P1011/P2024/EOF/auth errors, no growing pool wait/notification backlog
-or sustained latency/error rise. Stop on mismatch or unresolved input/trust;
-no alternate host, weakened trust or permission widening.
-
-## C1 recovery target and future-build recovery plan
-
-The exact retained#56 immutable recovery deployment reference is in the original
-sealed packet. It is no longer the latest Production baseline after independent
-#62 and is not automatically an eligible recovery target. Before a future C1
-window, bind the actual then-current immutable deployment and alias privately,
-retain its captured credentials and review any alternative fallback explicitly.
-A source SHA alone is not a recovery deployment identifier. In particular,
-falling back from#62 to#56 may discard the later organization-scoped CaseStatus
-guard and other fixes; narrow TLS-input equivalence does not approve that loss.
-Do not silently replace the sealed#56 reference with a new identifier or restore
-the older snapshot without its separate compatibility/security review.
-
-If C1 fails before Enforcement: freeze new releases/automatic continuation,
-classify safe errors and restore only the named immutable target under recorded
-recovery authority. Recheck alias and health. Rebuilding the previous SHA would
-capture current project settings and is not restoration of the previous snapshot.
-
-Deployment recovery does not restore write-only project environment settings.
-Before any subsequent build, separately reconcile DATABASE_URL with its approved
-protected source and installation receipt; DIRECT_URL stays untouched. If the
-original Sensitive value has no recoverable authoritative record, do not promise
-byte-for-byte setting restoration. Freeze future releases until that approved
-original input or a separately approved repair/replacement is available. Do not
-reset/overwrite credentials to force recovery. Retaining the old immutable
-snapshot does not solve future-build provenance by itself.
-
-Before a future C1 window, name the exact future-build recovery input and its
-custodian, or explicitly record that old setting restoration is unavailable and
-later builds will remain frozen after immutable rollback. Do not promise that
-re-running an old source revision recreates its captured secret environment.
-No recovery action, including immutable rollback or Enforcement reversal, is
-executed automatically by a failed gate in this packet.
-
-Record successful C1's strict artifact/configuration and compatible immutable
-fallback privately. Keep deployment recovery and project-setting reconciliation
-separately evidenced. No automatic rollback is performed or authorized here.
-See [environment scope](https://vercel.com/docs/environment-variables/managing-environment-variables),
-[captured credentials](https://vercel.com/docs/environment-variables/rotating-secrets)
-and [Instant Rollback](https://vercel.com/docs/instant-rollback).
-
-## E1 remains a later separate decision
-
-Existing local Pooler frontend TLS passed; Pooler-to-PostgreSQL backend TLS=false
-is the pre-Enforcement baseline, not a PASS or grounds for an early toggle.
-Complete actual Production C1 strict-client proof and classified used-client
-readiness before requesting E1. Its packet names CRM-only setting, current strict
-snapshot, unchanged roles/topology/compute, reconnect checks for each used mode,
-and recovery operator/authority. Only after its authorized toggle/reconnect may
-backend TLS be verified true with correct identity/binding and5/15/30-minute health.
-
-After Enforcement an unattested pre-C1 snapshot is not automatically an eligible
-fallback. Use only a verified strict-compatible immutable snapshot under explicit
-authority, or a separately named Enforcement-reversal decision. No automatic
-reversal, weaker trust, alternate host, grant expansion or credential substitution.
-MCP OFF, reader NOLOGIN; PR30 and unrelated backlog preserved.
+C1 readiness is **NO-GO pending its actor/input/runtime/recovery decisions**;
+restricted-role/outbox cutover and E1 are independently not ready. Offline
+preparation is not permission to change Production. Keep proof63/test61 and
+obsolete combined33/34/35/54 out of the selected application release;64 supersedes
+conflicting55. PR30 and unrelated backlog remain preserved.

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "event": "C1_INACTIVE_62_SOURCE_RECOVERY_PREPARED",
+  "preparedUtc": "2026-12-23T12:18:34.5664914Z",
+  "selectedSource": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "coordinatorComment": 7989027213,
+  "verification": "Existing protected metadata plus coordinator confirmation; offline only",
+  "immutableTargetPrivatelyReconciled": true,
+  "newRecordDpapiReadbackPass": true,
+  "old56ProtectedProposalByteUnchanged": true,
+  "newRecordSeparateAndInactive": true,
+  "credentialCopiedOrApproved": false,
+  "freshProviderActivity": 0,
+  "databaseConnections": 0,
+  "configurationInstalled": false,
+  "productionReady": false,
+  "futureBuildRecoverySeparate": true
+}
