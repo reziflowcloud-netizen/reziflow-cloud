@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {spawn,spawnSync} from 'node:child_process'
 import {materialize,verifyArtifact,sourceLoader,digest,childPath,regular,RELEASE62,ATOMIC66} from './artifact.mjs'
-import {awaitWorkerGate} from './worker-control.mjs'
+import {awaitWorkerGate,isOutboxNoAclRefusal} from './worker-control.mjs'
 
 const here=dirname(fileURLToPath(import.meta.url)),source=resolve(here,'../..')
 assert.equal(process.env.TRANSITION_QA_CUTOVER,'owned-local-synthetic-only')
@@ -217,8 +217,13 @@ try{
    const recoverDb=newClient(restoredOwner.href);const [binding]=await recoverDb.$queryRaw`SELECT encode(sha256(convert_to(s.system_identifier::text||':'||d.oid::text,'UTF8')),'hex') AS value,current_setting('data_directory') AS directory FROM pg_control_system() s CROSS JOIN pg_database d ON d.datname=current_database()`;assert.notEqual(binding.value,expectedBinding);assert.equal(realpathSync(binding.directory),expectedData)
    const copied=await recoverDb.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.equal(copied.encryptedPayload,before.encryptedPayload);assert.equal(copied.status,'pending')
    const workerProbe=newClient(restoredWorker.href),workerLoad=sourceLoader(retained.root,workerProbe,null,require,ts)
+   await identity(workerProbe,workerRole)
    await assert.rejects(workerProbe.$queryRawUnsafe('SELECT id FROM public."DocumentCleanupJob"'),permission)
-   await assert.rejects(workerLoad.load('src/lib/documentCleanupWorker').runDocumentCleanupBatch(workerProbe,workerRole,async()=>{throw Error('UNREACHABLE_PROVIDER')}),e=>permission(e)||(e?.code==='P1010'&&e?.meta?.modelName==='DocumentCleanupJob'))
+   let refusedProviderEffects=0
+   await assert.rejects(workerLoad.load('src/lib/documentCleanupWorker').runDocumentCleanupBatch(workerProbe,workerRole,async()=>{refusedProviderEffects++;throw Error('UNREACHABLE_PROVIDER')}),isOutboxNoAclRefusal)
+   assert.equal(refusedProviderEffects,0)
+   const refusedState=await recoverDb.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}}),queueState=row=>[row.encryptedPayload,row.status,row.attempts,row.notBefore.toISOString(),row.leaseUntil?.toISOString()||null,row.leaseToken,row.lastError,row.updatedAt.toISOString()]
+   assert.deepEqual(queueState(refusedState),queueState(copied))
    await workerProbe.$disconnect();clients.delete(workerProbe)
    const spec=JSON.parse(readFileSync(join(source,'scripts/local-maintenance/split-role-v2-contract.json'),'utf8'))
    let acl='REVOKE CREATE ON SCHEMA public FROM PUBLIC;REVOKE CREATE,TEMPORARY ON DATABASE "'+name+'" FROM PUBLIC;'

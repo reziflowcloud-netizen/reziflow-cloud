@@ -9,3 +9,12 @@ export async function awaitWorkerGate(started,result,timeoutMs=15000){
   ])
  }finally{clearTimeout(timer)}
 }
+
+export function isOutboxNoAclRefusal(error){
+ if(error?.meta?.code==='42501')return true
+ if(error?.code==='P1010'&&error?.meta?.modelName==='DocumentCleanupJob')return true
+ // Prisma 5.22 can wrap the native permission SQLSTATE without .code/.meta.
+ // Match only the observed driver structure and exact target, independently
+ // of the server's localized text; arbitrary UnknownRequest errors refuse.
+ return error?.name==='PrismaClientUnknownRequestError'&&typeof error.message==='string'&&/\bDocumentCleanupJob\b/.test(error.message)&&/\bcode:\s*"42501"/.test(error.message)
+}

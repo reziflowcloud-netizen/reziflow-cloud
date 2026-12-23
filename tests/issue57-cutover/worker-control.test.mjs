@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {join,dirname,basename} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {randomUUID} from 'node:crypto'
-import {awaitWorkerGate} from './worker-control.mjs'
+import {awaitWorkerGate,isOutboxNoAclRefusal} from './worker-control.mjs'
 
 test('real child refusal before delivery is observed and a bounded receipt is written', {timeout:15000},async()=>{
  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(systemroot|windir|path|pathext|comspec|temp|tmp|userprofile|localappdata|appdata)$/i.test(k)))
@@ -41,4 +41,21 @@ test('delivery start wins while later worker failure remains observed',async()=>
  await awaitWorkerGate(Promise.resolve(),result,100)
  rejectResult(Error('SYNTHETIC_LATER_FAILURE'))
  await assert.rejects(result,/SYNTHETIC_LATER_FAILURE/)
+})
+
+test('only the observed outbox permission wrapper is accepted among unknown driver errors',()=>{
+ const unknown=message=>({name:'PrismaClientUnknownRequestError',message})
+ assert.equal(isOutboxNoAclRefusal(unknown('DocumentCleanupJob query: PostgresError { code: "42501", localized message omitted }')),true)
+ assert.equal(isOutboxNoAclRefusal({meta:{code:'42501'}}),true)
+ assert.equal(isOutboxNoAclRefusal({code:'P1010',meta:{modelName:'DocumentCleanupJob'}}),true)
+ for(const error of [
+  {name:'Error',message:'DocumentCleanupJob code: "42501"'},
+  unknown('OtherModel code: "42501"'),
+  unknown('OtherDocumentCleanupJob code: "42501"'),
+  unknown('DocumentCleanupJobShadow code: "42501"'),
+  unknown('DocumentCleanupJob code: "42P01"'),
+  unknown('DocumentCleanupJob incidental42501'),
+  {code:'P1010',meta:{modelName:'OtherModel'}},
+  {code:'P1010'}
+ ])assert.equal(isOutboxNoAclRefusal(error),false)
 })
