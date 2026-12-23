@@ -5,8 +5,7 @@ import type { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
-import { deleteCloudinaryDocumentResources } from '@/lib/cloudinary'
-import { deleteDropboxFile, getDropboxSettings } from '@/lib/dropbox'
+import { queueDocumentCleanup,queuedDocumentCleanup } from '@/lib/documentCleanup'
 import { caseWhereForScope, getDataAccessScope } from '@/lib/apiScope'
 import { resolveUserIdForEmployee } from '@/lib/employeeSync'
 import { shouldRetirePersonalAppearTask } from '@/lib/caseImportantDateTasks'
@@ -313,10 +312,10 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     const expected = legacy ? existing.updatedAt : new Date(body.expectedUpdatedAt)
     if (Number.isNaN(expected.getTime())) return NextResponse.json({ error: 'Invalid version' }, { status: 400 })
     if (expected.getTime() !== existing.updatedAt.getTime()) return NextResponse.json({ error: 'CASE_CONFLICT' }, { status: 409 })
-    if (baseData.serviceId && !(await prisma.service.findFirst({ where: { id: baseData.serviceId, organizationId } }))) {
+    if (baseData.serviceId && !await prisma.service.findFirst({ where: { id: baseData.serviceId, organizationId } })) {
       return NextResponse.json({ error: 'Invalid service' }, { status: 400 })
     }
-    if (employeeId && !(await prisma.employee.findFirst({ where: { id: employeeId, organizationId } }))) {
+    if (employeeId && !await prisma.employee.findFirst({ where: { id: employeeId, organizationId } })) {
       return NextResponse.json({ error: 'Invalid employee' }, { status: 400 })
     }
     const customValues = body.customFieldValues
@@ -395,60 +394,27 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
 
 export async function DELETE(_: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const user = await getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const organizationId = getOrganizationId(user)
-  if (!isOrganizationAdmin(user)) {
-    return NextResponse.json({ error: 'Only organization admin can delete cases' }, { status: 403 })
-  }
-
-  const existing = await prisma.case.findFirst({
-    where: { id: params.id, organizationId },
-    select: { id: true, caseNumber: true, status: true },
-  })
-  if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  if (!isArchiveStatus(existing.status)) {
-    return NextResponse.json({ error: 'Case must be archived before deletion' }, { status: 409 })
-  }
-
-  const documents = await (prisma as any).caseDocument.findMany({
-    where: { caseId: params.id },
-    select: {
-      publicId: true,
-      fileType: true,
-      storageProvider: true,
-      storageId: true,
-      storagePath: true,
-      dropboxStorageId: true,
-      dropboxPath: true,
-      case: { select: { organization: { select: { settings: true } } } },
-    },
-  })
-
-  const tasks = await prisma.task.findMany({
-    where: { organizationId },
-    select: { id: true, title: true, description: true },
-  })
-  const taskIds = tasks
-    .filter(task => taskBelongsToCase(task, existing.id, existing.caseNumber))
-    .map(task => task.id)
-
-  const deletedCloudinaryFiles = await deleteCloudinaryDocumentResources(documents)
-
-  for (const doc of documents as any[]) {
-    const dropboxPathOrId = doc.dropboxStorageId || doc.dropboxPath || doc.storageId || doc.storagePath || (doc.storageProvider === 'dropbox' ? doc.publicId : null)
-    if (!dropboxPathOrId) continue
-    const dropbox = getDropboxSettings(doc.case?.organization?.settings)
-    if (!dropbox.accessToken) continue
-    try { await deleteDropboxFile(dropbox.accessToken, dropboxPathOrId) } catch (error) {
-      console.error('Dropbox delete error:', error instanceof Error ? error.name : 'UnknownError')
-    }
-  }
-
-  await prisma.$transaction([
-    prisma.task.deleteMany({ where: { id: { in: taskIds } } }),
-    prisma.case.delete({ where: { id: params.id } }),
-  ])
-
-  return NextResponse.json({ success: true, deletedTasks: taskIds.length, deletedCloudinaryFiles })
+  const user=await getUser()
+  if(!user)return NextResponse.json({error:'Unauthorized'},{status:401})
+  const organizationId=getOrganizationId(user)
+  if(!isOrganizationAdmin(user))return NextResponse.json({error:'Only organization admin can delete cases'},{status:403})
+  try{
+    const outcome=await prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM "Case" WHERE id=${params.id} AND "organizationId"=${organizationId} FOR UPDATE`
+      const existing=await tx.case.findFirst({where:{id:params.id,organizationId},select:{id:true,caseNumber:true,status:true,organization:{select:{settings:true}}}})
+      if(!existing)return {error:'Not found',status:404} as const
+      if(!isArchiveStatus(existing.status))return {error:'Case must be archived before deletion',status:409} as const
+      await tx.$queryRaw`SELECT id FROM "CaseDocument" WHERE "caseId"=${existing.id} FOR UPDATE`
+      const documents=await tx.caseDocument.findMany({where:{caseId:existing.id},select:{publicId:true,fileType:true,storageProvider:true,storageId:true,storagePath:true,dropboxStorageId:true,dropboxPath:true}})
+      const cleanupJobs=await queueDocumentCleanup(tx,organizationId,documents,existing.organization?.settings,'case')
+      const tasks=await tx.task.findMany({where:{organizationId},select:{id:true,title:true,description:true}})
+      const ids=tasks.filter(task=>taskBelongsToCase(task,existing.id,existing.caseNumber)).map(task=>task.id)
+      const deleted=await tx.task.deleteMany({where:{id:{in:ids},organizationId}})
+      await tx.case.delete({where:{id:existing.id}})
+      return {cleanupJobs,deletedTasks:deleted.count}
+    },{timeout:30000,maxWait:1000})
+    if('error' in outcome)return NextResponse.json({error:outcome.error},{status:outcome.status})
+    const fileCleanup=queuedDocumentCleanup(outcome.cleanupJobs)
+    return NextResponse.json({success:true,deletedTasks:outcome.deletedTasks,deletedCloudinaryFiles:fileCleanup.deletedCloudinaryFiles,fileCleanup})
+  }catch{return NextResponse.json({error:'CASE_DELETE_FAILED'},{status:500})}
 }

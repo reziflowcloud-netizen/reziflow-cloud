@@ -1026,6 +1026,24 @@ model NotificationPushDelivery {
   @@index([nextAttemptAt, deliveredAt, terminalAt, leaseUntil])
 }
 
+// Transactional cleanup outbox. No FK: survives deletion of its organization.
+// Payload holds encrypted storage references/credentials, never public API data.
+model DocumentCleanupJob {
+  id               String   @id
+  organizationId   String
+  encryptedPayload String
+  status           String   @default("pending")
+  attempts         Int      @default(0)
+  notBefore        DateTime @default(now())
+  leaseUntil       DateTime?
+  leaseToken       String?
+  lastError        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status, notBefore, leaseUntil])
+}
+
 model ConferenceEvent {
   id                 String   @id @default(cuid())
   eventName          String
