@@ -1,0 +1,35 @@
+name: C1 Next rehearsal adapter safety
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/c1Rehearsal*'
+      - 'tests/security/c1-next-rehearsal.test.mjs'
+      - 'scripts/security/c1-next-source-equivalence.mjs'
+      - '.github/workflows/c1-next-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test tests/security/c1-next-rehearsal.test.mjs
+      - run: node scripts/security/c1-next-source-equivalence.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - run: node tests/framework-artifacts.mjs
+      - run: node scripts/security/c1-next-source-equivalence.mjs --build

@@ -12,6 +12,7 @@ import {
 } from './lib/conferenceAttribution'
 import { isSameOriginRequest, shouldEnforceSameOrigin } from './lib/requestSecurity'
 import { safeNotificationReturn } from './lib/notificationPolicy'
+import { c1RequestAllowed } from './lib/c1RehearsalPolicy'
 
 const PUBLIC_PATHS = [
   '/',
@@ -49,6 +50,14 @@ const PUBLIC_PREFIXES = ['/assets', '/api/webhooks/leads', '/api/webhooks/meta/l
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  if (!await c1RequestAllowed(process.env, pathname, request.method,
+    request.headers.get('x-c1-rehearsal'))) {
+    return new NextResponse(null, {status:404, headers:{'Cache-Control':'no-store'}})
+  }
+  // These paths bypassed the base middleware. Apply the private gate first,
+  // then preserve their original route-level authentication/static behavior.
+  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/_next/static/') ||
+      /^\/favicon\.(ico|png|svg)$/.test(pathname)) return NextResponse.next()
   if (shouldEnforceSameOrigin(pathname, request.method) && !isSameOriginRequest(request)) {
     return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 })
   }
@@ -101,6 +110,4 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next()
 }
 
-export const config = {
-  matcher: ['/((?!_next/static(?:/|$)|_next/image(?:/|$)|favicon\\.ico$|manifest\\.json$|notification-sw\\.js$|assets(?:/|$)|api/auth(?:/|$)|api/webhooks/leads(?:/|$)|api/webhooks/meta/leads(?:/|$)|api/webhooks/meta/lead-ads(?:/|$)|api/webhooks/meta/messages(?:/|$)|api/webhooks/telegram/leads(?:/|$)|api/internal/notifications(?:/|$)|api/internal/meta-lead-ads(?:/|$)).*)'],
-}
+export const config = { matcher: ['/:path*'] }
