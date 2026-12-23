@@ -1,106 +1,159 @@
-# Issue57 actual Next rehearsal — project created, app not executed
+# Issue57 actual Next rehearsal — hosted candidate PASS, retired
 
-## Current continuation
+The owner synchronized the new synthetic-only database password after the broken
+clipboard launcher was fixed. The previous authentication-refusal receipt is a
+historical failed attempt, not the current gate. The desktop helper used the
+installed PowerShell path and verified copying without printing the password.
+No Production password or connection setting was read or changed.
 
-The new isolated synthetic Free/Nano project in Ireland is now created and
-observed Healthy. Data API disabled and no repository connection were verified
-in its dashboard. Protected bootstrap and session password values match locally,
-but authentication is refused on the verified Session Pooler and same-project
-Direct path, retaining strict CA/hostname validation. No guessing or alternate
-project/credential substitution. [Sanitized bootstrap receipt](evidence/issue57-c1-synthetic-bootstrap-20261223.json).
+[Hosted receipt](evidence/issue57-c1-next-hosted-20261223.json) records the actual
+candidate execution. C1 installation and SSL Enforcement remain unexecuted.
 
-No migration, role/grant installation, fixture seed, Preview environment or
-deployment has been attempted. The endpoint lifetime has not started. Secure
-owner credential synchronization for this new test project is required before
-further connection attempts. The password never belongs in chat/Git/logs. Private
-setup and test harnesses are prepared; they check fixed project/source identity,
-logging policy and empty schema, separate bootstrap from restricted app secrets,
-and refuse administrative app roles and replay of ambiguous mutation attempts.
-The accepted Production-driver matrix and H1 were not repeated.
+## Artifact and isolation
 
-Earlier form/not-created notes below describe preparation before project creation.
+Draft61 exact HEAD `c3218065c9435a7a71ff1681518f30d2f2c22d13`, based on released#56
+`e1d5406fa388dfe35dba02bdfa94ad2962baa7b9`, was deployed once as a protected Preview
+on the existing project. It MUST NEVER merge, promote or become Production code.
+Its twelve reviewed test-only deltas are enumerated in the
+[adapter contract](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/c3218065c9435a7a71ff1681518f30d2f2c22d13/docs/issue57-next-rehearsal-adapter-20261223.md).
+The actual hosted source, private deployment/target binding and receipts are
+retained in the protected local record; no secret, endpoint or raw DB identity
+belongs in this public report. Runtime region Dublin; build worker location is a
+separate property and is not claimed to be Dublin. Node24.x, Next16.5.3,
+generated Prisma/client5.22.0.
 
-Coordinator7984636065 accepts the completed installed-driver check and requests
-actual-Next candidate evidence for C1, not a cutover. No installation, H1,
-driver matrix, historical audit or Stripe operation is repeated here.
+Separate Free/Nano synthetic organization/project in Ireland, Data API disabled,
+no repository connection and no extra paid service. A read-only empty-public-schema
+and physical-target check preceded all setup. The owner credential was used only
+for this new project's setup; it never entered Preview. All55 released migrations
+were installed outside the build. A fresh restricted application actor received
+DML on52 model tables and sequence use, without admin flags, memberships,
+ownership, DDL/TEMP/CREATE or migration-ledger access. This is a disposable test
+actor, not the proposed Production actor or its final privilege envelope.
 
-## Isolated infrastructure boundary
+Fixture creation used the actual generated Prisma client and one transaction:
+A10/B5 artificial Leads, A2/B1 Clients and Cases, two ordinary synthetic owner
+users. One inaccessible migration-created default organization and its static
+reference rows were retained; database total organizations is3, active fixtures2.
+No real records, copied dumps, Production/private-MCP/maintenance credential or
+fallback was used. Providers and notifications were inert. All nine inherited
+Preview values were masked by branch-only synthetic/inert values; DATABASE_URL
+used only the new restricted actor, DIRECT_URL was unreachable, MCP OFF.
+Nineteen temporary settings were confined to this branch/Preview, all Sensitive.
 
-The existing authenticated Supabase dashboard showed the main paid organization
-and Kitchen's separate Free organization. The connected DB tool exposes only
-Kitchen; no Kitchen project or SQL was used. A new separate synthetic-only
-organization was created on the Free plan, displayed at $0/month. No paid plan,
-Production project, branch, compute or credentials were changed.
+## Real hosted execution
 
-The new synthetic project form is prepared for Ireland, with Data API OFF and
-no GitHub connection. The project is NOT CREATED. A fresh random bootstrap
-password was generated and sealed with CurrentUser DPAPI under a closed ACL;
-its owner-only purpose explicitly excludes Preview runtime and Production.
-It has not been installed or copied to the clipboard. The owner-facing helper
-was syntax/ACL checked, not executed; it copies only this fresh synthetic value
-and clears the clipboard after120 seconds if unchanged. No old password is used.
+Window started2026-12-23T09:52:37Z, expires10:47:37Z (55min). Actual tests completed
+09:54:50Z. Platform protection stayed enabled, with one deployment-scoped bounded
+share and a separate random private request guard. One access token was retired
+and replaced during setup; all shares were revoked during teardown.
 
-The remaining prerequisite is mandatory secure initial credential entry in the
-prepared project form. Do not copy any Production/maintenance/private-MCP secret
-into this project or Preview. No endpoint lifetime has started; the bounded
-window begins only when the isolated DB and reviewed app artifact are ready.
+The actual normal CRM login/read handlers were exercised by18 sequential HTTPS
+requests. This is actual hosted HTTP application verification, not a rendered
+browser or a ChatGPT/Claude connection test:
 
-## Actual application candidate
+| Observation | Result |
+| --- | --- |
+| Normal password login A/A/B | 3 PASS; actual expected identity matched |
+| Auth cookie | Secure, HttpOnly, SameSite=Lax PASS |
+| Leads / Clients / Cases | Exact own sets A10/2/2 and B5/1/1 PASS |
+| Nested identifiers / organizationId override | No foreign fixture identifiers; override cannot widen scope PASS |
+| Missing/wrong private token | 404 PASS |
+| Cross-origin login | 403 PASS |
+| Contact POST blocked by private guard | 404, no provider effect; not a test of that handler's tenant authorization |
+| No platform authentication | Refused PASS |
 
-The separate test-only branch starts from released#56
-e1d5406fa388dfe35dba02bdfa94ad2962baa7b9. It must NEVER merge. The receipt must
-pin its final exact source/build and explicitly enumerate every test-only delta.
-The actual shared application Prisma module is used by normal CRM login/read
-routes; no standalone H1 substitute and no public diagnostic route.
+Provider runtime logs contain three fixed-schema `C1_NEXT_APP_RECEIPT` records:
+cold, warm and controlled-reconnect, sequence1/2/3 on the SAME opaque process
+instance. The observer uses the actual imported shared application Prisma client;
+the third call explicitly disconnects it before querying. Each own-metadata
+transaction was READ ONLY, identity matched and administrative flags absent.
+This establishes a controlled app-client reconnect, not a new backend PID.
 
-Draft61 adapter sourcec3218065c9435a7a71ff1681518f30d2f2c22d13 contains twelve
-explicit test-only deltas. [Adapter and server-only configuration contract](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/c3218065c9435a7a71ff1681518f30d2f2c22d13/docs/issue57-next-rehearsal-adapter-20261223.md).
-Five focused refusal tests and offline canonical-source equivalence PASS. Linux
-[dedicated build/trace CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51286231238)
-PASS: TypeScript, actual Next build, artifact exclusion, actual login CA trace
-and bundled application observer. [Sanitized Linux receipt](evidence/issue57-c1-next-build-20261223.json)
-records actual base-byte equality for all five pinned inputs and twelve explicit
-test-only deltas. It makes no DB connection or hosted success claim. The ordinary
-framework browser job is deliberately skipped for this
-exact private test branch and is not reported as a regression PASS. Accepted
-broader app/bulk/notification evidence is reused within its original scope.
-The inherited multiselect browser step is likewise skipped only for this exact
-private test branch; all other Meta checks remain enabled. The ordinary local
-browser fixtures cannot satisfy the deliberately strict private Preview guard.
-No runtime guard was weakened to make those fixtures run.
+The actual Linux process read the approved file at
+`/var/task/certs/supabase-prod-ca-2021.pem`; canonical LF SHA256
+`700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7` matched.
+Strict frontend certificate/hostname trust PASS. Observed Pooler-to-database TLS
+was **false**, separately recorded for all three receipts; it is not Enforcement
+success. Windows CRLF PEM hash differs (`1dcaafbf...`) but identical approved DER
+fingerprint; no CA rotation. Preview is a separate build, not a Production binary
+or attestation of the current Production connection/options/actor.
 
-Package/lock/schema/Next configuration/public CA canonical Git blobs match the
-released source. Checkout EOL conversion changes file bytes: approved CA canonical
-Git/Linux LF SHA256700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7,
-Windows CRLF SHA2561dcaafbf6fda7f21e34ff35825c1a1354408ea11e5839157e690af851c73453a.
-DER fingerprint807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA
-is identical; no CA rotation. The hosted adapter pins canonical Linux bytes.
-Actual runtime file resolution remains pending, not inferred from a trace.
+## Setup credential logging boundary
 
-Planned isolation: new synthetic-only restricted DB role/fixtures, two artificial
-tenants, ordinary login/scoped reads, inert providers, platform protection plus
-a private bounded request guard, fixed safe metadata receipts from the same
-application client and cold/warm/one controlled reconnect. The approved public
-CA and locked source dependencies remain unchanged. Actual Linux CA resolution
-and runtime success remain UNVERIFIED until hosted execution. Unit/build tests
-do not establish those facts.
+The new provider defaults log DDL and have auto_explain10s/nested OFF. Those
+settings were not disabled and no SET grant was widened. A temporary SECURITY
+INVOKER helper receives a standard library-generated SCRAM verifier through a
+server-bound SELECT, catches inner failures with a static error and is removed
+within the same transaction. A positive1s statement bound and all reviewed
+logging settings are checked in that transaction before credential installation.
+This is a bounded single synthetic setup operation, not a general guarantee for
+arbitrary SQL or future provider logging configurations.
 
-Only dedicated synthetic bootstrap setup may create fixture schema/data and a
-restricted test actor. Production migrations/roles/grants remain excluded.
-Builds never migrate; the initial owner credential never enters the app runtime.
+[Owned local logging regression](evidence/issue57-c1-password-log-safety-20261223.json):
+actual PostgreSQL18.6/Psycopg3.3.10, auto_explain loaded with the observed10s/nested
+OFF setting, normal installation plus forced inner ALTER failure and query
+cancellation. DDL control remained logged; all test passwords/verifiers absent
+from actual owned logs; temp helpers0; cluster stopped. New hosted PostgreSQL17.12
+setting guards and role installation passed; no blanket claim that provider logs
+were exhaustively audited. The helper is private setup only, not CRM/runtime code.
 
-## Execution and teardown still pending
+## Teardown and unchanged Production
 
-No Preview deployment or temporary Vercel environment entry has been created.
-No application login, hosted metadata call or tenant/reconnect result is claimed.
-At execution, mask all inherited Preview settings, install only new synthetic
-runtime values, and record start/expiry plus independent cleanup. Remove the
-dedicated Preview, revoke its access and temporary values; verify original
-Production metadata unchanged and old authorized URL unavailable. Publish only
-bounded sanitized results. Separately built Preview and Production are not
-binary-identical; Preview candidate proof never attests current Production.
+Preview soft-deleted (provider's1-day recovery retention); access shares revoked;
+all19 temporary branch settings removed. Previously authorized `/login`, still
+inside the55min window, returned404 `DEPLOYMENT_NOT_FOUND`. Active branch
+deployments0 and branch settings0. The synthetic app actor was changed to NOLOGIN.
+NOLOGIN alone does not close existing pools; the separate synthetic project pause
+was completed; the dashboard confirmed PAUSED, recorded in the hosted receipt.
+
+Original33 environment metadata entries (IDs/keys/types/scopes/branch) matched the
+baseline at teardown; no original value decrypted or compared. At that observation
+the same immutable#56 was current/READY. The independent later release below
+supersedes the claim that#56 is the latest Production deployment.
+No Production SQL, environment, role/grant, SSL, schedule, migration, PREFLIGHT/APPLY,
+deployment, merge or MCP change; Stripe0. No local/tunnel endpoint or persistent
+scheduler was created. Disposable setup credentials are retired from reuse.
+
+## Evidence scope and remaining decisions
+
+All three exact-head Draft61 workflows PASS: [dedicated safety/build/trace](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51286231238),
+[framework/webhook scope](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51286231243),
+[Meta/ACL/structure](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51286231447).
+Five jobs PASS, one ordinary framework browser job and one inherited multiselect
+browser step deliberately SKIPPED only for this private branch. Neither skip is
+reported as browser PASS. Accepted bulk/notifications/vendor/history/installed
+Runner and driver matrix evidence was reused within its original subject.
 
 [Single C1 decision/recovery packet](issue57-client-release-recovery-20261222.md)
-also records the administrative sealed LOCAL actor and missing deployed-actor
-provenance. This actor will not be borrowed for synthetic testing or installed
-as a CRM replacement automatically. [Role review](evidence/issue57-c1-role-review-20261223.json).
+retains the actual remaining blockers: sealed LOCAL candidate actor is
+ADMINISTRATIVE and deployed-actor provenance is unknown; two historical session
+origins remain unattributed; future-build recovery requires an authoritative
+protected input or explicitly reviewed replacement. No automatic credential
+substitution, new role or trust weakening. C1 release and later E1 Enforcement
+need separate concrete approval; this candidate PASS authorizes neither.
+## Independent release detected during final pin verification
+
+After this rehearsal and its teardown, PR62 independently merged and Vercel
+reported a new Production deployment READY at main
+`672f3cb2301c27ab1a4963cf912dd6378a14a4a0`. This executor did not merge or deploy it.
+The prior#56 immutable deployment remains retained/READY; it is no longer the
+current release or an automatic rollback selection for#62.
+
+Read-only diff review: eight files changed,76 additions/12 deletions, covering
+translated case-status UI/filter resolution, a tenant-scoped caseStatus lookup
+inside the existing bulk transaction, its browser regression, handoff and a
+branch deployment exclusion. Package/lock/schema/migrations/CA/Next configuration,
+shared Prisma/auth/authToken/login modules are byte-identical between#56 and#62.
+This preserves the narrow tested connection-input scope, not whole-artifact
+identity. PR62 exact head `b17d432228fd2e3038c30e74cb64ff0c581d3347` has two workflows
+PASS: [framework/actual CRM browser](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51303915925),
+[Meta/release](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51303915937).
+No accepted test or hosted rehearsal was repeated for this metadata review.
+
+The sealed old C1 proposal is still pinned to#56 and is inactive/stale for a#62
+release. Rebind the selected source/build and exact pre-C1 immutable recovery
+target after actor/provenance resolution; do not silently relabel the old sealed
+packet or substitute an administrative credential. Eventual current Production
+process attestation remains required. Draft58 is synchronized with current main
+only as an unreleased preparation branch; this does not release C1 or E1.

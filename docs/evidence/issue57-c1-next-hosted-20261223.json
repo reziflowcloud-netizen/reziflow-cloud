@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "event": "C1_ACTUAL_NEXT_HOSTED_CANDIDATE_PASS",
+  "verifiedUtc": "2026-12-23T09:54:50.217Z",
+  "base": "e1d5406fa388dfe35dba02bdfa94ad2962baa7b9",
+  "rehearsalHead": "c3218065c9435a7a71ff1681518f30d2f2c22d13",
+  "draftPr": 61,
+  "neverMergeOrPromote": true,
+  "testOnlyDeltas": 12,
+  "previewDeploymentsCreated": 1,
+  "readySourceMatched": true,
+  "runtimeRegion": "dub1",
+  "nodeMajor": 24,
+  "nextVersion": "16.5.3",
+  "prismaVersion": "5.22.0",
+  "newSyntheticProjectOnly": true,
+  "separateFreeOrganization": true,
+  "region": "eu-west-1",
+  "compute": "NANO",
+  "dataApiDisabledObserved": true,
+  "paidServicesAdded": 0,
+  "bootstrapOwnerInRuntime": false,
+  "inheritedPreviewValuesMasked": 9,
+  "temporaryBranchSettings": 19,
+  "newTestMigrations": 55,
+  "restrictedAppActor": {
+    "createDdlOrTemporary": false,
+    "migrationLedgerAccess": false,
+    "sequenceUse": true,
+    "adminFlagsAbsent": true,
+    "productionRoleEnvelopeAttested": false,
+    "ownsObjects": false,
+    "modelDmlTables": 52,
+    "memberships": 0
+  },
+  "fixtures": {
+    "migrationBootstrapOrganizationsRetained": 1,
+    "clients": [
+      2,
+      1
+    ],
+    "totalOrganizations": 3,
+    "leads": [
+      10,
+      5
+    ],
+    "cases": [
+      2,
+      1
+    ],
+    "activeOrganizations": 2,
+    "artificialOnly": true
+  },
+  "window": {
+    "startUtc": "2026-12-23T09:52:37.2289752Z",
+    "maximumMinutes": 55,
+    "expiresUtc": "2026-12-23T10:47:37.2289752Z"
+  },
+  "http": {
+    "event": "C1_NEXT_HTTP_RESULTS",
+    "source": "c3218065c9435a7a71ff1681518f30d2f2c22d13",
+    "verifiedUtc": "2026-12-23T09:54:50.217Z",
+    "status": "PASS",
+    "normalPasswordLogins": 3,
+    "secureSessionCookies": true,
+    "scopedLeadCounts": {
+      "A": 10,
+      "B": 5
+    },
+    "scopedClientCounts": {
+      "A": 2,
+      "B": 1
+    },
+    "scopedCaseCounts": {
+      "A": 2,
+      "B": 1
+    },
+    "organizationOverrideIsolated": true,
+    "privateGuardMissingToken": true,
+    "privateGuardWrongToken": true,
+    "crossOriginLoginRefused": true,
+    "blockedContactWrite": true,
+    "platformUnauthenticatedRefused": true,
+    "hostedHttpOnly": true,
+    "serverColdWarmReconnect": "NOT_ESTABLISHED_BY_HTTP_REQUIRES_SAME_INSTANCE_LOGS",
+    "providerCalls": 0,
+    "stripeCalls": 0,
+    "productionAttested": false,
+    "requests": 18
+  },
+  "runtime": {
+    "actualCaReadAndHashMatched": true,
+    "identityMatched": true,
+    "readOnly": true,
+    "receiptCount": 3,
+    "event": "C1_NEXT_APP_RECEIPT",
+    "caPath": "/var/task/certs/supabase-prod-ca-2021.pem",
+    "strictFrontendTls": true,
+    "adminFlagsAbsent": true,
+    "observedBackendTls": false,
+    "actualSharedApplicationClient": true,
+    "caCanonicalLinuxSha256": "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7",
+    "controlledClientDisconnectBeforeThirdQuery": true,
+    "phases": [
+      "cold",
+      "warm",
+      "controlled-reconnect"
+    ],
+    "newBackendPidClaimed": false,
+    "sameInstance": true
+  },
+  "teardown": {
+    "originalSecretValuesCompared": false,
+    "previewSoftDeleted": true,
+    "originalEnvironmentEntries": 33,
+    "shareAccessRevoked": true,
+    "physicalErasureClaimed": false,
+    "newAppRoleLogin": false,
+    "productionSource": "e1d5406fa388dfe35dba02bdfa94ad2962baa7b9",
+    "localTunnelsOrPersistentJobsCreated": 0,
+    "activeBranchDeployments": 0,
+    "originalMetadataUnchanged": true,
+    "branchSettings": 0,
+    "recoveryRetentionDays": 1,
+    "sameProductionImmutableDeploymentReady": true,
+    "roleNologinAloneTerminatesPools": false,
+    "oldAuthorizedUrl": {
+      "event": "C1_PREVIEW_TEARDOWN_HTTP",
+      "status": 404,
+      "platformError": "DEPLOYMENT_NOT_FOUND",
+      "oldAuthorizedUrlUnavailable": true,
+      "applicationWindowNotYetExpired": true,
+      "productionAccess": false,
+      "secretOutput": false
+    },
+    "syntheticProjectStatus": "PAUSED",
+    "productionObservationScope": "At rehearsal teardown before independent PR62 release; later release recorded separately"
+  },
+  "scope": {
+    "productionChanges": 0,
+    "stripeCalls": 0,
+    "vendorTrialRepeated": false,
+    "productionAttested": false,
+    "mcpEnabled": false,
+    "sslEnforcementEnabled": false,
+    "productionSql": 0,
+    "c1Installed": false,
+    "acceptedPriorChecksReused": true,
+    "newHostedBulkOrNotificationCoverage": false,
+    "renderedBrowserPassClaimed": false
+  },
+  "remainingGates": [
+    "Exact deployed actor and protected input provenance; sealed LOCAL candidate is administrative",
+    "Two historical connection origins unresolved",
+    "Explicit protected replacement/future-build recovery and concrete C1 approval",
+    "Actual approved Production process attestation before separate E1 decision"
+  ],
+  "independentLaterRelease": {
+    "productionReady": true,
+    "prior56RetainedReady": true,
+    "criticalConnectionInputsByteEqual": true,
+    "prHead": "b17d432228fd2e3038c30e74cb64ff0c581d3347",
+    "frameworkWorkflow": 51303915925,
+    "main": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+    "performedByThisExecutor": false,
+    "wholeArtifactEqualityClaimed": false,
+    "metaWorkflow": 51303915937,
+    "oldSealedC1SelectionStale": true,
+    "sourceAndPreC1RecoveryRebindingRequired": true,
+    "pr": 62
+  }
+}

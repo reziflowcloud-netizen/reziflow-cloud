@@ -1,5 +1,38 @@
 # LegalHub CRM Handoff
 
+## Issue57 actual Next hosted candidate PASS; Production unchanged — 2026-12-23
+
+Owner reset resolved new synthetic credential synchronization after the desktop
+clipboard launcher path was fixed and copying verified. [Actual hosted report](docs/issue57-next-rehearsal-20261223.md)
+and [sanitized receipt](docs/evidence/issue57-c1-next-hosted-20261223.json): Draft61
+c321806 on released#56, actual normal password login3/18HTTPS requests, own fixture
+sets A10/2/2 and B5/1/1, nested/override isolation and secure-cookie/CSRF/private/
+platform guards PASS. Actual shared Prisma5.22 cold/warm/controlled reconnect
+confirmed on SAME server instance, Linux CA path/hash matched, strict frontend
+TLS true; observed Pooler backend TLS FALSE remains explicit. Candidate proof
+only; no Production attestation. Test-only Draft61 NEVER MERGE/promote.
+
+Separate new Free/Nano project only:55 migrations, fresh restricted52-model DML
+actor(no admin/membership/ownership/ledger/DDL), two active synthetic tenants plus
+one retained migration bootstrap organization. No Production secret/fallback.
+[Credential logging test](docs/evidence/issue57-c1-password-log-safety-20261223.json)
+PASS for success/inner failure/cancellation; provider logging/grants unchanged.
+Preview/access retired;19 branch settings removed, original33 metadata unchanged,
+old authorized URL404 before expiry, new app actor NOLOGIN; separate DB PAUSED
+confirmed in the dashboard and recorded in receipt. No new paid service. At teardown#56
+remained current/READY. A later independent PR62 release is now READY at main
+672f3cb2301c27ab1a4963cf912dd6378a14a4a0; this executor did not merge/deploy it.
+Critical connection inputs unchanged; sealed#56 C1 source/recovery selection needs
+rebinding before any#62 C1 release. MCP OFF, this executor Production SQL/env/roles/grants/SSL/
+schedules/migrations/deployment/PREFLIGHT/APPLY unchanged. Stripe0.
+
+[Single C1/recovery packet](docs/issue57-client-release-recovery-20261222.md) keeps
+actor/provenance and two historical connection origins unresolved. C1 and E1
+not executed; immutable rollback is distinct from recovery of future builds.
+Prior installation, H1, driver4/4/vendor/history not repeated; accepted regression
+scope preserved. Earlier bootstrap/refusal/pending-runtime sections below are
+historical and superseded by this actual receipt.
+
 ## Issue57 isolated project created; bootstrap blocked - 2026-12-23
 
 New synthetic Free/Nano project in Ireland observed Healthy, Data API disabled,
