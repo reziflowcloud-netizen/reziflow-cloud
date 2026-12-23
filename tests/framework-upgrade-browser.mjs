@@ -266,6 +266,35 @@ try{
       console.log('CRM_PAGE_PASS', width, path)
     }
   }
+  // A translated badge must agree with the configured chip, also after staff scoping.
+  const employee = await db.employee.create({data:{organizationId:a.id,name:'Fixture Responsible'}})
+  await db.caseStatus.createMany({data:['Новий','Other'].map(name=>({organizationId:a.id,name}))})
+  const baseCase = {organizationId:a.id, clientId:local.id, employeeId:employee.id}
+  const fixture = Array.from({length:41},(_,i)=>({...baseCase,
+    status:['Новый','Новый','Новий','Nowa'][i] ?? 'Other'}))
+  fixture.push({...baseCase,employeeId:null,status:'Новий'})
+  await db.case.createMany({data:fixture})
+  await page.evaluate(()=>localStorage.setItem('rezi_lang','uk'))
+  for (const width of [1440,390]) {
+    await page.setViewportSize({width,height:844})
+    await page.goto(origin+'/cases')
+    await page.getByRole('button',{name:/^Новий\s*\(?5\)?$/}).first().waitFor({timeout:12000})
+    if (width === 1440) {
+      await page.locator('select:visible').filter({has:page.locator('option[value="employee:'+employee.id+'"]')})
+        .selectOption('employee:'+employee.id)
+      await page.getByRole('button',{name:/^Other \(37\)$/}).waitFor()
+    }
+    const expected = width === 1440 ? 4 : 5
+    await page.getByRole('button',{name:width===1440 ? /^Новий \(4\)$/ : /^Новий\s*5$/}).first().click()
+    const rows = page.getByText('Synthetic Local',{exact:true}).filter({visible:true})
+    await rows.nth(expected-1).waitFor({timeout:10000})
+    assert.equal(await rows.count(),expected)
+    assert.equal(new URL(page.url()).pathname,'/cases')
+    console.log('CASE_STATUS_PASS',width,expected)
+  }
+  await db.case.deleteMany({where:{organizationId:a.id,clientId:local.id}})
+  await db.caseStatus.deleteMany({where:{organizationId:a.id}})
+  await db.employee.delete({where:{id:employee.id}})
   // Quota and timing assertions need a clean home tenant after the UI drill.
   assert.equal((await db.client.deleteMany({where:{id:local.id,organizationId:a.id}})).count,1)
   await checkManualBilling({browser,db,origin,ownerRequest:context.request,a,b})

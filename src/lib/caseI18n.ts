@@ -27,6 +27,21 @@ const CASE_STATUS_TRANSLATIONS: Record<Lang, Record<string, string>> = {
   },
 }
 
+// Resolve legacy translations only when the tenant has one unambiguous target.
+// Explicitly configured statuses always remain separate, even with identical labels.
+export function caseStatusResolver(statuses: readonly { name: string }[]) {
+  const names = new Set(statuses.map(status => status.name))
+  const aliases = new Map<string, string>()
+  for (const key of Object.keys(CASE_STATUS_TRANSLATIONS.ru)) {
+    const variants = Object.values(CASE_STATUS_TRANSLATIONS).map(labels => labels[key])
+    const configured = [...names].filter(name => variants.includes(name.trim()))
+    if (configured.length === 1) {
+      for (const variant of variants) aliases.set(variant, configured[0])
+    }
+  }
+  return (value: string) => names.has(value) ? value : aliases.get(value.trim()) ?? value
+}
+
 export function caseStatusLabel(lang: Lang, name?: string | null) {
   const value = String(name || '')
   return CASE_STATUS_TRANSLATIONS[lang]?.[value] || CASE_STATUS_TRANSLATIONS.ru[value] || value

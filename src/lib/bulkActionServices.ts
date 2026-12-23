@@ -5,6 +5,7 @@ import { isSessionVersionCurrent } from '@/lib/authToken'
 import { BulkRequestError, buildCaseSelectionWhere, type BulkAction, type BulkSelection } from '@/lib/bulkActions'
 import { BULK_MAX_RECORDS } from '@/lib/bulkSnapshot'
 import { shouldRetirePersonalAppearTask } from '@/lib/caseImportantDateTasks'
+import { caseStatusResolver } from '@/lib/caseI18n'
 import { matchesCaseList } from '@/lib/caseListFilters'
 import { leadAssignmentData } from '@/lib/leadAssignmentPolicy'
 import { assertLeadBulkFilters, resolveLeadBulkWhere } from '@/lib/leadBulkSelection'
@@ -219,9 +220,12 @@ export async function executeCaseBulkAction(args: Args) {
         employee: { select: { name: true } },
       },
     })
+    const resolveStatus = filters ? caseStatusResolver(await tx.caseStatus.findMany({
+      where: { organizationId }, select: { name: true },
+    })) : undefined
     if (records.length !== locked.length || filters && records.some(record => !matchesCaseList(record, {
       search: search as string, activeFilter: activeFilter as string,
-    }))) throw conflict()
+    }, resolveStatus))) throw conflict()
     const matched = records.length
     if (input.action !== 'change_status') {
       const employee = input.action === 'assign_employee' ? await validateEmployee(tx, organizationId, input.employeeId) : null
