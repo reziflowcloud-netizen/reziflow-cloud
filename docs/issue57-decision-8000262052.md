@@ -1,5 +1,10 @@
 # Issue57 — least-privilege replacement decision packet
 
+> Historical design/rehearsal scope at exact#73. The subsequently authorized
+> preparation and current remaining gates are recorded in the
+> [8005540488 packet](issue57-preparation-8005540488.md). Earlier claims below
+> describe their original batch; no live approval is added.
+
 Authority: coordinator8000262052. **Design and isolated rehearsal only.** The
 present#62 actor/input remain UNKNOWN. No live credential selection, substitution,
 probe, installation, provider/R2 access or Production operation is approved here.

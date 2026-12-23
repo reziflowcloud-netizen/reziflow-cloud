@@ -1,0 +1,39 @@
+{
+  "event": "ISSUE57_LOCAL_BUILD_ARTIFACTS_PASS",
+  "source": "62a6e7b218799b1822ca856bbd44232e0f167a8a",
+  "platform": "win32",
+  "architecture": "x64",
+  "sourceFiles": 579,
+  "sourceDigest": "00feaf39356f2556168310dcdfcc3d7560b998a378b5125f1f002af17dfad273",
+  "independentBuilds": 2,
+  "artifacts": [
+    {
+      "label": "candidate",
+      "fileCount": 3950,
+      "bytes": 94002360,
+      "artifactDigest": "5b0f0300df7639f9b16f389400a799f74736c9c349a288a413f03e79f55fb9e0",
+      "buildIdDigest": "968bd9fb52e3c35bf9375421653fc8c08fc002e6fc524ea32b5d26541ec106eb",
+      "caByteEqual": true,
+      "allApplicationSourceByteEqual": true,
+      "materializedTraceLinks": 1
+    },
+    {
+      "label": "retained",
+      "fileCount": 3950,
+      "bytes": 94002349,
+      "artifactDigest": "b8a60c95e4ca58e84fcffb1a6b4b60b206a9aba1a66f2c57e772de917fe17eb5",
+      "buildIdDigest": "ac2e6d3c01d66aaa6426cfe00983af2489431c4ab1cbe01b1b676224bd6388ca",
+      "caByteEqual": true,
+      "allApplicationSourceByteEqual": true,
+      "materializedTraceLinks": 1
+    }
+  ],
+  "routeSetEqual": true,
+  "routeCount": 170,
+  "assetsPackaged": true,
+  "serverStarted": false,
+  "storageOrWorkerExecuted": false,
+  "productionInputCaptured": false,
+  "vercelArtifact": false,
+  "linuxArtifact": false
+}
