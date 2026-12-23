@@ -47,26 +47,16 @@ export function caseStatusLabel(lang: Lang, name?: string | null) {
   return CASE_STATUS_TRANSLATIONS[lang]?.[value] || CASE_STATUS_TRANSLATIONS.ru[value] || value
 }
 
+export const CASE_ARCHIVE_MARKERS = ['архив','архів','archive','archiw'] as const
+export const CASE_CLOSED_MARKERS = [...CASE_ARCHIVE_MARKERS,'отказ','відмова','odmowa','refusal','rejected','закрыт','закрит','closed','zamkni'] as const
 export function isArchiveCaseStatus(name?: string | null) {
   const value = String(name || '').trim().toLowerCase()
-  return value.includes('архив')
-    || value.includes('архів')
-    || value.includes('archive')
-    || value.includes('archiw')
+  return CASE_ARCHIVE_MARKERS.some(marker=>value.includes(marker))
 }
 
 export function isClosedCaseStatus(name?: string | null) {
   const value = String(name || '').trim().toLowerCase()
-  return isArchiveCaseStatus(name)
-    || value.includes('отказ')
-    || value.includes('відмова')
-    || value.includes('odmowa')
-    || value.includes('refusal')
-    || value.includes('rejected')
-    || value.includes('закрыт')
-    || value.includes('закрит')
-    || value.includes('closed')
-    || value.includes('zamkni')
+  return CASE_CLOSED_MARKERS.some(marker=>value.includes(marker))
 }
 
 export function isActiveCaseStatus(name?: string | null) {
