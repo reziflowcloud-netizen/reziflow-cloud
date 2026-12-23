@@ -33,7 +33,8 @@
       "codex/notification-pagination-20261214": false,
       "codex/atomic-split-66-20261223": false,
       "codex/runner-v2-66-20261223": false,
-      "codex/runner-transition-8000262052": false
+      "codex/runner-transition-8000262052": false,
+      "codex/cutover-rehearsal-8000262052": false
     }
   }
 }

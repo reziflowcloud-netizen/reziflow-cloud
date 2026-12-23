@@ -1,0 +1,44 @@
+// Fresh process around exact #66 worker service; provider execution is a local stub.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {spawnSync} from 'node:child_process'
+import {resolve,join} from 'node:path'
+import {readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {sourceLoader,verifyArtifact,ATOMIC66,childPath,regular} from './artifact.mjs'
+let db
+try{
+ assert.equal(process.env.ISSUE57_CUTOVER_CHILD,'owned-local-synthetic-only')
+ const chunks=[];let size=0;for await(const c of process.stdin){size+=c.length;assert.ok(size<32768);chunks.push(c)}
+ const c=JSON.parse(Buffer.concat(chunks).toString('utf8')),u=new URL(c.workerUrl)
+ assert.equal(u.hostname,'127.0.0.1');assert.notEqual(u.port,'5432');assert.ok(u.port);assert.match(u.pathname,/^\/legalhub_runner_synthetic_[a-z0-9_]+$/)
+ assert.equal(u.username,c.workerRole);assert.match(c.workerRole,/^transition_worker_qa$/);assert.ok(['deliver','gate','fail','wrong-key','missing-key'].includes(c.mode))
+ regular(c.privateRoot);regular(join(c.privateRoot,'CUTOVER_OWNED.txt'));assert.equal(readFileSync(join(c.privateRoot,'CUTOVER_OWNED.txt'),'utf8'),c.nonce)
+ childPath(c.privateRoot,c.artifactRoot);childPath(c.privateRoot,c.keyBackup);regular(c.keyBackup)
+ verifyArtifact(c.artifactRoot,ATOMIC66);assert.match(c.expectedBinding||'',/^[a-f0-9]{64}$/)
+ const require=createRequire(resolve(c.depRoot,'package.json')),{PrismaClient,Prisma}=require('@prisma/client'),ts=require('typescript');assert.equal(Prisma.prismaVersion.client,'5.22.0')
+ db=new PrismaClient({datasourceUrl:c.workerUrl,log:[]})
+ const [actual]=await db.$queryRaw`SELECT encode(sha256(convert_to(s.system_identifier::text||':'||d.oid::text,'UTF8')),'hex') AS binding FROM pg_control_system() s CROSS JOIN pg_database d WHERE d.datname=current_database()`
+ assert.equal(actual.binding,c.expectedBinding)
+ const {load}=sourceLoader(c.artifactRoot,db,null,require,ts)
+ await load('src/lib/documentCleanupWorker').assertCleanupWorker(db,c.workerRole)
+ const vault=spawnSync('pwsh.exe',['-NoProfile','-File',fileURLToPath(new URL('./synthetic-key-vault.ps1',import.meta.url)),'-Mode','Read','-Root',c.privateRoot,'-Nonce',c.nonce,'-Path',c.keyBackup],{encoding:'utf8',timeout:15000,windowsHide:true})
+ assert.equal(vault.status,0);let key=vault.stdout.trim();assert.equal(Buffer.from(key,'base64').length,32)
+ if(c.mode==='wrong-key'){const wrong=Buffer.from(key,'base64');wrong[0]^=1;key=wrong.toString('base64');wrong.fill(0)}
+ if(c.mode==='missing-key')key=''
+ process.env.DOCUMENT_CLEANUP_ENCRYPTION_KEY=key;key=''
+ let calls=0
+ const execute=async target=>{
+  assert.equal(target.kind,'cloudinary');assert.match(target.id,/^synthetic-cutover-/);calls++
+  if(c.mode==='fail')throw Error('SYNTHETIC_PROVIDER_BODY_NEVER_LOGGED')
+  if(c.mode==='gate'){
+   process.send?.({event:'SYNTHETIC_DELIVERY_STARTED'})
+   await new Promise((ok,reject)=>{const timeout=setTimeout(()=>reject(Error('GATE_TIMEOUT')),2500);process.once('message',m=>{clearTimeout(timeout);assert.deepEqual(m,{command:'release'});ok()})})
+  }
+  return true
+ }
+ const result=await load('src/lib/documentCleanupWorker').runDocumentCleanupBatch(db,c.workerRole,execute)
+ process.send?.({event:'SYNTHETIC_WORKER_RESULT',...result,calls})
+ process.stdout.write(JSON.stringify({event:'SYNTHETIC_WORKER_RESULT',...result,calls})+'\n')
+}catch{process.stderr.write('SYNTHETIC_CUTOVER_WORKER_REFUSED\n');process.exitCode=1}
+finally{await db?.$disconnect();delete process.env.DOCUMENT_CLEANUP_ENCRYPTION_KEY;process.disconnect?.()}
