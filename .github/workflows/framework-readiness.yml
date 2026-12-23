@@ -1,7 +1,7 @@
 name: Framework security and actual CRM browser regression
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'codex/analytics-stage-one-62-20261223']
     paths: ['tests/billing-counts.mjs','tests/manual-billing-synthetic.mjs','vercel.json','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','tests/*.test.mjs','.github/workflows/framework-readiness.yml']
 permissions:
   contents: read

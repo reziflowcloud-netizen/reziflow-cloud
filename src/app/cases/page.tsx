@@ -34,7 +34,7 @@ const LOCALES = { ru: 'ru-RU', uk: 'uk-UA', pl: 'pl-PL' } as const
 export default function CasesPage() {
   const router = useRouter()
   const { restrictedAccess } = useCaseMobileAccess()
-  const searchParams = useSearchParams()
+  const searchParams = (useSearchParams() ?? new URLSearchParams())
   const { t, lang } = useLanguage()
   const locale = LOCALES[lang] || 'ru-RU'
   const [cases, setCases] = useState<any[]>([])

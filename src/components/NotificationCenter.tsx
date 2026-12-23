@@ -19,7 +19,7 @@ export default function NotificationCenter() {
   const { lang } = useLanguage()
   const copy = notificationText[lang]
   const meta = useSyncExternalStore(subscribeMetaMessageStatus, getMetaMessageStatus, getServerMetaMessageStatus)
-  const pathname = usePathname()
+  const pathname = (usePathname() ?? '/')
   const [available, setAvailable] = useState(false)
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Item[]>([])

@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 1,
+  "event": "MCP_ONLY_64_OFFLINE_PREPARATION_VERIFIED",
+  "verifiedUtc": "2026-12-23T12:42:37.8491165Z",
+  "analyticsBase": "13cf12758b291990714907521163209ecad86cb5",
+  "integratedMcpReference": "03e2f5cb5db17d446003cf82643a149eaaadba5c",
+  "releasedBase": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "branch": "codex/mcp-only-64-20261223",
+  "dependentDraftBase": "codex/analytics-stage-one-62-20261223",
+  "sourcePreservation": {
+    "finalSourceAndSemanticDemoTests": 2,
+    "finalSourceAndSemanticDemoTestsPassed": 2,
+    "commonAuthDemoAndLoginPreserved": true,
+    "schemaMigrationAndCaPreserved": true,
+    "caseStatusResolverAndScopedBulkPreserved": true,
+    "manifest": "tests/fixtures/mcp-reduction-source-blobs.json",
+    "analytics64BlobsUnchanged": 15,
+    "mcp54IssuerDiscoveryFixPreserved": true,
+    "mcp54SequenceCaseGuardPreserved": true,
+    "koaVersion": "3.3.1"
+  },
+  "localChecks": {
+    "workControl": "PASS",
+    "nonemptyLogicalPrivateRestore": "PASS",
+    "artifactExclusion": "PASS",
+    "loopbackHttps": {
+      "guardNotWeakenedOrSpoofed": true,
+      "serverStartedByThisAttempt": false,
+      "status": "PENDING_LINUX_CI_ONLY",
+      "localPlatformGuardRefused": "win32 != linux; GITHUB_ACTIONS guard retained"
+    },
+    "markedOnlySettingsHandlerWithoutMiddleware": "PASS",
+    "oauthAndStreamableHttp": {
+      "tests": 9,
+      "status": "PASS",
+      "passed": 9,
+      "syntheticTenants": 2,
+      "leadCounts": [
+        10,
+        5
+      ],
+      "sharedDemoCookieConsentBearerRefreshNegatives": true
+    },
+    "actualNextAdapter": "PASS",
+    "analyticsCompatibility": "PASS",
+    "offlineManifestAndPrivacyControls": "PASS",
+    "typescript": "PASS",
+    "approvedPins": {
+      "changedPayloadHashRefused": true,
+      "privateRuntimeCannotWriteRelease": true,
+      "silentRecompute": false,
+      "missingReleaseRefused": true
+    },
+    "defaultNextBuild": "PASS",
+    "lockedPrivateBootstrap": "PASS",
+    "actualPasswordAndConnectionHandler": "PASS",
+    "actualNextDemoBehavior": {
+      "settingsApi403": true,
+      "currentBindingRejectsExistingGrants": true,
+      "originalDemoPageRedirectRetained": true,
+      "directPageRedirects": true,
+      "settingsControlHidden": true,
+      "markedSharedDemoWithoutModeDenied": true
+    }
+  },
+  "attempts": {
+    "coldWindowsBuildCompiledAndTypechecked": true,
+    "coldWindowsBuildTimeoutSeconds": 240,
+    "disposableInitdbNoSyncOnly": true,
+    "initialNewGuardTypeShapeErrorCorrected": true,
+    "warmDefaultBuildPassed": true,
+    "unchangedPriorPassStepsReused": true,
+    "regexOnlyImplementationMirrorTestsRemoved": true,
+    "initialInitdbSyncTimeoutBeforeServerStart": true,
+    "warmDefaultBuildBoundSeconds": 600
+  },
+  "newClientInventory": {
+    "hostedPrivate": "MCP_PRIVATE_DATABASE_URL; separate bounded Prisma; immutable approvedRelease reads; quota/artifact lifecycle; append-only journal",
+    "productionTlsOrPrivilegeAttestation": false,
+    "scope": "Source-reviewed separate MCP clients, not inherited119/116 runtime proof",
+    "publisherBootstrap": "Offline/manual separate purpose, not runtime and not executed on a provider",
+    "syntheticFallback": "Nonhost loopback-only disposable QA, unavailable in hosted Production",
+    "hostedCrm": "MCP_ANALYTICS_DATABASE_URL; bounded Prisma; no error logging; exact column-limited reader role",
+    "appSingleton": "Unchanged normal CRM client, not hosted Analytics reader"
+  },
+  "cleanup": {
+    "processKillingOrBuildLockDeletionPerformed": false,
+    "ownedFixtureFilesRetained": true,
+    "ownedClusterStopped": true,
+    "ownedClusterPidFileAbsent": true,
+    "ownedNextProcessesRemaining": 0
+  },
+  "authorizationBoundary": {
+    "stripeCalls": 0,
+    "vendorTrialRepeated": false,
+    "realData": false,
+    "productionAccess": false,
+    "providerCalls": 0,
+    "aiChatOrModelCalls": false,
+    "liveManifestOrConsentPrepared": false,
+    "installedDriverMatrixRepeated": false,
+    "previewRepeated": false,
+    "paidServicesAdded": 0,
+    "integrationDefault": "OFF",
+    "productionDbRoleGrantEnvChanges": 0
+  },
+  "ci": {
+    "ciPassClaimed": false,
+    "publicationPendingRootReview": true,
+    "linuxHttpsWorkflowRequired": true
+  },
+  "fileDelta": {
+    "includesReceiptPath": true,
+    "count": 88,
+    "entries": [
+      {
+        "path": ".github/workflows/framework-readiness.yml",
+        "status": "M"
+      },
+      {
+        "path": ".github/workflows/mcp-e2e.yml",
+        "status": "A"
+      },
+      {
+        "path": ".github/workflows/meta-lead-ads-release-candidate.yml",
+        "status": "M"
+      },
+      {
+        "path": "docs/evidence/mcp-private-store-20261221.json",
+        "status": "A"
+      },
+      {
+        "path": "docs/evidence/mcp-vendor-15242bee.json",
+        "status": "A"
+      },
+      {
+        "path": "docs/issue57-mcp-only-64-20261223.md",
+        "status": "A"
+      },
+      {
+        "path": "docs/issue57-pilot-preparation-20261222.md",
+        "status": "A"
+      },
+      {
+        "path": "docs/issue57-synthetic-control-ledger-20261222.json",
+        "status": "A"
+      },
+      {
+        "path": "docs/legalhub-mcp.md",
+        "status": "A"
+      },
+      {
+        "path": "docs/mcp-completion-20261215.md",
+        "status": "A"
+      },
+      {
+        "path": "docs/mcp-pilot-checklist.md",
+        "status": "A"
+      },
+      {
+        "path": "docs/mcp-private-store-20261221.md",
+        "status": "A"
+      },
+      {
+        "path": "docs/mcp-production-readiness-20261215.md",
+        "status": "A"
+      },
+      {
+        "path": "docs/synthetic-https-review-20261215.md",
+        "status": "A"
+      },
+      {
+        "path": "docs/work-browser-trial-v2.md",
+        "status": "A"
+      },
+      {
+        "path": "next-env.d.ts",
+        "status": "M"
+      },
+      {
+        "path": "package-lock.json",
+        "status": "M"
+      },
+      {
+        "path": "package.json",
+        "status": "M"
+      },
+      {
+        "path": "scripts/mcp-key-vault.ps1",
+        "status": "A"
+      },
+      {
+        "path": "scripts/mcp-pilot-preflight.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/mcp-private-cloud-readiness.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/mcp-private-owner-profile.ps1",
+        "status": "A"
+      },
+      {
+        "path": "scripts/mcp-private-preauth.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/mcp-render-private-bootstrap.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/mcp-run-private-cloud.ps1",
+        "status": "A"
+      },
+      {
+        "path": "scripts/mcp-synthetic-gateway.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/mcp-synthetic.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/prepare-mcp-synthetic.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/run-mcp-pilot.cjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/security/crm-analytics-reader-rls-profile.sql",
+        "status": "A"
+      },
+      {
+        "path": "scripts/security/mcp-crm-reader.sql",
+        "status": "A"
+      },
+      {
+        "path": "scripts/security/mcp-private-bootstrap-locked.sql",
+        "status": "A"
+      },
+      {
+        "path": "scripts/security/mcp-private-store.sql",
+        "status": "A"
+      },
+      {
+        "path": "scripts/seed-mcp-pilot.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/synthetic-crm-adapter.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/work-pilot/control.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/work-pilot/gateway.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/work-pilot/prepare.mjs",
+        "status": "A"
+      },
+      {
+        "path": "scripts/work-pilot/supervisor.cjs",
+        "status": "A"
+      },
+      {
+        "path": "src/app/.well-known/oauth-authorization-server/api/legalhub/route.ts",
+        "status": "A"
+      },
+      {
+        "path": "src/app/.well-known/oauth-protected-resource/api/legalhub/mcp/route.ts",
+        "status": "A"
+      },
+      {
+        "path": "src/app/api/mcp-connections/route.ts",
+        "status": "A"
+      },
+      {
+        "path": "src/app/cases/[id]/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/cases/new/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/cases/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/clients/[id]/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/leads/[id]/LeadDetailMobile.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/leads/[id]/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/login/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/reset-password/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/settings/SettingsClient.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/settings/ai-connections/ConnectionsClient.tsx",
+        "status": "A"
+      },
+      {
+        "path": "src/app/settings/ai-connections/page.tsx",
+        "status": "A"
+      },
+      {
+        "path": "src/app/settings/case-options/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/settings/employees/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/app/settings/page.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/components/MobileExperience.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/components/NotificationCenter.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/components/layout/MobileNav.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/components/layout/Sidebar.tsx",
+        "status": "M"
+      },
+      {
+        "path": "src/lib/mcp/demoPolicy.ts",
+        "status": "A"
+      },
+      {
+        "path": "src/lib/mcp/hostedHandler.ts",
+        "status": "A"
+      },
+      {
+        "path": "src/lib/mcp/hostingConfig.mjs",
+        "status": "A"
+      },
+      {
+        "path": "src/lib/mcp/hostingRoles.ts",
+        "status": "A"
+      },
+      {
+        "path": "src/lib/mcp/privateStore.mjs",
+        "status": "A"
+      },
+      {
+        "path": "src/lib/mcp/runtime.ts",
+        "status": "A"
+      },
+      {
+        "path": "src/lib/mcp/schemas.mjs",
+        "status": "A"
+      },
+      {
+        "path": "src/lib/mcp/server.mjs",
+        "status": "A"
+      },
+      {
+        "path": "src/lib/mcpConsentReturn.ts",
+        "status": "A"
+      },
+      {
+        "path": "src/middleware.ts",
+        "status": "M"
+      },
+      {
+        "path": "src/pages/api/legalhub/[[...mcp]].ts",
+        "status": "A"
+      },
+      {
+        "path": "tests/fixtures/crm-rls-baseline.json",
+        "status": "A"
+      },
+      {
+        "path": "tests/fixtures/mcp-reduction-source-blobs.json",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-artifact-binding.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-demo-policy.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-e2e.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-hosting.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-https-edge.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-password-login.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-pilot-preflight.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-private-bootstrap.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-private-restore.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-public-pilot.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-reduction-scope.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/mcp-work-control.mjs",
+        "status": "A"
+      },
+      {
+        "path": "tests/setup-mcp.mjs",
+        "status": "A"
+      },
+      {
+        "path": "vercel.json",
+        "status": "M"
+      },
+      {
+        "path": "docs/evidence/issue57-mcp-only-64-20261223.json",
+        "status": "A"
+      }
+    ]
+  },
+  "publicationPrivacyDelta": {
+    "protectedRecordReferenced": true,
+    "files": [
+      "docs/mcp-private-store-20261221.md",
+      "docs/mcp-production-readiness-20261215.md"
+    ],
+    "affectedPureSourceDemoChecks": "PASS 2/2",
+    "privateCrmReferenceRemoved": true,
+    "runtimeChanged": false,
+    "privateReferenceValuesPublished": false,
+    "analytics64BlobsUnchanged": 15
+  }
+}

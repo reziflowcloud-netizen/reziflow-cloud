@@ -1,0 +1,696 @@
+{
+  "releasedBase": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "intentionalChanges": [
+    "src/lib/mcp/server.mjs: deny shared demo cookies/current shared actor on every live grant check",
+    "src/app/api/mcp-connections/route.ts: current shared-demo actor refusal",
+    "tests/mcp-e2e.mjs: consent/bearer/refresh shared-demo negative regression",
+    "src/app/login/page.tsx and settings: exact MCP navigation/control additions",
+    "src/middleware.ts: handler delegation and same-origin consent return; existing demo guards retained",
+    "13 UI files: nullable next/navigation compatibility required by hybrid Pages handler; #62 resolver preserved",
+    "next-env.d.ts: hybrid-router navigation compatibility types",
+    "package.json/package-lock.json: exact MCP additions from54, preserve baseline versions/Koa3.3.1",
+    "workflow branch trigger scopes for dependent Analytics64base",
+    "vercel.json: union deployment exclusions, Dublin, newbranchOFF",
+    "src/lib/mcp/demoPolicy.ts: centralized conference/marked/current-bound demo refusal",
+    "src/app/settings/ai-connections/page.tsx: direct page rejects marked/current-bound demo",
+    "tests/mcp-demo-policy.mjs: independently marked and bound demo cases",
+    "tests/mcp-hosting.mjs: actual Next settings visibility/API403 and binding-transition grant refusals",
+    "tests/mcp-password-login.mjs: actual settings handler without middleware rejects valid sharedDemo marker",
+    "Two historical MCP docs: redact private CRM/project/organization operational references, refer to protected record; runtime unchanged"
+  ],
+  "analyticsBase": "13cf12758b291990714907521163209ecad86cb5",
+  "version": 1,
+  "analyticsUnchangedFiles": 15,
+  "integratedMcpReference": "03e2f5cb5db17d446003cf82643a149eaaadba5c",
+  "preservedBlobs": [
+    {
+      "path": "docs/evidence/mcp-private-store-20261221.json",
+      "source": "integrated54",
+      "blob": "d2b58ec1d4ec091dc729d735ac3b62d8e7a84e95"
+    },
+    {
+      "path": "docs/evidence/mcp-vendor-15242bee.json",
+      "source": "integrated54",
+      "blob": "a86a4795fe7b7a00901d0a987f7046cd51a76f9e"
+    },
+    {
+      "path": "docs/issue57-pilot-preparation-20261222.md",
+      "source": "integrated54",
+      "blob": "508aff786f80ddc268331aa5ddf16ad0351a270a"
+    },
+    {
+      "path": "docs/issue57-synthetic-control-ledger-20261222.json",
+      "source": "integrated54",
+      "blob": "2cfd70a8702e1e531e788be583266dbd5301cdc6"
+    },
+    {
+      "path": "docs/legalhub-mcp.md",
+      "source": "integrated54",
+      "blob": "81d487fd2f272ad54cf1955a8de4427e53fb2c47"
+    },
+    {
+      "path": "docs/mcp-completion-20261215.md",
+      "source": "integrated54",
+      "blob": "fc5a912e746d0dae8e0793f1e2aef41913a5a6f9"
+    },
+    {
+      "path": "docs/mcp-pilot-checklist.md",
+      "source": "integrated54",
+      "blob": "b8ac8ed15b6488e1cdc021998f60bd88b4ae3e94"
+    },
+    {
+      "path": "docs/synthetic-https-review-20261215.md",
+      "source": "integrated54",
+      "blob": "666df4a69eef8ddd30f40268ceaa937a28312651"
+    },
+    {
+      "path": "docs/work-browser-trial-v2.md",
+      "source": "integrated54",
+      "blob": "8cb01e70cc8391944a2cfe41c023278665b73e89"
+    },
+    {
+      "path": "scripts/mcp-key-vault.ps1",
+      "source": "integrated54",
+      "blob": "0c718e097a6e3b1f459f491547ef218be14e1181"
+    },
+    {
+      "path": "scripts/mcp-pilot-preflight.mjs",
+      "source": "integrated54",
+      "blob": "4bff3e05b96188d487ae7a9e2cb5645f9fd37c71"
+    },
+    {
+      "path": "scripts/mcp-private-cloud-readiness.mjs",
+      "source": "integrated54",
+      "blob": "7c7e07ce5bd530fea9a3e12e15c2b923b5ec6982"
+    },
+    {
+      "path": "scripts/mcp-private-owner-profile.ps1",
+      "source": "integrated54",
+      "blob": "12789be804015ac6b7a095b9bd02690c31e719e7"
+    },
+    {
+      "path": "scripts/mcp-private-preauth.mjs",
+      "source": "integrated54",
+      "blob": "3c2de1c24f5a7bc24f357cf5bda9166ad366a4c7"
+    },
+    {
+      "path": "scripts/mcp-render-private-bootstrap.mjs",
+      "source": "integrated54",
+      "blob": "0762a5c87388b2075304ecf451abde87170516af"
+    },
+    {
+      "path": "scripts/mcp-run-private-cloud.ps1",
+      "source": "integrated54",
+      "blob": "17c18cc6460228f9446e54d6f5701331c7fdaafe"
+    },
+    {
+      "path": "scripts/mcp-synthetic-gateway.mjs",
+      "source": "integrated54",
+      "blob": "a176c72e5f8332388c868c181572533ffb765ae2"
+    },
+    {
+      "path": "scripts/mcp-synthetic.mjs",
+      "source": "integrated54",
+      "blob": "168d9b46757af3535db02ab55ef00fcd2050e20c"
+    },
+    {
+      "path": "scripts/prepare-mcp-synthetic.mjs",
+      "source": "integrated54",
+      "blob": "9d58124d277f27599b6af075d35ffe6384110c3e"
+    },
+    {
+      "path": "scripts/run-mcp-pilot.cjs",
+      "source": "integrated54",
+      "blob": "37b64ec5a4f3fba9f930540d38114dec17a18b76"
+    },
+    {
+      "path": "scripts/security/crm-analytics-reader-rls-profile.sql",
+      "source": "integrated54",
+      "blob": "6faa48ba2c163cfe4439cb81d11f8171576c72bd"
+    },
+    {
+      "path": "scripts/security/mcp-crm-reader.sql",
+      "source": "integrated54",
+      "blob": "6500282e87cfef6e242a4db0edf433d9f11877fb"
+    },
+    {
+      "path": "scripts/security/mcp-private-bootstrap-locked.sql",
+      "source": "integrated54",
+      "blob": "ff041eceec49c84219cbfa5363e90d5fbb229ee8"
+    },
+    {
+      "path": "scripts/security/mcp-private-store.sql",
+      "source": "integrated54",
+      "blob": "b2ab983836ade4a4ee7dd490c7a3dbac9aa67088"
+    },
+    {
+      "path": "scripts/seed-mcp-pilot.mjs",
+      "source": "integrated54",
+      "blob": "d34f3e1eaf920251003e808d9f72c300247958ac"
+    },
+    {
+      "path": "scripts/synthetic-crm-adapter.mjs",
+      "source": "integrated54",
+      "blob": "724d6d08f642e23a4fd78aa630a73899161b8924"
+    },
+    {
+      "path": "scripts/work-pilot/control.mjs",
+      "source": "integrated54",
+      "blob": "aeb3674799c3c9af19212d76a4c1be40ab3eee78"
+    },
+    {
+      "path": "scripts/work-pilot/gateway.mjs",
+      "source": "integrated54",
+      "blob": "9aa512c106fa6c47c9a522fd2b65234f9a972cb2"
+    },
+    {
+      "path": "scripts/work-pilot/prepare.mjs",
+      "source": "integrated54",
+      "blob": "f98e59f512e5ff60506b50712602afbc0293d784"
+    },
+    {
+      "path": "scripts/work-pilot/supervisor.cjs",
+      "source": "integrated54",
+      "blob": "4f30d67ec8806879fedcafb2b88697446640df21"
+    },
+    {
+      "path": "src/app/.well-known/oauth-authorization-server/api/legalhub/route.ts",
+      "source": "integrated54",
+      "blob": "7526bceb58b927452c6092f743c6664bac079161"
+    },
+    {
+      "path": "src/app/.well-known/oauth-protected-resource/api/legalhub/mcp/route.ts",
+      "source": "integrated54",
+      "blob": "8b34c231560ca87cf7cdb9e5dd911238825021db"
+    },
+    {
+      "path": "src/app/settings/ai-connections/ConnectionsClient.tsx",
+      "source": "integrated54",
+      "blob": "8df485dc4fb740249986aa2bf75a681bd46a11c6"
+    },
+    {
+      "path": "src/lib/mcp/hostedHandler.ts",
+      "source": "integrated54",
+      "blob": "1ef06fe644fa45d7d0892c4e3f561f8aec7b3dd2"
+    },
+    {
+      "path": "src/lib/mcp/hostingConfig.mjs",
+      "source": "integrated54",
+      "blob": "ade00677926050dffe603d884a3cc42e9fe85ad6"
+    },
+    {
+      "path": "src/lib/mcp/hostingRoles.ts",
+      "source": "integrated54",
+      "blob": "6dd5f03ae364e8ae77cdc894a8e3106765e33def"
+    },
+    {
+      "path": "src/lib/mcp/privateStore.mjs",
+      "source": "integrated54",
+      "blob": "361fca7704f8a9e5ec671de99091d2b84db39c70"
+    },
+    {
+      "path": "src/lib/mcp/runtime.ts",
+      "source": "integrated54",
+      "blob": "73f8a6c20bb143cbfc708fb713b952fb75e6d0d6"
+    },
+    {
+      "path": "src/lib/mcp/schemas.mjs",
+      "source": "integrated54",
+      "blob": "437340a230ceabe830aba2309b666b61d3572ac7"
+    },
+    {
+      "path": "src/lib/mcpConsentReturn.ts",
+      "source": "integrated54",
+      "blob": "da5dc1a77f962c34a9720aa7c24b0a9868fca722"
+    },
+    {
+      "path": "src/pages/api/legalhub/[[...mcp]].ts",
+      "source": "integrated54",
+      "blob": "d72fd11eb532d5a7f7a075b48885758494ae20a4"
+    },
+    {
+      "path": "tests/fixtures/crm-rls-baseline.json",
+      "source": "integrated54",
+      "blob": "ed3ec7d560063526972b39557ea392dcad3c7143"
+    },
+    {
+      "path": "tests/mcp-artifact-binding.mjs",
+      "source": "integrated54",
+      "blob": "16e1f8440cab1f489aa13f9671ef2412e6ab96ae"
+    },
+    {
+      "path": "tests/mcp-https-edge.mjs",
+      "source": "integrated54",
+      "blob": "cd927e8af259b0ae9ab69849159117a12b2dd877"
+    },
+    {
+      "path": "tests/mcp-pilot-preflight.mjs",
+      "source": "integrated54",
+      "blob": "a637a4dd46594b493a851ca0ec4ae31a005139ca"
+    },
+    {
+      "path": "tests/mcp-private-bootstrap.mjs",
+      "source": "integrated54",
+      "blob": "ffdbcd955378a96c98000c286f2970209e57d9b8"
+    },
+    {
+      "path": "tests/mcp-private-restore.mjs",
+      "source": "integrated54",
+      "blob": "1c348f4830109b5bbfa3344efdfdc583fdd8f854"
+    },
+    {
+      "path": "tests/mcp-public-pilot.mjs",
+      "source": "integrated54",
+      "blob": "6c71c573eeb0009099e52dbd2d0c0eacb064de54"
+    },
+    {
+      "path": "tests/mcp-work-control.mjs",
+      "source": "integrated54",
+      "blob": "59ebdd96cac49ad574f33ff7bb322c5c7f55d1dc"
+    },
+    {
+      "path": "tests/setup-mcp.mjs",
+      "source": "integrated54",
+      "blob": "ebfd38123efbb764376cbde938722f0e57b2a3c9"
+    },
+    {
+      "path": ".github/workflows/analytics-mvp.yml",
+      "source": "analytics64",
+      "blob": "c1bc37da557be7f6116fa47b5552fdf8e31001c5"
+    },
+    {
+      "path": "docs/analytics-mvp-synthetic-response.json",
+      "source": "analytics64",
+      "blob": "fd2fb36c9d9f577e196325b6104943b7e0bf94dd"
+    },
+    {
+      "path": "docs/analytics-mvp.md",
+      "source": "analytics64",
+      "blob": "2835ab4548767aaee258401b9acf91f5bf95a79c"
+    },
+    {
+      "path": "docs/analytics-privacy-readiness-20261215.md",
+      "source": "analytics64",
+      "blob": "eb0e35a77e85b86a2bd15f13ea298d11329daf9f"
+    },
+    {
+      "path": "tests/analytics-mvp.mjs",
+      "source": "analytics64",
+      "blob": "a7629e18ec2c9b7135414ba162f1fe9449f5790d"
+    },
+    {
+      "path": "tests/analytics-pins.mjs",
+      "source": "analytics64",
+      "blob": "c84c1c7408f965e944f8f429b63895b22d142dde"
+    },
+    {
+      "path": "tests/analytics-refresh-review.mjs",
+      "source": "analytics64",
+      "blob": "70784c22c290ae60662cc64ac39f3a03389d55ab"
+    },
+    {
+      "path": "tests/setup-analytics.mjs",
+      "source": "analytics64",
+      "blob": "bce488ddfb55b3feba8ed6f1c4f9dd87838ada12"
+    },
+    {
+      "path": "src/lib/analytics/bundle.ts",
+      "source": "analytics64",
+      "blob": "5251320004ddc48e8710e2aa8bf92d45e792b03d"
+    },
+    {
+      "path": "src/lib/analytics/policy.ts",
+      "source": "analytics64",
+      "blob": "121e2b08b5310ba4e6ce36e410618196351b9499"
+    },
+    {
+      "path": "src/lib/analytics/queries.ts",
+      "source": "analytics64",
+      "blob": "db85745136cc90714b5a6a5f5ac1483e2f11ce6a"
+    },
+    {
+      "path": "src/lib/analytics/refreshReview.ts",
+      "source": "analytics64",
+      "blob": "8b7ddd489f493776b93142838f4bcff4427b0918"
+    },
+    {
+      "path": "src/lib/analytics/releaseIdentity.ts",
+      "source": "analytics64",
+      "blob": "5a8b83f5d04660b10c28ac8a9d9d4c7e38fb8939"
+    },
+    {
+      "path": "src/lib/analytics/releaseStore.ts",
+      "source": "analytics64",
+      "blob": "a3713ad4c82c7d405f9393f361a1479a7a0c2817"
+    },
+    {
+      "path": "src/lib/analytics/service.ts",
+      "source": "analytics64",
+      "blob": "d29b4e2c5f232ea45becebe32aa5eaeee2cc85db"
+    },
+    {
+      "path": "src/lib/caseI18n.ts",
+      "source": "protected64",
+      "blob": "3f5eb0171a157788f37c5e79145a3addc27d00ab"
+    },
+    {
+      "path": "src/lib/bulkActionServices.ts",
+      "source": "protected64",
+      "blob": "cb664d3b88c7c065ab91657e398bba0e2516afa2"
+    },
+    {
+      "path": "src/lib/caseListFilters.ts",
+      "source": "protected64",
+      "blob": "2c7888e8f6c4d0518d31739ee7d1befa0c04ebdc"
+    },
+    {
+      "path": "src/lib/authToken.ts",
+      "source": "protected64",
+      "blob": "ed17d5bf6d119e4cde14d97f40579439e0ea38b6"
+    },
+    {
+      "path": "src/lib/sharedDemo.ts",
+      "source": "protected64",
+      "blob": "2906c8607b9d2631d1a80e8ad9e2732360c5e65b"
+    },
+    {
+      "path": "src/lib/conferenceDemo.ts",
+      "source": "protected64",
+      "blob": "57b323709f3a6f10df4602065a6284cfd9e34887"
+    },
+    {
+      "path": "src/app/api/auth/login/route.ts",
+      "source": "protected64",
+      "blob": "c538c34b56e11a883d99a5f6b4d896872afda57c"
+    },
+    {
+      "path": "src/lib/prisma.ts",
+      "source": "protected64",
+      "blob": "46b7a16f77ccce6d338383a224ebbfafebdf1182"
+    },
+    {
+      "path": "tests/framework-upgrade-browser.mjs",
+      "source": "protected64",
+      "blob": "249dd57f0258a0343c5524fe96ece1eb701324c5"
+    },
+    {
+      "path": "next.config.js",
+      "source": "protected64",
+      "blob": "d3dbb066db591103c6d63d280b5ba515bfb66188"
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "source": "protected64",
+      "blob": "582b2b8890b8a7ec12f36b9c5703b879b33f7bf3"
+    },
+    {
+      "path": "certs/supabase-prod-ca-2021.pem",
+      "source": "protected64",
+      "blob": "3d693669b23c340c57a3457bdc8b6fefe1806cc5"
+    },
+    {
+      "path": "prisma/migrations/20260101000000_init/migration.sql",
+      "source": "protected64",
+      "blob": "a6321fab5d973b0715063709121f645d9f252576"
+    },
+    {
+      "path": "prisma/migrations/20260102000000_task_priorities/migration.sql",
+      "source": "protected64",
+      "blob": "4dc8977c61c59e955c7c218f618a0856c5ac344f"
+    },
+    {
+      "path": "prisma/migrations/20260103000000_services/migration.sql",
+      "source": "protected64",
+      "blob": "d9caba2b4d3a1d3674d6b4d55c3f4e613aab37d4"
+    },
+    {
+      "path": "prisma/migrations/20260104000000_case_options/migration.sql",
+      "source": "protected64",
+      "blob": "bc71bb6599489b6eb092fb1cfc5f84de0527414f"
+    },
+    {
+      "path": "prisma/migrations/20260105000000_case_v2/migration.sql",
+      "source": "protected64",
+      "blob": "9b0e3b1427dd799ad869429d02beb14d62bec75b"
+    },
+    {
+      "path": "prisma/migrations/20260106000000_stay_sub_purpose/migration.sql",
+      "source": "protected64",
+      "blob": "64c2628868fc84613f7766648a75414273613a74"
+    },
+    {
+      "path": "prisma/migrations/20260107000000_client_v2/migration.sql",
+      "source": "protected64",
+      "blob": "6e17c241d7c827f02d84009ad4b242da73374e38"
+    },
+    {
+      "path": "prisma/migrations/20260108000000_fix_sequences/migration.sql",
+      "source": "protected64",
+      "blob": "92dc2ad1b8b1f14fb93bbe1aae6ede8842a87018"
+    },
+    {
+      "path": "prisma/migrations/20260109000000_case_number_nullable/migration.sql",
+      "source": "protected64",
+      "blob": "326dd141d1f4e0aff4b337b6252e52b2e9f53d00"
+    },
+    {
+      "path": "prisma/migrations/20260110000000_organizations/migration.sql",
+      "source": "protected64",
+      "blob": "546f02d192ce5285fd2ca2a43c99e1e10fd3b9b3"
+    },
+    {
+      "path": "prisma/migrations/20260111000000_user_avatars/migration.sql",
+      "source": "protected64",
+      "blob": "f5441611c4d8be5ebe8f35ddb42b8c8f4c627721"
+    },
+    {
+      "path": "prisma/migrations/20260507000000_add_client_address_sections/migration.sql",
+      "source": "protected64",
+      "blob": "8c5cb983f16020e7d1a6bfc9034383ab78a57be0"
+    },
+    {
+      "path": "prisma/migrations/20260507003000_ui_section_settings/migration.sql",
+      "source": "protected64",
+      "blob": "129783096470c0b2a5e2448545ea06be1668fc31"
+    },
+    {
+      "path": "prisma/migrations/20260507013000_custom_sections/migration.sql",
+      "source": "protected64",
+      "blob": "5fd3b5eddcec68394163e11524769aa937dc4a83"
+    },
+    {
+      "path": "prisma/migrations/20260508000000_add_mos_decision_cabinet_fields/migration.sql",
+      "source": "protected64",
+      "blob": "56aac25c3bd2fd59d896ca86748742613f7c4ad5"
+    },
+    {
+      "path": "prisma/migrations/20260508010000_add_fingerprints_date/migration.sql",
+      "source": "protected64",
+      "blob": "6b59fa7c07b06322eb514f89706fef6694f51691"
+    },
+    {
+      "path": "prisma/migrations/20260508020000_add_user_preferences_and_client_family_links/migration.sql",
+      "source": "protected64",
+      "blob": "7b2a57c9f404f1fd70ce3c632bcf76bfb8835cd4"
+    },
+    {
+      "path": "prisma/migrations/20260509000000_document_templates/migration.sql",
+      "source": "protected64",
+      "blob": "ad333f1a20a41199892eb56a8712c809c22b34e2"
+    },
+    {
+      "path": "prisma/migrations/20260509001000_multiple_document_templates/migration.sql",
+      "source": "protected64",
+      "blob": "95096bd18af380d16bc26036e4bb97e561f7a9bd"
+    },
+    {
+      "path": "prisma/migrations/20260510000000_leads/migration.sql",
+      "source": "protected64",
+      "blob": "799843fc4c87814b8808cf6aeb63d303d1f96a64"
+    },
+    {
+      "path": "prisma/migrations/20260510010000_lead_next_contact_note/migration.sql",
+      "source": "protected64",
+      "blob": "c000ffdacde06ce91831e5a5e8c800fd8b534512"
+    },
+    {
+      "path": "prisma/migrations/20260510020000_lead_last_contact_note/migration.sql",
+      "source": "protected64",
+      "blob": "3b80c1c2e404f52eaee8e274b18631bbb6fe24b8"
+    },
+    {
+      "path": "prisma/migrations/20260510030000_lead_statuses/migration.sql",
+      "source": "protected64",
+      "blob": "352ef877f74b67bccd12d49c2f78e1e49f72d2cf"
+    },
+    {
+      "path": "prisma/migrations/20260510040000_lead_contact_history/migration.sql",
+      "source": "protected64",
+      "blob": "b48c442e5a98e55f92c538fc5c5fd40b46d4282e"
+    },
+    {
+      "path": "prisma/migrations/20260510050000_lead_webhook_logs/migration.sql",
+      "source": "protected64",
+      "blob": "8d2afaf1133b1b95d2a793fc8d7ecad5d203d60b"
+    },
+    {
+      "path": "prisma/migrations/20260512090000_lead_qualification_deadline/migration.sql",
+      "source": "protected64",
+      "blob": "a40af6dcc0a1f00f0ebdeeda4a8ab04914140356"
+    },
+    {
+      "path": "prisma/migrations/20260513090000_lead_status_reasons/migration.sql",
+      "source": "protected64",
+      "blob": "8505a51c961a1d04a4970fd45bbe2579575ddb7c"
+    },
+    {
+      "path": "prisma/migrations/20260513113000_lead_messages/migration.sql",
+      "source": "protected64",
+      "blob": "b977c2125a0638c8ae31b90771e08e3b933c8aa1"
+    },
+    {
+      "path": "prisma/migrations/20260515090000_contact_phones/migration.sql",
+      "source": "protected64",
+      "blob": "c2728670525270c4ffb7933ce6a8bcdd43d76a74"
+    },
+    {
+      "path": "prisma/migrations/20260515110000_dropbox_documents/migration.sql",
+      "source": "protected64",
+      "blob": "85fb3e10ccc909fa4980b8df826ace090cde0bcb"
+    },
+    {
+      "path": "prisma/migrations/20260515113000_dropbox_document_copies/migration.sql",
+      "source": "protected64",
+      "blob": "256521378269cddebfb9baa962e97f0ebc0ed3c8"
+    },
+    {
+      "path": "prisma/migrations/20260522090000_work_contract_end_date/migration.sql",
+      "source": "protected64",
+      "blob": "ae1c16ab8c44298c9523c789b01a88636b4e8a37"
+    },
+    {
+      "path": "prisma/migrations/20260523120000_billing_referrals/migration.sql",
+      "source": "protected64",
+      "blob": "ae9cd316da3f3d1e1038aba6f3ae5b01040dafdb"
+    },
+    {
+      "path": "prisma/migrations/20260524090000_client_mos_fields/migration.sql",
+      "source": "protected64",
+      "blob": "b591b0c29af9c69ecc02f0446676ec6215643028"
+    },
+    {
+      "path": "prisma/migrations/20260528193000_client_profession/migration.sql",
+      "source": "protected64",
+      "blob": "89f11ba99d55a33958b488299fa720f9ed7a0f72"
+    },
+    {
+      "path": "prisma/migrations/20260602120000_previous_poland_stays/migration.sql",
+      "source": "protected64",
+      "blob": "c87902ca9d57b42dd9ef6b5902a48d95b4458622"
+    },
+    {
+      "path": "prisma/migrations/20260605090000_employee_restricted_access/migration.sql",
+      "source": "protected64",
+      "blob": "1da3b2e083e6e249a3a3d7889d06df757dda6bfe"
+    },
+    {
+      "path": "prisma/migrations/20260627120000_lead_employee_assignment/migration.sql",
+      "source": "protected64",
+      "blob": "9be4eaa64df44dfef31af87581dc0789eabdc7b4"
+    },
+    {
+      "path": "prisma/migrations/20260728120000_case_mos_email/migration.sql",
+      "source": "protected64",
+      "blob": "422b0001c2aa0741f306657425a5686d779ea99b"
+    },
+    {
+      "path": "prisma/migrations/20260728150000_custom_section_target/migration.sql",
+      "source": "protected64",
+      "blob": "a1b8eac5c0c4e419c5d1d0ec5aa8942aca0515bb"
+    },
+    {
+      "path": "prisma/migrations/20260729170000_custom_date_optional/migration.sql",
+      "source": "protected64",
+      "blob": "565199c03d03a14a29b43abd4b75a8afa01863ba"
+    },
+    {
+      "path": "prisma/migrations/20260803120000_case_important_places_and_special_payment/migration.sql",
+      "source": "protected64",
+      "blob": "2378a657090b2649f97c492a1ab6fc80b67907bb"
+    },
+    {
+      "path": "prisma/migrations/20260821120000_case_personal_appear_time/migration.sql",
+      "source": "protected64",
+      "blob": "fee863c8514a44301601eda8ff59de90c55312a2"
+    },
+    {
+      "path": "prisma/migrations/20260913160000_conference_events/migration.sql",
+      "source": "protected64",
+      "blob": "d3b85fe6012fc8899c9823878a7febd2cd4b1e4f"
+    },
+    {
+      "path": "prisma/migrations/20260918190000_staff_identity_and_lead_channel_routes/migration.sql",
+      "source": "protected64",
+      "blob": "a290e050c074266aaa88007ec862a1f6de2fdebe"
+    },
+    {
+      "path": "prisma/migrations/20260922140000_staff_routing_v2/migration.sql",
+      "source": "protected64",
+      "blob": "1d342ec13720bb315d3757a126a9d88a4b1ddce0"
+    },
+    {
+      "path": "prisma/migrations/20260923221500_secure_password_reset/migration.sql",
+      "source": "protected64",
+      "blob": "cd4de175b2019e0fc674fa2b212a0d4622fda813"
+    },
+    {
+      "path": "prisma/migrations/20260924113000_case_personal_appearance_note/migration.sql",
+      "source": "protected64",
+      "blob": "9d25814247cad0dc98c0ebe577e09908d0044224"
+    },
+    {
+      "path": "prisma/migrations/20261009120000_notifications_web_push/migration.sql",
+      "source": "protected64",
+      "blob": "446c523a9933b1ac78e1022b09909d7b3880e6a8"
+    },
+    {
+      "path": "prisma/migrations/20261011120000_notification_organization_opt_in/migration.sql",
+      "source": "protected64",
+      "blob": "a0d11da829e1750c36bacb1ace14d6d67374620e"
+    },
+    {
+      "path": "prisma/migrations/20261011180000_document_checklist_v2/migration.sql",
+      "source": "protected64",
+      "blob": "ad8d1c288543fc936670087aede57a4d6364639f"
+    },
+    {
+      "path": "prisma/migrations/20261023120000_case_decision_received/migration.sql",
+      "source": "protected64",
+      "blob": "c7bac81bbd7246c2cdd491f9db13f4b2998e01f2"
+    },
+    {
+      "path": "prisma/migrations/20261024160000_meta_message_reads/migration.sql",
+      "source": "protected64",
+      "blob": "ac4348a3847f729cac3451fde2318a0df784b317"
+    },
+    {
+      "path": "prisma/migrations/20261027120000_meta_lead_ads_multitenant/migration.sql",
+      "source": "protected64",
+      "blob": "7d5946d23815c4b78452e7387b28ee666094f6b9"
+    },
+    {
+      "path": "prisma/migrations/20261210090000_case_comment_revisions/migration.sql",
+      "source": "protected64",
+      "blob": "c38cf1a2bdcb63b45e7b86e162e437343e117df8"
+    },
+    {
+      "path": "prisma/migrations/migration_lock.toml",
+      "source": "protected64",
+      "blob": "99e4f2009079447bfe87fb47e52dcb038d1aec08"
+    }
+  ],
+  "documentationPrivacyExceptions": [
+    "docs/mcp-private-store-20261221.md",
+    "docs/mcp-production-readiness-20261215.md"
+  ]
+}

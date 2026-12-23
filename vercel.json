@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "git": {
     "deploymentEnabled": {
       "codex/case-status-filter-20261223": false,
@@ -27,7 +29,19 @@
       "feature/mobile-refresh-autosave": false,
       "feature/autosave-leads-clients-tasks": false,
       "codex/lead-multiselect-20261214": false,
-      "codex/notification-pagination-20261214": false
+      "codex/notification-pagination-20261214": false,
+      "codex/atomic-delete-62-20261223": false,
+      "codex/analytics-stage-one-62-20261223": false,
+      "codex/mcp-pilot-rc-20261222": false,
+      "codex/one-pilot-check-20261222": false,
+      "codex/dual-provider-pilot-20261221": false,
+      "codex/mcp-synthetic-edge-20261221": false,
+      "codex/ai-connection-guide-20261221": false,
+      "codex/analytics-mvp-20261214": false,
+      "codex/mcp-20261214": false,
+      "codex/analytics-stage-one-20261222": false,
+      "codex/mcp-only-64-20261223": false,
+      "codex/issue57-composition-20261223": false
     }
   }
 }
