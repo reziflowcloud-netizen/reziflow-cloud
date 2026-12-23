@@ -1,0 +1,29 @@
+{
+  "purpose": "hand-authored offline review fixture; never a Production seed or an approved live release",
+  "source": "artificial grouped records, independent of candidate analytics output",
+  "month": "2026-11",
+  "from": "2026-10-31T23:00:00.000Z",
+  "toExclusive": "2026-11-30T23:00:00.000Z",
+  "asOf": "2026-12-22T12:00:00.000Z",
+  "privacy": {"k": 5, "jointSuppression": true, "refresh": false},
+  "groups": [
+    {"tenant": "synthetic-A", "entity": "Lead", "count": 5, "createdAt": "2026-11-10T12:00:00.000Z", "source": "facebook_lead_ads", "status": "new", "converted": false},
+    {"tenant": "synthetic-A", "entity": "Lead", "count": 5, "createdAt": "2026-11-10T12:00:00.000Z", "source": "instagram_lead_ads", "status": "new", "converted": false},
+    {"tenant": "synthetic-B", "entity": "Lead", "count": 5, "createdAt": "2026-11-10T12:00:00.000Z", "source": "manual", "status": "new", "converted": false},
+    {"tenant": "synthetic-A", "entity": "Client", "count": 10, "createdAt": "2026-11-10T12:00:00.000Z", "leadOrigin": false},
+    {"tenant": "synthetic-A", "entity": "Client", "count": 5, "createdAt": "2025-01-01T12:00:00.000Z", "leadOrigin": false},
+    {"tenant": "synthetic-A", "entity": "Case", "count": 5, "createdAt": "2026-11-10T12:00:00.000Z", "active": true, "ready": true, "sameTenantParent": true},
+    {"tenant": "synthetic-A", "entity": "Case", "count": 5, "createdAt": "2025-01-10T12:00:00.000Z", "active": true, "ready": false, "sameTenantParent": true},
+    {"tenant": "synthetic-A", "entity": "Task", "count": 5, "createdAt": "2026-11-10T12:00:00.000Z", "open": true, "overdueAtAsOf": true},
+    {"tenant": "synthetic-A", "entity": "Task", "count": 5, "createdAt": "2025-01-10T12:00:00.000Z", "open": true, "overdueAtAsOf": false}
+  ],
+  "independentExpected": {
+    "synthetic-A": {"leads_created": 10, "lead_conversion": {"converted": 0, "cohort": 10, "rate": 0}, "clients_created": 10, "cases_active": 5, "documents_ready": {"ready": 5, "active": 5, "rate": 1}, "tasks_open": 5, "tasks_overdue": 5, "current_cases_active": 10, "current_documents_ready": {"ready": 5, "active": 10, "rate": 0.5}, "current_tasks_open": 10, "current_tasks_overdue": 5},
+    "synthetic-B": {"leads_created": 5, "lead_conversion": {"converted": 0, "cohort": 5, "rate": 0}, "clients_created": 0, "cases_active": 0, "documents_ready": "unavailable", "tasks_open": 0, "tasks_overdue": 0, "current_cases_active": 0, "current_documents_ready": "unavailable", "current_tasks_open": 0, "current_tasks_overdue": 0}
+  },
+  "mustNotServe": ["tenant aliases", "raw groups", "record membership", "private manifest", "release/disclosure pins"],
+  "liveApprovedOrganizationBinding": null,
+  "liveReviewedPayloadDigest": null,
+  "liveManifest": null,
+  "liveProviderConsent": null
+}

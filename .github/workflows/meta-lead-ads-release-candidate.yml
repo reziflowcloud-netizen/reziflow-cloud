@@ -1,7 +1,7 @@
 name: Meta Lead Ads release candidate (no secrets)
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'codex/analytics-stage-one-62-20261223']
     paths:
       - 'src/**'
       - 'prisma/**'
