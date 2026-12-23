@@ -46,11 +46,14 @@ function Assert-ExactOutboxTransitionSource([string]$Repo) {
       if($p.ExitCode -ne 0 -or (Get-Sha256Bytes $memory.ToArray()) -cne $m.ApprovedSha256){Stop-Maintenance 'OUTBOX_TRANSITION_BASE_SOURCE_DRIFT'}
     } finally {$memory.Dispose();$p.Dispose()}
   }
-  return ,$all
+  return $all
 }
 
 function Get-ExactOutboxMigrationBoundary([object]$Config,[Uri]$Uri,[string]$Repo,[bool]$CheckServingIdentities) {
   $files=@(Assert-ExactOutboxTransitionSource $Repo)
+  if($files.Count -ne 56 -or @($files|Where-Object {$_ -is [array] -or -not $_.PSObject.Properties['Name']}).Count -ne 0){
+    Stop-Maintenance 'OUTBOX_TRANSITION_SOURCE_ROWS_INVALID'
+  }
   $ledger=@(Get-ProductionLedger $Config $Uri)
   [void](Compare-MigrationLedger $files $ledger @())
   if(-not $Config.PSObject.Properties['splitRolePolicyProfile'] -or

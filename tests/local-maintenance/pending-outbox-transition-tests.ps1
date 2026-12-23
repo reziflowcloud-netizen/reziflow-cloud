@@ -85,7 +85,8 @@ function Invoke-Cutover([string]$Stage) {
   finally{$p.Dispose();$vars.Clear()}
 }
 try {
-  [void](Assert-ExactOutboxTransitionSource $repo)
+  $sourceFiles=@(Assert-ExactOutboxTransitionSource $repo)
+  Check ($sourceFiles.Count -eq 56 -and @($sourceFiles|Where-Object {$_ -is [array] -or -not $_.PSObject.Properties['Name']}).Count -eq 0) 'exact transition source returns56 concrete migration rows'
   $source=New-DisposableCluster $ownerConfig ('synthetic_'+$id)
   $version=Invoke-ReadOnlyQuery $ownerConfig $source.Uri 'SHOW server_version' 'TRANSITION_VERSION_FAILED'
   $bootstrap=Join-Path $root 'bootstrap';[void][IO.Directory]::CreateDirectory($bootstrap)
@@ -166,7 +167,7 @@ try {
   $junction=Join-Path $root 'private-junction'
   try{
     [void](New-Item -ItemType Junction -Path $junction -Target $config.privateDirectory)
-    Refuse-Config {$config.privateDirectory=$junction} 'REPARSE_POINT_FORBIDDEN' $plan 'ancestor junction refuses before key or plan read'
+    Refuse-Config {$config.privateDirectory=Join-Path $junction 'plans'} 'REPARSE_POINT_FORBIDDEN' $plan 'ancestor junction refuses before key or plan read'
   }finally{if(Test-Path -LiteralPath $junction){[IO.Directory]::Delete($junction)}}
   $foreign=$null;$cfgSaved=$config|ConvertTo-Json -Depth 15
   try{
