@@ -29,8 +29,8 @@ was changed by the repair.
 
 **Local PostgreSQL18.6:** v2 **65/65 PASS** and reader-only v1 **30/30 PASS**,
 with both owned fixtures cleaned. Final current source hashes and per-v2-check
-results are in the [new repair evidence](evidence/issue57-runner-json-profile-repair-20261223.json)
-is separate from the immutable earlier role receipt. Per-run results and exact
+results are in the [new repair evidence](evidence/issue57-runner-json-profile-repair-20261223.json).
+This receipt is separate from the immutable earlier role receipt. Per-run results and exact
 current file hashes are recorded there. Earlier reader-test byte-preservation
 claims describe the initial candidate; the frozen v1 checker still has that
 exact blob, while its regression test is now extended with actual JSON cases.

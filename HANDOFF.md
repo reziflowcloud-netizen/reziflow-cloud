@@ -1,5 +1,16 @@
 # LegalHub CRM Handoff
 
+## Issue57 — ordinary full-preflight fixture correction
+
+[Separate correction](docs/issue57-runner-ordinary-fixture-20261223.md) resolves
+old1b CI9/10 failure FIXTURE_PENDING_NOT_LAST using current Runner on an explicit
+owned released62 schema/55-file source. Current56-file chain/outbox generic
+refusal remains independently checked. Full owned PG18.6 ordinary lifecycle
+PASS with cleanup; final exact-head ten-job CI remains required. No runtime,
+Production, profile, grant or installed Runner change; fulloutbox transition NO-GO.
+Earlier role52/53 and JSON65/30 receipts remain unchanged at their measured scopes.
+
+
 ## Issue57 — persisted JSON profile repair on Runner Draft #68
 
 [Separate repair](docs/issue57-runner-json-profile-repair-20261223.md) fixes

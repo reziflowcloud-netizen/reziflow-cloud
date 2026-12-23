@@ -95,6 +95,6 @@ jobs:
       - name: Preserved v1 reader-only restore and conflict refusals
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/analytics-reader-policy-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
-      - name: Existing one-pending and no-migration end-to-end preflight
+      - name: Current Runner on explicit released62 one-pending and no-migration fixture
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/full-preflight.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
