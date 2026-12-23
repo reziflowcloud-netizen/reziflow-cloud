@@ -92,6 +92,11 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
     Assert-SessionBackendTls $initialSessionIdentity
     Assert-SessionIdentity $initialSessionIdentity $initialSessionIdentity $Config.maintenanceRole
   }
+  # Preserve the initial transport/session trust gate. Exact66 then requires an
+  # inherently unfiltered creator before broader state, backup or simulation.
+  $creationDefaults = if (@($expected).Count -eq 1 -and $expected[0] -ceq '20261215000100_document_cleanup_outbox') {
+    Assert-OutboxCreationDefaults $Config $Uri
+  } else { '' }
   # Bind the closed routine/trigger contract into the sealed target identity.
   # Both preflight and the existing final Apply rechecks must reject drift.
   $structureProof = Get-StructureProof $Config $Uri
@@ -125,9 +130,6 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
   $transport = if (Test-SessionPoolerMode $Config) {
     Get-Sha256Text (Get-SessionTransportAttestation $Config | ConvertTo-Json -Compress)
   } else { 'direct' }
-  $creationDefaults = if (@($expected).Count -eq 1 -and $expected[0] -ceq '20261215000100_document_cleanup_outbox') {
-    Assert-OutboxCreationDefaults $Config $Uri
-  } else { '' }
   $roleContract = if ($appState.PSObject.Properties['splitRoleDigest']) { '|split-role-v2|' + $appState.splitRoleDigest } else { '' }
   return [pscustomobject]@{
     migrations = $migrations

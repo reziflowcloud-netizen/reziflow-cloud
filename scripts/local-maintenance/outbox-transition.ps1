@@ -5,6 +5,21 @@ function Test-ExactOutboxPending([object]$State) {
 }
 
 function Assert-OutboxCreationDefaults([object]$Config,[Uri]$Uri) {
+  # The exact migration creates FORCE RLS with no policies. Its creator must be
+  # inherently exempt so the independent postcheck can prove an unfiltered
+  # empty table. Ownership, pg_control access and monitoring grants do not prove
+  # this. Refuse BEFORE simulation/command; never grant a workaround.
+  $creator=Invoke-ReadOnlyQuery $Config $Uri @'
+SELECT json_build_object('role',current_user,'superuser',rolsuper,'bypassRls',rolbypassrls)::text
+FROM pg_catalog.pg_roles WHERE rolname=current_user
+'@ 'OUTBOX_CREATOR_PROOF_QUERY_FAILED'|ConvertFrom-Json
+  if(-not $creator -or @($creator.PSObject.Properties).Count -ne 3 -or
+      -not $creator.PSObject.Properties['role'] -or -not $creator.PSObject.Properties['superuser'] -or -not $creator.PSObject.Properties['bypassRls'] -or
+      $creator.role -isnot [string] -or $creator.role.Length -lt 1 -or $creator.role.Length -gt 63 -or
+      $creator.superuser -isnot [bool] -or $creator.bypassRls -isnot [bool] -or
+      -not ($creator.superuser -or $creator.bypassRls)) {
+    Stop-Maintenance 'OUTBOX_CREATOR_UNFILTERED_PROOF_REQUIRED'
+  }
   # #66 revokes PUBLIC and the three managed API roles, never arbitrary grantees.
   # Fail before a marker/migration if an owner default could create another ACL.
   $text=Invoke-ReadOnlyQuery $Config $Uri @'
@@ -24,7 +39,9 @@ WHERE d.defaclrole=(SELECT oid FROM pg_roles WHERE rolname=current_user)
       Stop-Maintenance 'OUTBOX_UNREVIEWED_CREATION_DEFAULT_ACL'
     }
   }
-  return Get-Sha256Text $text
+  # Both flags and the exact current principal are part of the sealed target
+  # fingerprint; Apply recomputes this under both locks before its marker.
+  return Get-Sha256Text ('exact66-creator-v1|'+(ConvertTo-Json -InputObject $creator -Compress)+'|'+$text)
 }
 
 function Assert-ExactOutboxTransitionSource([string]$Repo) {

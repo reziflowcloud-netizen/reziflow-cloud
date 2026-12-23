@@ -33,6 +33,9 @@ jobs:
       - name: Hash-pinned native PostgreSQL
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/install-test-postgres.ps1 -Version '${{ matrix.postgres }}' -Destination "$env:RUNNER_TEMP/pg"
+      - name: Strict bounded callback receipt privacy and refusal tests
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/cutover-safe-receipt-tests.ps1
       - name: Genuine sealed pending transition, approval, owned apply and separate post-profile validation
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/pending-outbox-transition-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"

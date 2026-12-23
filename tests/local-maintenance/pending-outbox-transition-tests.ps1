@@ -7,6 +7,7 @@ $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 . (Join-Path $repo 'scripts/local-maintenance/sql-audit.ps1')
 . (Join-Path $repo 'scripts/local-maintenance/plan.ps1')
 . (Join-Path $PSScriptRoot 'frozen-source-fixture.ps1')
+. (Join-Path $PSScriptRoot 'cutover-safe-receipt.ps1')
 $id=[Guid]::NewGuid().ToString('N').Substring(0,12)
 $base=Join-Path $env:LOCALAPPDATA 'LegalHubMaintenanceTransitionTests'
 if(-not(Test-Path -LiteralPath $base)){[void][IO.Directory]::CreateDirectory($base);Set-PrivateAcl $base}
@@ -17,6 +18,7 @@ $marker=Join-Path $root 'transition-test-owned.txt';[IO.File]::WriteAllText($mar
 foreach($name in @('owner','runner-private','backups','cutover')){[void][IO.Directory]::CreateDirectory((Join-Path $root $name));Set-PrivateAcl (Join-Path $root $name)}
 $ownerConfig=[pscustomobject]@{targetKind='synthetic';environmentFile=(Join-Path $root 'owner.env');expectedHost='127.0.0.1';expectedApplicationHost='127.0.0.1';privateDirectory=(Join-Path $root 'owner');backupDirectory=(Join-Path $root 'backups');postgresBin=$PostgresBin;nodeBin=(Split-Path (Get-Command node.exe).Source);applicationRole='transition_runtime_qa'}
 $config=$null;$source=$null;$completed=$false;$clean=$false;$version='';$passed=0;$checks=[Collections.Generic.List[object]]::new();$cutoverResults=[Collections.Generic.List[object]]::new()
+$schemaApplied=$false;$postProfileReady=$false;$policyConflictRollbackVerified=$false
 $runtimeName='transition_runtime_qa';$readerName='transition_reader_qa';$workerName='transition_worker_qa'
 $pending='20261215000100_document_cleanup_outbox'
 $fixture=Join-Path $PSScriptRoot 'split-role-v2'
@@ -85,16 +87,23 @@ function Invoke-Cutover([string]$Stage) {
   try{
     $o=$p.StandardOutput.ReadToEndAsync();$e=$p.StandardError.ReadToEndAsync();if(-not $p.WaitForExit(600000)){$p.Kill($true);throw 'CUTOVER_CALLBACK_TIMEOUT'}
     $stdout=$o.GetAwaiter().GetResult();$stderr=$e.GetAwaiter().GetResult()
-    $r=$null;$receipt=Join-Path $root ('cutover/'+$Stage+'.json')
-    if(Test-Path -LiteralPath $receipt -PathType Leaf){
+    $r=$null;$safe=$null;$receipt=Join-Path $root ('cutover/'+$Stage+'.json')
+    try{
+      if(-not(Test-Path -LiteralPath $receipt -PathType Leaf)){throw 'invalid'}
       Assert-NotReparsePoint $receipt;Assert-PrivateAcl $receipt
-      $r=Get-Content -LiteralPath $receipt -Raw|ConvertFrom-Json
-      if($r.event -cne 'ISSUE57_STAGED_CUTOVER_RESULTS' -or $r.stage -cne $Stage){throw 'CUTOVER_RECEIPT_INVALID'}
-      $cutoverResults.Add($r)
+      if((Get-Item -LiteralPath $receipt).Length -gt 16384){throw 'invalid'}
+      $safe=ConvertTo-CutoverSafeReceipt (Get-Content -LiteralPath $receipt -Raw|ConvertFrom-Json) $Stage
+      $r=$safe.Receipt;$cutoverResults.Add($r)
+    }catch{
+      [IO.File]::WriteAllText((Join-Path $root 'unexpected-cutover.txt'),$stdout+$stderr)
+      Write-Output ('CUTOVER_FAILURE_SUMMARY '+([ordered]@{stage=$Stage;status='REFUSED';phase='NO_VALID_RECEIPT'}|ConvertTo-Json -Compress))
+      throw 'CUTOVER_RECEIPT_INVALID'
     }
-    if($p.ExitCode -ne 0){[IO.File]::WriteAllText((Join-Path $root 'unexpected-cutover.txt'),$stdout+$stderr);throw 'CUTOVER_CALLBACK_REFUSED'}
-    if(-not $r -or $r.status -cne 'PASS'){throw 'CUTOVER_RECEIPT_PASS_REQUIRED'}
-    Write-Output $stdout
+    Write-Output ('CUTOVER_SAFE_SUMMARY '+($safe.Summary|ConvertTo-Json -Compress))
+    if($p.ExitCode -ne 0 -or $r.status -cne 'PASS'){
+      [IO.File]::WriteAllText((Join-Path $root 'unexpected-cutover.txt'),$stdout+$stderr)
+      throw 'CUTOVER_CALLBACK_REFUSED'
+    }
   }
   finally{$p.Dispose();$vars.Clear()}
 }
@@ -145,6 +154,12 @@ try {
   [IO.File]::WriteAllText($config.environmentFile,('DIRECT_URL='+$source.Uri.AbsoluteUri+[Environment]::NewLine+'DATABASE_URL='+$runtimeUri.AbsoluteUri+[Environment]::NewLine),[Text.UTF8Encoding]::new($false));Set-PrivateAcl $config.environmentFile
   Save-Config
   [void](Get-SplitRoleCapabilityDigest $config $source.Uri);Check $true 'restricted pre-stage role profile validates'
+  $deniedPassword=[Guid]::NewGuid().ToString('N');$denied=[UriBuilder]::new($source.Uri);$denied.UserName='creator_denied_qa';$denied.Password=$deniedPassword
+  Sql ("CREATE ROLE creator_denied_qa LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '"+$deniedPassword+"';")
+  $creatorBlocked=$false
+  try{[void](Assert-OutboxCreationDefaults $config $denied.Uri)}catch{if($_.Exception.Message -cne 'LMR:OUTBOX_CREATOR_UNFILTERED_PROOF_REQUIRED'){throw};$creatorBlocked=$true}
+  finally{Sql 'DROP ROLE creator_denied_qa;'}
+  Check ($creatorBlocked -and @(Get-ProductionLedger $config $source.Uri).Count -eq 55 -and @(Get-ChildItem -LiteralPath (Get-PlanDirectory $config) -Filter '*.attempted' -File).Count -eq 0) 'nonexempt maintenance principal refuses before migration or attempted marker'
   Sql 'CREATE ROLE unreviewed_default_qa NOLOGIN; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO unreviewed_default_qa;'
   [void](Run-Runner 'Preflight' '' 'OUTBOX_UNREVIEWED_CREATION_DEFAULT_ACL')
   Sql 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM unreviewed_default_qa; DROP ROLE unreviewed_default_qa;'
@@ -153,6 +168,13 @@ try {
   $script:planPath=Get-LatestPlanPath $config;$plan=Read-SealedPlan $config $script:planPath
   Check ($plan.executionKind -ceq 'owned_disposable' -and $plan.outboxSchemaBoundary.kind -ceq 'exact66_empty_unprovisioned' -and -not $plan.outboxSchemaBoundary.servingReady) 'genuine candidate preflight sealed exact simulated deny-all poststructure'
   Check-NoAttempt $plan 'preflight creates no attempted marker'
+  $originalBypass=Invoke-ReadOnlyQuery $config $source.Uri 'SELECT rolbypassrls FROM pg_catalog.pg_roles WHERE rolname=current_user' 'CREATOR_DRIFT_FIXTURE_FAILED'
+  if((Invoke-ReadOnlyQuery $config $source.Uri 'SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname=current_user' 'CREATOR_DRIFT_FIXTURE_FAILED') -cne 't' -or $originalBypass -cnotin @('t','f')){throw 'CREATOR_DRIFT_FIXTURE_SUPER_REQUIRED'}
+  try{
+    Sql ('ALTER ROLE restore_admin '+$(if($originalBypass -ceq 't'){'NOBYPASSRLS'}else{'BYPASSRLS'})+';')
+    [void](Run-Runner 'RehearseApply' '' 'STATE_CHANGED_SINCE_PREFLIGHT' $script:planPath)
+  }finally{Sql ('ALTER ROLE restore_admin '+$(if($originalBypass -ceq 't'){'BYPASSRLS'}else{'NOBYPASSRLS'})+';')}
+  Check-NoAttempt $plan 'post-preflight creator flag drift refuses with the same physical target'
   [void](Run-Runner 'Apply' '' 'SYNTHETIC_APPLY_FORBIDDEN' $script:planPath);Check-NoAttempt $plan 'ordinary Apply synthetic prohibition remains'
   [void](Run-Runner 'RehearseApply' 'WRONG PHRASE' 'INTERACTIVE_CONFIRMATION_FAILED' $script:planPath);Check-NoAttempt $plan 'wrong approval refuses before attempted marker'
   [void](Run-Runner 'RehearseApply' '' 'SEPARATE_APPROVAL_REFERENCE_REQUIRED' $script:planPath $head '');Check-NoAttempt $plan 'missing approval reference refuses'
@@ -206,6 +228,7 @@ try {
   $applied=Run-Runner 'RehearseApply' $phrase '' $script:planPath
   Check ($applied.text.Contains('APPLIED_SCHEMA_BOUNDARY')) 'actual approved candidate applies exact migration and checks schema boundary'
   $ledger=@(Get-ProductionLedger $config $source.Uri);Check ($ledger.Count -eq 56) 'ledger has56 applied after real owned Apply'
+  $schemaApplied=$true
   Check (Test-Path -LiteralPath (Join-Path (Get-PlanDirectory $config) ($plan.runId+'.attempted'))) 'Runner alone wrote attempted marker during actual Apply'
   $status=Run-Runner 'Status' '' '' $script:planPath
   Check ($status.text.Contains('Outcome=VERIFIED_SCHEMA_ONLY') -and $status.text.Contains('SEPARATE_TRANSACTIONAL_POLICY_WINDOW')) 'offline status preserves verified schema-only outcome and separate serving gate'
@@ -239,11 +262,13 @@ try {
   Sql ('BEGIN;'+$cleanup+'COMMIT;')
   $config=$postConfig;$configPath=Join-Path $root 'post-runner.json';Save-Config
   [void](Run-Runner 'NoMigration');Check $true 'separate transactional policy installation plus fresh actual post-profile validation passes'
+  $postProfileReady=$true
   $caps=Get-SplitRoleCapabilityDigest $config $source.Uri;$structure=Get-StructureFingerprint $config $source.Uri
   try{Sql ('BEGIN;GRANT SELECT ON public."Lead" TO '+$workerName+';'+$cleanup+'COMMIT;');throw 'CONFLICT_WAS_ALLOWED'}
   catch{if($_.Exception.Message -cne 'LMR:TRANSITION_FIXTURE_SQL_FAILED'){throw}}
   Check ((Get-SplitRoleCapabilityDigest $config $source.Uri) -ceq $caps) 'policy conflict transaction rolls back every prefix grant'
   Assert-StructureEqual $structure (Get-StructureFingerprint $config $source.Uri);Check $true 'policy conflict preserves exact structure'
+  $policyConflictRollbackVerified=$true
   Invoke-Cutover 'after'
   $completed=$true
   Write-Output ('PENDING_OUTBOX_TRANSITION_PASS count='+$passed+' version='+$version)
@@ -256,5 +281,5 @@ try {
   Remove-Item -LiteralPath $root -Recurse -Force
   if(Test-Path -LiteralPath $root){throw 'TRANSITION_CLEANUP_FAILED'};$clean=$true
   Write-Output 'PENDING_OUTBOX_TRANSITION_CLEANUP_VERIFIED'
-  if($ReceiptPath){$result=[ordered]@{event='PENDING_OUTBOX_TRANSITION_LOCAL';status=if($completed){'PASS'}else{'REFUSED'};postgres=$version;checks=@($checks);passed=$passed;source55='672f3cb2301c27ab1a4963cf912dd6378a14a4a0';pendingMigration=$pending;candidate=$head;ownedClusterStopped=$clean;productionConnections=0;installedRunnerChanged=$false;servingProfileInstalledSeparately=$completed;cutover=@($cutoverResults)};[IO.File]::WriteAllText($ReceiptPath,($result|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))}
+  if($ReceiptPath){$result=[ordered]@{event='PENDING_OUTBOX_TRANSITION_LOCAL';status=if($completed){'PASS'}else{'REFUSED'};postgres=$version;checks=@($checks);passed=$passed;source55='672f3cb2301c27ab1a4963cf912dd6378a14a4a0';pendingMigration=$pending;candidate=$head;ownedClusterStopped=$clean;productionConnections=0;installedRunnerChanged=$false;schemaApplied=$schemaApplied;servingProfileInstalledSeparately=$postProfileReady;policyConflictRollbackVerified=$policyConflictRollbackVerified;cutover=@($cutoverResults)};[IO.File]::WriteAllText($ReceiptPath,($result|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))}
 }
