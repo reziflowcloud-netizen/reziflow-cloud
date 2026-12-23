@@ -217,7 +217,7 @@ try{
    assert.equal(digest(readFileSync(archive)),backupHash)
    report.recoveryPhase='TARGET'
    const restoredOwner=new URL(ownerUrl);restoredOwner.pathname='/'+name;const restoredWorker=new URL(workerUrl);restoredWorker.pathname='/'+name
-   const recoverDb=newClient(restoredOwner.href);const [binding]=await recoverDb.$queryRaw`SELECT encode(sha256(convert_to(s.system_identifier::text||':'||d.oid::text,'UTF8')),'hex') AS value,current_setting('data_directory') AS directory FROM pg_control_system() s CROSS JOIN pg_database d ON d.datname=current_database()`;assert.notEqual(binding.value,expectedBinding);assert.equal(realpathSync(binding.directory),expectedData)
+   const recoverDb=newClient(restoredOwner.href);const [binding]=await recoverDb.$queryRaw`SELECT encode(sha256(convert_to(s.system_identifier::text||':'||d.oid::text,'UTF8')),'hex') AS value,current_setting('data_directory') AS directory FROM pg_control_system() s CROSS JOIN pg_database d WHERE d.datname=current_database()`;assert.notEqual(binding.value,expectedBinding);assert.equal(realpathSync(binding.directory),expectedData)
    const copied=await recoverDb.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.equal(copied.encryptedPayload,before.encryptedPayload);assert.equal(copied.status,'pending')
    report.recoveryPhase='ACL_REFUSAL'
    const workerProbe=newClient(restoredWorker.href),workerLoad=sourceLoader(retained.root,workerProbe,null,require,ts)
