@@ -52,7 +52,10 @@ export async function middleware(request: NextRequest) {
   if (shouldEnforceSameOrigin(pathname, request.method) && !isSameOriginRequest(request)) {
     return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 })
   }
-  const isPublic = PUBLIC_PATHS.some(p => pathname === p)
+  const localStripeTest = !process.env.VERCEL && process.env.STRIPE_FIXTURE_MODE === 'isolated-local'
+    && request.method === 'POST' && request.headers.get('host') === '127.0.0.1:3119'
+    && pathname === '/api/webhooks/stripe-test'
+  const isPublic = localStripeTest || PUBLIC_PATHS.some(p => pathname === p)
     || PUBLIC_PREFIXES.some(p => pathname.startsWith(p))
   const token = request.cookies.get('auth-token')?.value
 
