@@ -1,5 +1,16 @@
 # Project State
 
+## Issue57 — persisted JSON profile repair on Runner Draft #68
+
+[Separate repair](docs/issue57-runner-json-profile-repair-20261223.md) fixes
+PowerShell Int64 JSON versions without general coercion or policy/grant changes.
+Frozen reader-v1 checker remains byte-identical; its invocation adapts integer1
+on a property-preserving copy. Actual persisted synthetic config paths pass
+PG18.6 v2 65/65 and reader-v1 30/30; owned fixtures cleaned. Earlier1b165cf role
+receipt remains unchanged and is not JSON-repair evidence. Final exact-head CI
+is tracked on Draft #68. Installation, Production and staged release gates unchanged.
+
+
 ## Issue57 coordinator7996475341 — closed Runner v2 source candidate
 
 [Closed v2 report](docs/issue57-runner-v2-7996475341-20261223.md) prepares explicit

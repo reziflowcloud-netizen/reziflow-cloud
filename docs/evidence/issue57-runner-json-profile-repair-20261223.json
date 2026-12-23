@@ -1,0 +1,314 @@
+{
+  "event": "ISSUE57_RUNNER_JSON_PROFILE_REPAIR_LOCAL",
+  "version": 1,
+  "previousPublishedCandidate": "1b165cfcbef3390317a9d741b088d5a4315b3f12",
+  "oldRoleReceiptPreserved": true,
+  "oldRoleReceiptSha256Lf": "d90935151b04be3faf2cf5d1385e86ae26605b9b0f3e7659d498b2deae65926a",
+  "status": "PASS_LOCAL_NEW_CONFIGURED_PATH",
+  "v1FrozenCheckerBlob": "f941dbc735e16715fb608a44f8b70ad63b24aa74",
+  "readerV1": {
+    "status": "PASS",
+    "postgres": "18.6",
+    "passed": 30,
+    "observedCompletionMarker": "ANALYTICS_READER_POLICY_POSTGRES_PASS count=30",
+    "ownedCleanupVerified": true,
+    "actualReadMaintenanceConfig": true,
+    "strictJsonScalarNegatives": 8,
+    "unknownFieldsAndForbiddenRoleRefuse": true,
+    "originalConfiguredProfileUnmutated": true,
+    "actualPolicyAndRestorePositive": true
+  },
+  "splitV2": {
+    "status": "PASS",
+    "postgres": "18.6",
+    "passed": 65,
+    "checks": [
+      {
+        "name": "native Int32 v2 profile accepted without general coercion",
+        "status": "PASS"
+      },
+      {
+        "name": "actual persisted JSON v2 version is Int64 and remains uncoerced",
+        "status": "PASS"
+      },
+      {
+        "name": "real Read-MaintenanceConfig JSON v2 profile accepted",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses \"2\"",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses 2.0",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses true",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses false",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses null",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses 0",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses 1",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses 3",
+        "status": "PASS"
+      },
+      {
+        "name": "persisted v2 JSON version refuses 9223372036854775807",
+        "status": "PASS"
+      },
+      {
+        "name": "exact #66 migration bytes and role SQL plus fixed manifest/runtime policy source pins",
+        "status": "PASS"
+      },
+      {
+        "name": "source pin drift refused prisma/migrations/20261215000100_document_cleanup_outbox/migration.sql",
+        "status": "PASS"
+      },
+      {
+        "name": "source pin drift refused scripts/security/cleanup-role-profile.sql",
+        "status": "PASS"
+      },
+      {
+        "name": "source pin drift refused scripts/local-maintenance/split-role-v2-contract.json",
+        "status": "PASS"
+      },
+      {
+        "name": "source pin drift refused tests/local-maintenance/split-role-v2/crm-runtime-rls-profile.sql",
+        "status": "PASS"
+      },
+      {
+        "name": "source pin drift refused tests/local-maintenance/split-role-v2/mcp-crm-reader-reviewed.sql",
+        "status": "PASS"
+      },
+      {
+        "name": "closed profile refuses extra-key",
+        "status": "PASS"
+      },
+      {
+        "name": "closed profile refuses role-conflict",
+        "status": "PASS"
+      },
+      {
+        "name": "closed profile refuses stage",
+        "status": "PASS"
+      },
+      {
+        "name": "actual #62 schema exact runtime31 plus reader7 and restricted three-role capabilities accepted",
+        "status": "PASS"
+      },
+      {
+        "name": "no-profile still refuses runtime policies",
+        "status": "PASS"
+      },
+      {
+        "name": "unchanged v1 still refuses runtime policies",
+        "status": "PASS"
+      },
+      {
+        "name": "two policy profiles refuse",
+        "status": "PASS"
+      },
+      {
+        "name": "reader cannot become app input",
+        "status": "PASS"
+      },
+      {
+        "name": "exact outbox migration still denied without opt-in v2 audit",
+        "status": "PASS"
+      },
+      {
+        "name": "separate v2 exact-byte migration audit contains no role/grant provisioning",
+        "status": "PASS"
+      },
+      {
+        "name": "migration append drift not allowed by closed audit",
+        "status": "PASS"
+      },
+      {
+        "name": "new outbox needs separate explicit postmigration profile",
+        "status": "PASS"
+      },
+      {
+        "name": "outbox without separately provisioned policies refuses",
+        "status": "PASS"
+      },
+      {
+        "name": "actual exact outbox migration and separately provisioned policy3/capability profile accepted from persisted JSON",
+        "status": "PASS"
+      },
+      {
+        "name": "postmigration profile refuses pending outbox reapplication",
+        "status": "PASS"
+      },
+      {
+        "name": "broadened enqueue predicate denied",
+        "status": "PASS"
+      },
+      {
+        "name": "broadened runtime predicate denied",
+        "status": "PASS"
+      },
+      {
+        "name": "role-OID-dependent policy denied",
+        "status": "PASS"
+      },
+      {
+        "name": "outbox FORCE RLS drift denied",
+        "status": "PASS"
+      },
+      {
+        "name": "additional policy denied",
+        "status": "PASS"
+      },
+      {
+        "name": "CaseStatus RLS drift denied",
+        "status": "PASS"
+      },
+      {
+        "name": "history DELETE privilege denied",
+        "status": "PASS"
+      },
+      {
+        "name": "worker identity-column mutation privilege denied",
+        "status": "PASS"
+      },
+      {
+        "name": "web outbox SELECT privilege denied",
+        "status": "PASS"
+      },
+      {
+        "name": "worker CRM privilege denied",
+        "status": "PASS"
+      },
+      {
+        "name": "schema CREATE privilege denied",
+        "status": "PASS"
+      },
+      {
+        "name": "database CREATE privilege denied",
+        "status": "PASS"
+      },
+      {
+        "name": "non-login worker capability refused",
+        "status": "PASS"
+      },
+      {
+        "name": "additional role membership denied",
+        "status": "PASS"
+      },
+      {
+        "name": "applicable PUBLIC future-table grants denied",
+        "status": "PASS"
+      },
+      {
+        "name": "reader whole User table SELECT denied",
+        "status": "PASS"
+      },
+      {
+        "name": "reader password column SELECT denied",
+        "status": "PASS"
+      },
+      {
+        "name": "reader unreviewed new column SELECT denied",
+        "status": "PASS"
+      },
+      {
+        "name": "reader BYPASSRLS drift denied",
+        "status": "PASS"
+      },
+      {
+        "name": "worker outbox DELETE denied",
+        "status": "PASS"
+      },
+      {
+        "name": "PUBLIC outbox grant denied",
+        "status": "PASS"
+      },
+      {
+        "name": "managed API outbox grant denied",
+        "status": "PASS"
+      },
+      {
+        "name": "unreviewed sequence privilege denied",
+        "status": "PASS"
+      },
+      {
+        "name": "truncated column capability proof denied",
+        "status": "PASS"
+      },
+      {
+        "name": "split owner/application new-sequence guard unchanged",
+        "status": "PASS"
+      },
+      {
+        "name": "actual app input retains physical identity and role capability binding",
+        "status": "PASS"
+      },
+      {
+        "name": "actual exported snapshot public no-owner/no-ACL restore preserves data policies RLS routine and structure",
+        "status": "PASS"
+      },
+      {
+        "name": "public restore alone cannot attest roles or grants",
+        "status": "PASS"
+      },
+      {
+        "name": "existing restored policy conflicts refuse without dropping policies",
+        "status": "PASS"
+      },
+      {
+        "name": "failed transactional policy provisioning preserves every prior ACL capability",
+        "status": "PASS"
+      },
+      {
+        "name": "separate exact synthetic role provisioning attests restored capabilities without source credentials",
+        "status": "PASS"
+      },
+      {
+        "name": "restored-policy drift still refuses",
+        "status": "PASS"
+      }
+    ],
+    "ownedCleanupVerified": true,
+    "actualReadMaintenanceConfig": true,
+    "configuredStages": [
+      "runtime-reader",
+      "split-outbox"
+    ],
+    "strictJsonScalarNegatives": 9,
+    "acceptedVersionRepresentations": [
+      "System.Int32 integer 2",
+      "System.Int64 integer 2"
+    ]
+  },
+  "finalFilesSha256Lf": {
+    "scripts/local-maintenance/split-role-policy-contract.ps1": "200776f97fa670c51727316ca48c3ee28509df0526b3ddd60fbec03c7620b85d",
+    "scripts/local-maintenance/structure-proof.ps1": "45e2cc4aa1d4f6b1b6974ca5d9b835a7450ec631fd483fa7c46e609821571e18",
+    "scripts/local-maintenance/analytics-reader-policy-contract.ps1": "457688fa1ce531198e56dc2b2e1f8bc3f4969a654b97f290a91b3ac30c930d88",
+    "tests/local-maintenance/profile-json-fixture.ps1": "26afe221c5a4608a4e98e97373b50ee4e52d36808eb4eac6b6af12499c857260",
+    "tests/local-maintenance/split-role-v2-tests.ps1": "9a15273e34bee6448d52b3f16a44ea5f9dc047fa4ef32b7f41996351465a48ae",
+    "tests/local-maintenance/analytics-reader-policy-tests.ps1": "8c0f2382099d9de4e3b3132aaf4a077642232d61050116ce5c4a4d4b19283099"
+  },
+  "ciPassClaimed": false,
+  "oldCiIsNotRepairProof": true,
+  "productionConnections": 0,
+  "installedOrOwnerHeldProfilesReadOrWritten": false,
+  "protectedPlansOrRecordsChanged": false,
+  "grantsOrPolicySqlChanged": false,
+  "fullPendingSplitRoleTransitionReady": false
+}

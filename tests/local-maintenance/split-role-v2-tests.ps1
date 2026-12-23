@@ -5,6 +5,7 @@ $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 . (Join-Path $repo 'scripts/local-maintenance/core.ps1')
 . (Join-Path $repo 'scripts/local-maintenance/sql-audit.ps1')
+. (Join-Path $PSScriptRoot 'profile-json-fixture.ps1')
 $passed=0;$checks=[Collections.Generic.List[object]]::new()
 function Check([bool]$Value,[string]$Name){if(-not $Value){throw "SPLIT_V2_FAILED:$Name"};$script:passed++;$script:checks.Add([ordered]@{name=$Name;status='PASS'});Write-Output "PASS $Name"}
 function Refuse([scriptblock]$Action,[string]$Name,[string[]]$Codes=@('SPLIT_ROLE_V2_POLICY_UNPROVEN','SPLIT_ROLE_V2_PRIVILEGES_UNPROVEN')){
@@ -50,6 +51,17 @@ function Policy-Refusal([string]$Change,[string]$Undo,[string]$Name){
  try{Refuse {Get-StructureProof $config $source.Uri} $Name}finally{Sql $source.Uri $Undo}
 }
 try{
+ Assert-SplitRoleProfile $config.splitRolePolicyProfile
+ Check ($config.splitRolePolicyProfile.version -is [int]) 'native Int32 v2 profile accepted without general coercion'
+ $config=Read-SyntheticJsonProfileConfig $config 'splitRolePolicyProfile' (ConvertTo-Json -InputObject $config.splitRolePolicyProfile -Compress)
+ Check ($config.splitRolePolicyProfile.version -is [long]) 'actual persisted JSON v2 version is Int64 and remains uncoerced'
+ Assert-SplitRoleProfile $config.splitRolePolicyProfile
+ Check $true 'real Read-MaintenanceConfig JSON v2 profile accepted'
+ $template='{"version":__VERSION__,"stage":"runtime-reader","runtimeRole":"v2_runtime_qa","readerRole":"v2_reader_qa","workerRole":"v2_worker_qa"}'
+ foreach($value in @('"2"','2.0','true','false','null','0','1','3','9223372036854775807')){
+  $wrong=Read-SyntheticJsonProfileConfig $config 'splitRolePolicyProfile' ($template.Replace('__VERSION__',$value))
+  Refuse {Assert-SplitRoleProfile $wrong.splitRolePolicyProfile} ('persisted v2 JSON version refuses '+$value) @('SPLIT_ROLE_V2_PROFILE_UNPROVEN')
+ }
  Assert-SplitRoleSourcePins;Check $true 'exact #66 migration bytes and role SQL plus fixed manifest/runtime policy source pins'
  foreach($rel in @('prisma/migrations/20261215000100_document_cleanup_outbox/migration.sql','scripts/security/cleanup-role-profile.sql','scripts/local-maintenance/split-role-v2-contract.json','tests/local-maintenance/split-role-v2/crm-runtime-rls-profile.sql','tests/local-maintenance/split-role-v2/mcp-crm-reader-reviewed.sql')){
   $path=Join-Path $repo $rel;$original=[IO.File]::ReadAllBytes($path)
@@ -97,10 +109,11 @@ try{
  Sql $source.Uri ([IO.File]::ReadAllText($migration))
  Refuse {Get-StructureProof $config $source.Uri} 'new outbox needs separate explicit postmigration profile'
  $config.splitRolePolicyProfile.stage='split-outbox'
+ $config=Read-SyntheticJsonProfileConfig $config 'splitRolePolicyProfile' (ConvertTo-Json -InputObject $config.splitRolePolicyProfile -Compress)
  Refuse {Get-StructureProof $config $source.Uri} 'outbox without separately provisioned policies refuses'
  Sql $source.Uri (Cleanup-GrantSql)
  [void](Get-StructureFingerprint $config $source.Uri);$roleDigest=Get-SplitRoleCapabilityDigest $config $source.Uri
- Check $true 'actual exact outbox migration and separately provisioned policy3/capability profile accepted'
+ Check ($config.splitRolePolicyProfile.version -is [long]) 'actual exact outbox migration and separately provisioned policy3/capability profile accepted from persisted JSON'
  Refuse {Test-MigrationSql $migration $config.splitRolePolicyProfile} 'postmigration profile refuses pending outbox reapplication' @('SPLIT_ROLE_V2_MIGRATION_STAGE_CONFLICT')
  Policy-Refusal 'ALTER POLICY cleanup_runtime_enqueue ON public."DocumentCleanupJob" WITH CHECK(true);' ('ALTER POLICY cleanup_runtime_enqueue ON public."DocumentCleanupJob" WITH CHECK(CURRENT_USER=''v2_runtime_qa'' AND "organizationId"=current_setting(''legalhub.cleanup_organization'',true) AND status=''pending'' AND attempts=0 AND "leaseUntil" IS NULL AND "leaseToken" IS NULL AND "lastError" IS NULL AND length("encryptedPayload")>0);') 'broadened enqueue predicate denied'
  Policy-Refusal 'ALTER POLICY legalhub_runtime_v1 ON public."Case" USING(true);' 'ALTER POLICY legalhub_runtime_v1 ON public."Case" USING(CURRENT_USER=''v2_runtime_qa'');' 'broadened runtime predicate denied'

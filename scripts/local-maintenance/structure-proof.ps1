@@ -177,6 +177,20 @@ function Get-PortableColumnDefinition([string]$Definition, [int]$ServerVersionNu
   return ConvertTo-Json -InputObject $column -Depth 8 -Compress
 }
 
+function Get-ReaderPolicyInvocationProfile([object]$Profile) {
+  # ConvertFrom-Json represents an integer as Int64 on supported PowerShell.
+  # The frozen v1 checker still receives its original Int32 contract. Normalize
+  # ONLY integer Int64 value 1, on a copy preserving every original property.
+  # Never cast strings/floats/bools or strip unknown fields to manufacture a fit.
+  if ($Profile -and $Profile.PSObject.Properties['version'] -and
+      $Profile.version -is [long] -and $Profile.version -eq 1) {
+    $copy=$Profile.PSObject.Copy()
+    $copy.version=[int]1
+    return $copy
+  }
+  return $Profile
+}
+
 function Assert-StructureProof([object]$Proof, [object]$AnalyticsReaderProfile = $null, [object]$SplitRoleProfile = $null) {
   $code = 'STRUCTURE_EXTENSION_DEPENDENCY_UNPROVEN'
   foreach ($name in @('version','serverMajor','serverVersionNum','serverUtf8','contractExpected','unknownRoots','unsafeDependencies','publicExtensions','inheritance','abnormalInternalTriggers',
@@ -195,7 +209,7 @@ function Assert-StructureProof([object]$Proof, [object]$AnalyticsReaderProfile =
   if ($SplitRoleProfile) {
     if ($AnalyticsReaderProfile) { Stop-Maintenance 'POLICY_PROFILE_CONFLICT' }
     Assert-SplitRolePolicyContract $Proof $SplitRoleProfile
-  } else { Assert-AnalyticsReaderPolicyContract $Proof $AnalyticsReaderProfile }
+  } else { Assert-AnalyticsReaderPolicyContract $Proof (Get-ReaderPolicyInvocationProfile $AnalyticsReaderProfile) }
   $routines = @($Proof.routines)
   $triggers = @($Proof.triggers)
   foreach ($descriptor in @($Proof.descriptors)) {

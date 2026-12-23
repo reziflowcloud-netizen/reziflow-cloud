@@ -4,6 +4,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 . (Join-Path $repo 'scripts/local-maintenance/core.ps1')
+. (Join-Path $PSScriptRoot 'profile-json-fixture.ps1')
 $passed=0
 function Check([bool]$Value,[string]$Name){if(-not $Value){throw "READER_POLICY_FAILED:$Name"};$script:passed++;Write-Output "PASS $Name"}
 function Refuse([scriptblock]$Action,[string]$Name,[string]$Code='STRUCTURE_EXTENSION_DEPENDENCY_UNPROVEN'){
@@ -43,7 +44,19 @@ try{
   Sql $source.Uri $policy
   Refuse {Get-StructureProof $config $source.Uri} 'reader policies rejected without explicit protected contract'
   $config|Add-Member -NotePropertyName analyticsReaderPolicyProfile -NotePropertyValue ([pscustomobject]@{version=1;readerRole='reader_contract_qa'})
-  $before=Get-StructureFingerprint $config $source.Uri;Check $true 'exact seven reader-only policies accepted'
+  $config=Read-SyntheticJsonProfileConfig $config 'analyticsReaderPolicyProfile' (ConvertTo-Json -InputObject $config.analyticsReaderPolicyProfile -Compress)
+  Check ($config.analyticsReaderPolicyProfile.version -is [long]) 'actual persisted JSON v1 version is Int64'
+  $before=Get-StructureFingerprint $config $source.Uri;Check $true 'exact seven reader-only policies accepted from real persisted config'
+  Check ($config.analyticsReaderPolicyProfile.version -is [long]) 'v1 adapter never mutates the original configured profile'
+  $template='{"version":__VERSION__,"readerRole":"reader_contract_qa"}'
+  foreach($value in @('"1"','1.0','true','false','null','0','2','9223372036854775807')){
+    $wrong=Read-SyntheticJsonProfileConfig $config 'analyticsReaderPolicyProfile' ($template.Replace('__VERSION__',$value))
+    Refuse {Get-StructureProof $wrong $source.Uri} ('persisted v1 JSON version refuses '+$value)
+  }
+  $extra=Read-SyntheticJsonProfileConfig $config 'analyticsReaderPolicyProfile' '{"version":1,"readerRole":"reader_contract_qa","extra":"unsafe"}'
+  Refuse {Get-StructureProof $extra $source.Uri} 'v1 adapter preserves unknown keys and refuses them'
+  $badRole=Read-SyntheticJsonProfileConfig $config 'analyticsReaderPolicyProfile' '{"version":1,"readerRole":"postgres"}'
+  Refuse {Get-StructureProof $badRole $source.Uri} 'v1 JSON adapter retains forbidden-role validation'
   $conflated=$config.PSObject.Copy();$conflated.applicationRole='reader_contract_qa'
   Refuse {Get-StructureProof $conflated $source.Uri} 'reader cannot substitute for application identity' 'ANALYTICS_READER_PROFILE_APPLICATION_ROLE_MISMATCH'
   foreach($bad in @([pscustomobject]@{version=2;readerRole='reader_contract_qa'},[pscustomobject]@{version=1;readerRole='other_reader'},[pscustomobject]@{version=1;readerRole='reader_contract_qa';extra='unsafe'})){

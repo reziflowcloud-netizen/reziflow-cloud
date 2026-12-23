@@ -9,7 +9,9 @@ function Get-SplitRoleContract {
 function Assert-SplitRoleProfile([object]$Profile) {
   $code='SPLIT_ROLE_V2_PROFILE_UNPROVEN'
   if(-not $Profile -or @($Profile.PSObject.Properties).Count -ne 5 -or
-      -not $Profile.PSObject.Properties['version'] -or $Profile.version -isnot [int] -or $Profile.version -ne 2 -or -not $Profile.PSObject.Properties['stage'] -or $Profile.stage -cnotin @('runtime-reader','split-outbox')){Stop-Maintenance $code}
+      -not $Profile.PSObject.Properties['version'] -or
+      ($Profile.version -isnot [int] -and $Profile.version -isnot [long]) -or $Profile.version -ne 2 -or
+      -not $Profile.PSObject.Properties['stage'] -or $Profile.stage -cnotin @('runtime-reader','split-outbox')){Stop-Maintenance $code}
   $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
   foreach($field in @('runtimeRole','readerRole','workerRole')){
     if(-not $Profile.PSObject.Properties[$field] -or $Profile.$field -isnot [string] -or
