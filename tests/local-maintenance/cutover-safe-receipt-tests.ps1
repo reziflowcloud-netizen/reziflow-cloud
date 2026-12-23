@@ -35,10 +35,23 @@ $after.disabledCli.exitStatus=1;$after.disabledCli.guardRefusal='true';Refuse $a
 $after.disabledCli.guardRefusal=$true;$after.disabledCli|Add-Member -NotePropertyName rawError -NotePropertyValue 'NEVER_PUBLISH';Refuse $after 'after'
 $all=Clone $valid;$all.stage='after';$all.passed=7
 $all.checks=@('restricted runtime is activated only after real migration and fresh post-profile validation while62 stays stopped','actual66 scoped CRM reads/writes/delete and foreign tenant refusal work on resulting post-schema rights','independently retained66 artifact replaces candidate without restoring old grants or attaching62','paused supervisor and actual disabled CLI leave committed encrypted jobs untouched','pause closes new admission and waits for actual in-flight bounded worker before declaring drained','wrong or missing recovered key cannot deliver and retains retryable ciphertext','paused public database backup/restore and separate key recovery survive worker loss with fresh target/profile proof'|ForEach-Object {[pscustomobject]@{name=$_;status='PASS'}})
-$shape=@{disabledCli=[pscustomobject]@{exitStatus=1;guardRefusal=$true;emptyStdout=$true;sourcePinned=$true};independentRollbackArtifact=$true;source62RestrictedConnections=0;workerDelivery='at-least-once; local provider stub, no exactly-once claim';recoveryPhysicalTargetDifferent=$true;originalQueueNotReplayedOrMutatedByRecovery=$true;queueRecovery='actual PostgreSQL public no-owner/no-ACL backup and restore, separate transactional ACL fixture and fresh post-profile/target proof';oldPlanReusedForRecovery=$false;keyRecovery='new artificial DPAPI CurrentUser key backup read in fresh child';productionCrossMachineKeyRecovery='NOT_TESTED'}
+$shape=@{disabledCli=[pscustomobject]@{exitStatus=1;guardRefusal=$true;emptyStdout=$true;sourcePinned=$true};independentRollbackArtifact=$true;source62RestrictedConnections=0;workerDelivery='at-least-once; local provider stub, no exactly-once claim';recoveryPhysicalTargetDifferent=$true;originalQueueNotReplayedOrMutatedByRecovery=$true;queueRecovery='actual PostgreSQL public no-owner/no-ACL backup and restore, separate transactional ACL fixture and fresh post-profile/target proof';oldPlanReusedForRecovery=$false;keyRecovery='new artificial DPAPI CurrentUser key backup read in fresh child';productionCrossMachineKeyRecovery='NOT_TESTED';recoveryPhase='COMPLETE'}
 foreach($p in $shape.Keys){$all|Add-Member -NotePropertyName $p -NotePropertyValue $shape[$p]}
 $r=ConvertTo-CutoverSafeReceipt (Clone $all) 'after';Check ($r.Summary.status -ceq 'PASS' -and $r.Summary.phase -ceq 'COMPLETE' -and $r.Summary.passed -eq 7)
 $bad=Clone $all;$bad.disabledCli.guardRefusal=$false;Refuse $bad 'after'
 $bad=Clone $all;$bad.PSObject.Properties.Remove('disabledCli');Refuse $bad 'after'
 $bad=Clone $all;$bad|Add-Member -NotePropertyName workerFailure -NotePropertyValue ([pscustomobject]@{phase='BATCH';errorClass='REFUSED'});Refuse $bad 'after'
+$r=ConvertTo-CutoverSafeReceipt (Clone $all) 'after';Check ($r.Summary.recoveryPhase -ceq 'COMPLETE' -and $r.Summary.safeCode -ceq 'NONE')
+$bad=Clone $all;$bad.recoveryPhase='PROFILE';Refuse $bad 'after'
+$bad=Clone $all;$bad.recoveryPhase='NEVER_PUBLISH';Refuse $bad 'after'
+$bad=Clone $valid;$bad|Add-Member -NotePropertyName recoveryPhase -NotePropertyValue 'COMPLETE';Refuse $bad
+$trace=Clone $all;$trace.status='REFUSED';$trace.checks=@($trace.checks|Select-Object -First 6);$trace.PSObject.Properties.Remove('passed');$trace|Add-Member -NotePropertyName failedAfterChecks -NotePropertyValue 6;$trace|Add-Member -NotePropertyName currentCheck -NotePropertyValue $all.checks[6].name;$trace|Add-Member -NotePropertyName safeCode -NotePropertyValue 'ERR_ASSERTION';$trace.recoveryPhase='PROFILE'
+$r=ConvertTo-CutoverSafeReceipt (Clone $trace) 'after';Check ($r.Summary.recoveryPhase -ceq 'PROFILE' -and $r.Summary.safeCode -ceq 'ERR_ASSERTION')
+$bad=Clone $trace;$bad.recoveryPhase='COMPLETE';Refuse $bad 'after'
+$bad=Clone $trace;$bad.safeCode='NEVER_PUBLISH';Refuse $bad 'after'
+$bad=Clone $trace;$bad.PSObject.Properties.Remove('recoveryPhase');Refuse $bad 'after'
+$bad=Clone $all;$bad.PSObject.Properties.Remove('recoveryPhase');Refuse $bad 'after'
+foreach($subphase in @('PROFILE_CONFIG','PROFILE_TOOLS','PROFILE_IDENTITY','PROFILE_STRUCTURE','PROFILE_CAPS','PROFILE_RUNTIME')){$bad=Clone $trace;$bad.recoveryPhase=$subphase;$r=ConvertTo-CutoverSafeReceipt $bad 'after';Check ($r.Summary.recoveryPhase -ceq $subphase)}
+$late=Clone $all;$late.status='REFUSED';$late.PSObject.Properties.Remove('passed');$late|Add-Member -NotePropertyName failedAfterChecks -NotePropertyValue 7;$late|Add-Member -NotePropertyName safeCode -NotePropertyValue 'Error'
+$r=ConvertTo-CutoverSafeReceipt $late 'after';Check ($r.Summary.recoveryPhase -ceq 'COMPLETE' -and $r.Summary.safeCode -ceq 'Error')
 Write-Output ('CUTOVER_SAFE_RECEIPT_TESTS_PASS count='+$passed+' databaseConnections=0')
