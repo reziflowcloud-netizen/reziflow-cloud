@@ -59,3 +59,9 @@ jobs:
         run: |
           pwsh -NoProfile -File tests/local-maintenance/pending-outbox-transition-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin" -ReceiptPath "$env:RUNNER_TEMP/transition-cutover.json" -CutoverScript "$PWD/tests/issue57-cutover/staged-cutover.mjs" -CutoverDependencyRoot "$PWD"
           exit $LASTEXITCODE
+      - name: Show only bounded allowlisted receipt fields after success or refusal
+        if: always()
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests/issue57-cutover/safe-ci-summary.ps1 -ReceiptPath "$env:RUNNER_TEMP/transition-cutover.json"
+          exit $LASTEXITCODE
