@@ -7,10 +7,12 @@ import { signToken } from '@/lib/auth'
 import { cookies } from 'next/headers'
 import { isSameOriginRequest } from '@/lib/requestSecurity'
 import { normalizeEmail } from '@/lib/identity'
+import { observeC1Application } from '@/lib/c1Rehearsal'
 
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 })
   try {
+    await observeC1Application(prisma)
     const { email, password } = await request.json()
     const normalizedEmail = normalizeEmail(email)
 

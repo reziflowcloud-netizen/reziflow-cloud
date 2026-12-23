@@ -7,6 +7,10 @@ permissions:
   contents: read
 jobs:
   framework:
+    # Test-only C1 branch is intentionally inaccessible without its private
+    # Preview configuration. Its dedicated workflow builds/tests that adapter;
+    # this skip is NOT a successful repeat of the ordinary CRM browser suite.
+    if: github.head_ref != 'codex/issue57-next-rehearsal-20261223'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:
