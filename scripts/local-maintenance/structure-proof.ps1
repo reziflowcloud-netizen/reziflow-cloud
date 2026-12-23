@@ -192,6 +192,12 @@ function Get-ReaderPolicyInvocationProfile([object]$Profile) {
 }
 
 function Assert-StructureProof([object]$Proof, [object]$AnalyticsReaderProfile = $null, [object]$SplitRoleProfile = $null) {
+  Assert-StructureProofCore $Proof $AnalyticsReaderProfile $SplitRoleProfile 'serving'
+}
+
+# Internal closed verification context. Ordinary callers always use the serving wrapper.
+function Assert-StructureProofCore([object]$Proof, [object]$AnalyticsReaderProfile,
+    [object]$SplitRoleProfile, [ValidateSet('serving','exact66-denyall')][string]$Context) {
   $code = 'STRUCTURE_EXTENSION_DEPENDENCY_UNPROVEN'
   foreach ($name in @('version','serverMajor','serverVersionNum','serverUtf8','contractExpected','unknownRoots','unsafeDependencies','publicExtensions','inheritance','abnormalInternalTriggers',
       'unsupportedRelations','unsupportedTypes','policies','routines','triggers','descriptors')) {
@@ -208,8 +214,11 @@ function Assert-StructureProof([object]$Proof, [object]$AnalyticsReaderProfile =
   }
   if ($SplitRoleProfile) {
     if ($AnalyticsReaderProfile) { Stop-Maintenance 'POLICY_PROFILE_CONFLICT' }
-    Assert-SplitRolePolicyContract $Proof $SplitRoleProfile
-  } else { Assert-AnalyticsReaderPolicyContract $Proof (Get-ReaderPolicyInvocationProfile $AnalyticsReaderProfile) }
+    Assert-SplitRolePolicyContract $Proof $SplitRoleProfile ($Context -ceq 'exact66-denyall')
+  } else {
+    if ($Context -cne 'serving') { Stop-Maintenance 'OUTBOX_BOUNDARY_PROFILE_REQUIRED' }
+    Assert-AnalyticsReaderPolicyContract $Proof (Get-ReaderPolicyInvocationProfile $AnalyticsReaderProfile)
+  }
   $routines = @($Proof.routines)
   $triggers = @($Proof.triggers)
   foreach ($descriptor in @($Proof.descriptors)) {

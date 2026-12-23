@@ -40,7 +40,8 @@ function Assert-SplitRoleSourcePins {
       (Get-Sha256Text ([IO.File]::ReadAllText($roleSql).Replace("`r`n","`n"))) -cne $spec.cleanupRoleSqlSha256Lf){Stop-Maintenance 'SPLIT_ROLE_V2_SOURCE_DRIFT'}
 }
 
-function Assert-SplitRolePolicyContract([object]$Proof,[object]$Profile) {
+function Assert-SplitRolePolicyContract([object]$Proof,[object]$Profile,[bool]$Exact66DenyAll=$false) {
+  if ($Exact66DenyAll -and $Profile.stage -cne 'runtime-reader') { Stop-Maintenance 'OUTBOX_BOUNDARY_PROFILE_REQUIRED' }
   Assert-SplitRoleProfile $Profile
   Assert-SplitRoleSourcePins
   $code='SPLIT_ROLE_V2_POLICY_UNPROVEN';$spec=Get-SplitRoleContract
@@ -73,7 +74,7 @@ function Assert-SplitRolePolicyContract([object]$Proof,[object]$Profile) {
       if($p.permissive -isnot [bool]){Stop-Maintenance $code}
     }
   }
-  $tables=@($spec.crud)+@($spec.history)+@('_prisma_migrations');if($Profile.stage -ceq 'split-outbox'){$tables+=@('DocumentCleanupJob')}
+  $tables=@($spec.crud)+@($spec.history)+@('_prisma_migrations');if($Profile.stage -ceq 'split-outbox' -or $Exact66DenyAll){$tables+=@('DocumentCleanupJob')}
   $flags=@($Proof.descriptors|Where-Object kind -CEQ 'table_flags')
   if($flags.Count -ne $tables.Count){Stop-Maintenance $code}
   foreach($t in $tables){
@@ -130,7 +131,8 @@ SELECT json_build_object(
   return $sql.Replace('__RUNTIME__',$Profile.runtimeRole).Replace('__READER__',$Profile.readerRole).Replace('__WORKER__',$Profile.workerRole)
 }
 
-function Assert-SplitRoleCapabilities([object]$Proof,[object]$Profile) {
+function Assert-SplitRoleCapabilities([object]$Proof,[object]$Profile,[bool]$Exact66DenyAll=$false) {
+  if ($Exact66DenyAll -and $Profile.stage -cne 'runtime-reader') { Stop-Maintenance 'OUTBOX_BOUNDARY_PROFILE_REQUIRED' }
   Assert-SplitRoleProfile $Profile
   $code='SPLIT_ROLE_V2_PRIVILEGES_UNPROVEN';$spec=Get-SplitRoleContract
   foreach($field in @('roles','tables','columns','columnCount','sequences','outboxPublicGrants','outboxManagedGrants')){
@@ -143,14 +145,14 @@ function Assert-SplitRoleCapabilities([object]$Proof,[object]$Profile) {
     foreach($f in @('memberships','ownership','defaultAcls')){if(($r.$f -isnot [int] -and $r.$f -isnot [long]) -or $r.$f -ne 0){Stop-Maintenance $code}}
     if($r.login -isnot [bool] -or -not $r.login -or $r.usage -isnot [bool] -or -not $r.usage){Stop-Maintenance $code}
   }
-  $tables=@($spec.crud)+@($spec.history)+@('_prisma_migrations');if($Profile.stage -ceq 'split-outbox'){$tables+=@('DocumentCleanupJob')}
+  $tables=@($spec.crud)+@($spec.history)+@('_prisma_migrations');if($Profile.stage -ceq 'split-outbox' -or $Exact66DenyAll){$tables+=@('DocumentCleanupJob')}
   if(@($Proof.tables).Count -ne 3*$tables.Count*8){Stop-Maintenance $code}
   $tableMap=@{}
   foreach($row in @($Proof.tables)){
     $kind=$row.kind;$t=$row.name;$priv=$row.privilege;$key=$kind+'|'+$t+'|'+$priv
     if($kind -cnotin @('runtime','reader','worker') -or $t -cnotin $tables -or $priv -cnotin @('SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN') -or $tableMap.ContainsKey($key)){Stop-Maintenance $code}
-    $allow=($kind -ceq 'runtime' -and (($t -cin $spec.crud -and $priv -cin @('SELECT','INSERT','UPDATE','DELETE')) -or ($t -cin $spec.history -and $priv -cin @('SELECT','INSERT')) -or ($t -ceq 'DocumentCleanupJob' -and $priv -ceq 'INSERT'))) -or
-      ($kind -ceq 'worker' -and $t -ceq 'DocumentCleanupJob' -and $priv -ceq 'SELECT')
+    $allow=($kind -ceq 'runtime' -and (($t -cin $spec.crud -and $priv -cin @('SELECT','INSERT','UPDATE','DELETE')) -or ($t -cin $spec.history -and $priv -cin @('SELECT','INSERT')) -or ($t -ceq 'DocumentCleanupJob' -and $priv -ceq 'INSERT' -and -not $Exact66DenyAll))) -or
+      ($kind -ceq 'worker' -and $t -ceq 'DocumentCleanupJob' -and $priv -ceq 'SELECT' -and -not $Exact66DenyAll)
     if($row.allowed -isnot [bool] -or $row.allowed -ne $allow){Stop-Maintenance $code}
     $tableMap[$key]=$row.allowed
   }
@@ -159,7 +161,7 @@ function Assert-SplitRoleCapabilities([object]$Proof,[object]$Profile) {
     if($c.name -cnotin $tables -or $c.kind -cnotin @('runtime','reader','worker') -or $c.privilege -cnotin @('SELECT','INSERT','UPDATE','REFERENCES') -or
         $c.allowed -isnot [bool] -or -not $seen.Add($c.kind+'|'+$c.name+'|'+$c.column+'|'+$c.privilege)){Stop-Maintenance $code}
     $readerAllow=$c.kind -ceq 'reader' -and $c.privilege -ceq 'SELECT' -and $spec.readerColumns.PSObject.Properties[$c.name] -and $c.column -cin $spec.readerColumns.($c.name)
-    $allow=$tableMap[$c.kind+'|'+$c.name+'|'+$c.privilege] -or $readerAllow -or ($c.kind -ceq 'worker' -and $c.name -ceq 'DocumentCleanupJob' -and $c.privilege -ceq 'UPDATE' -and $c.column -cin $spec.workerUpdateColumns)
+    $allow=$tableMap[$c.kind+'|'+$c.name+'|'+$c.privilege] -or $readerAllow -or ($c.kind -ceq 'worker' -and $c.name -ceq 'DocumentCleanupJob' -and $c.privilege -ceq 'UPDATE' -and $c.column -cin $spec.workerUpdateColumns -and -not $Exact66DenyAll)
     if($c.allowed -ne $allow){Stop-Maintenance $code}
   }
   if(($Proof.columnCount -isnot [int] -and $Proof.columnCount -isnot [long]) -or $Proof.columnCount -le 0 -or @($Proof.columns).Count -ne 12*$Proof.columnCount){Stop-Maintenance $code}

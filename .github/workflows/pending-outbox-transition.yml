@@ -1,0 +1,38 @@
+name: Exact pending outbox transition (owned synthetic only)
+on:
+  pull_request:
+    branches: [main, 'codex/runner-v2-66-20261223']
+    paths: ['scripts/local-maintenance/**','prisma/**','tests/local-maintenance/**','.github/workflows/pending-outbox-transition.yml']
+permissions:
+  contents: read
+jobs:
+  transition:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['17.12', '18.7']
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      CHECKPOINT_DISABLE: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked CLI dependencies without lifecycle scripts
+        shell: pwsh
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Hash-pinned native PostgreSQL
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/install-test-postgres.ps1 -Version '${{ matrix.postgres }}' -Destination "$env:RUNNER_TEMP/pg"
+      - name: Genuine sealed pending transition, approval, owned apply and separate post-profile validation
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/pending-outbox-transition-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
