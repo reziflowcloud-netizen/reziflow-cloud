@@ -75,6 +75,19 @@ async function fixture(db,org,{file=false}={}){
 const contextPath=join(privateRoot,'cutover-context.json')
 function saveContext(){writeFileSync(contextPath,JSON.stringify(context,null,2),{flag:'w'})}
 function artifactFrom(name,revision){const root=childPath(context.root,context[name]);return {root,manifest:verifyArtifact(root,revision)}}
+function exactDependencyRuntime(artifact){
+ // Node resolves static package imports from the entry file, not its cwd.
+ // Use the existing generated-client tree only after binding ALL declared #66
+ // source/runtime files to the independently retained Git-byte artifact.
+ for(const f of artifact.manifest.files){
+  const path=childPath(depRoot,join(depRoot,f.path));regular(path);const actual=readFileSync(path)
+  if(digest(actual)!==f.sha256){
+   // A regular Windows checkout may expand textual Git LF to CRLF.
+   assert.ok(!actual.includes(0));assert.equal(digest(Buffer.from(actual.toString('utf8').replaceAll('\r\n','\n'))),f.sha256)
+  }
+ }
+ return childPath(depRoot,join(depRoot,'scripts/document-cleanup-worker.mjs'))
+}
 async function identity(db,role){const [x]=await db.$queryRaw`SELECT current_user AS actual,session_user AS session,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolinherit,(SELECT count(*)::int FROM pg_auth_members WHERE member=r.oid) AS memberships FROM pg_roles r WHERE rolname=current_user`;assert.equal(x.actual,role);assert.equal(x.session,role);for(const n of ['rolsuper','rolcreatedb','rolcreaterole','rolreplication','rolbypassrls','rolinherit'])assert.equal(x[n],false);assert.equal(x.memberships,0)}
 async function workerAttestation(db,physicalBinding){
  const [x]=await db.$queryRaw`SELECT current_database() AS database,d.oid::text AS oid,inet_server_port() AS port,extract(epoch from pg_postmaster_start_time())::text AS started FROM pg_database d WHERE d.datname=current_database()`
@@ -162,7 +175,10 @@ try{
   const pausedJob=await enqueue(app,activeDb,context.a)
   await check('paused supervisor and actual disabled CLI leave committed encrypted jobs untouched',async()=>{
    assert.throws(()=>workerProcess({artifact:retained}),/paused supervisor/)
-   const r=spawnSync(process.execPath,[join(source,'scripts/document-cleanup-worker.mjs')],{cwd:depRoot,env:{...baseEnv,NODE_ENV:'test',DOCUMENT_CLEANUP_WORKER_ENABLED:'false'},encoding:'utf8',timeout:15000,windowsHide:true});assert.equal(r.status,1);assert.ok(r.stderr.includes('DOCUMENT_CLEANUP_WORKER_REFUSED_OR_UNAVAILABLE'));assert.equal(r.stdout,'')
+   const entry=exactDependencyRuntime(retained)
+   const r=spawnSync(process.execPath,[entry],{cwd:depRoot,env:{...baseEnv,NODE_ENV:'test',DOCUMENT_CLEANUP_WORKER_ENABLED:'false'},encoding:'utf8',timeout:15000,windowsHide:true})
+   report.disabledCli={exitStatus:r.status,guardRefusal:r.stderr.includes('DOCUMENT_CLEANUP_WORKER_REFUSED_OR_UNAVAILABLE'),emptyStdout:r.stdout==='',sourcePinned:true}
+   assert.equal(r.status,1);assert.equal(report.disabledCli.guardRefusal,true);assert.equal(r.stdout,'')
    const after=await owner.documentCleanupJob.findUniqueOrThrow({where:{id:pausedJob.id}});assert.equal(after.encryptedPayload,pausedJob.encryptedPayload);assert.equal(after.attempts,0)
   })
   await check('pause closes new admission and waits for actual in-flight bounded worker before declaring drained',async()=>{
