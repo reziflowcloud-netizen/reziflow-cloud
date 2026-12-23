@@ -33,17 +33,21 @@ pin its final exact source/build and explicitly enumerate every test-only delta.
 The actual shared application Prisma module is used by normal CRM login/read
 routes; no standalone H1 substitute and no public diagnostic route.
 
-Draft61 adapter source272be77dd3f05b1caf76ef8a8bf9da26f26110f9 contains eleven
-explicit test-only deltas. [Adapter and server-only configuration contract](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/272be77dd3f05b1caf76ef8a8bf9da26f26110f9/docs/issue57-next-rehearsal-adapter-20261223.md).
+Draft61 adapter sourcec3218065c9435a7a71ff1681518f30d2f2c22d13 contains eleven
+explicit test-only deltas. [Adapter and server-only configuration contract](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/c3218065c9435a7a71ff1681518f30d2f2c22d13/docs/issue57-next-rehearsal-adapter-20261223.md).
 Five focused refusal tests and offline canonical-source equivalence PASS. Linux
-[dedicated build/trace CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51285156038)
+[dedicated build/trace CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51286231238)
 PASS: TypeScript, actual Next build, artifact exclusion, actual login CA trace
 and bundled application observer. [Sanitized Linux receipt](evidence/issue57-c1-next-build-20261223.json)
-records actual base-byte equality for all five pinned inputs and eleven explicit
+records actual base-byte equality for all five pinned inputs and twelve explicit
 test-only deltas. It makes no DB connection or hosted success claim. The ordinary
 framework browser job is deliberately skipped for this
 exact private test branch and is not reported as a regression PASS. Accepted
 broader app/bulk/notification evidence is reused within its original scope.
+The inherited multiselect browser step is likewise skipped only for this exact
+private test branch; all other Meta checks remain enabled. The ordinary local
+browser fixtures cannot satisfy the deliberately strict private Preview guard.
+No runtime guard was weakened to make those fixtures run.
 
 Package/lock/schema/Next configuration/public CA canonical Git blobs match the
 released source. Checkout EOL conversion changes file bytes: approved CA canonical

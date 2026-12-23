@@ -19,7 +19,7 @@ rehearsal is neither C1 installation nor Production attestation.
 | Source/build trust | PR59 c01f536bd8e1de0ddb9a6bfd6af18dadc5aebb62:119 handlers,116 shared-Prisma paths/CA traces, five jobs PASS | Static coverage, not deployed URL/CA-path attestation |
 | Installed operator clients | libpq18.6 / Prisma5.22, Direct5432 and app Transaction6543:4/4 PASS; prior own role/session/physical binding and READ ONLY matched, one reconnect each | Completed separate subject; no live PREFLIGHT/APPLY or broader Runner authorization |
 | Actual Next Preview | [Prepared, not executed](issue57-next-rehearsal-20261223.md); separate Free synthetic organization created at $0/month, project not yet created | Mandatory secure initial synthetic credential entry is pending; no Preview lifetime/deployment or runtime PASS claimed |
-| Actual Next candidate build | Draft61 exact272be77: [Linux CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51285156038) PASS, TypeScript/Next build/artifact exclusion/login CA and observer traces; five exact base inputs byte-equal on Linux | Build-only, no DB/hosted execution; ordinary framework browser job skipped on this exact private test branch, not a PASS |
+| Actual Next candidate build | Draft61 exactc321806: [Linux CI](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51286231238) PASS, TypeScript/Next build/artifact exclusion/login CA and observer traces; five exact base inputs byte-equal on Linux | Build-only, no DB/hosted execution; ordinary framework browser job skipped on this exact private test branch, not a PASS |
 | Sealed candidate app actor | Existing sealed own-role evidence: ADMINISTRATIVE; matches prior approved LOCAL app identity | create-role/create-DB/replication/bypass-RLS true, superuser false; captured Vercel actor unknown; membership/admin-option envelope not collected |
 | Current captured Vercel input | DATABASE_URL / DIRECT_URL Sensitive, Production-only; values not decrypted/exported; authoritative installed-input receipt absent in reviewed records | Equality to LOCAL candidate, actor and privilege envelope NOT established |
 | Operator inventory | [Known / retired / unresolved reconciliation](issue57-residual-client-closure-20261222.md) | No repeated personal-use questions; unresolved attribution remains explicit |
@@ -128,7 +128,9 @@ application and Direct inputs, the same previously approved local identity had:
 
 Therefore this sealed candidate actor is ADMINISTRATIVE, not least privilege.
 No difference from the prior approved LOCAL app identity was found in that
-record. This does not establish equality to the current deployed Vercel actor.
+record. This is principal-identity matching, not an independently established
+comparison to a prior approved privilege envelope. This does not establish
+equality to the current deployed Vercel actor.
 Membership/admin-option and complete ownership/privilege envelopes were not
 collected and remain UNKNOWN. No names or raw role rows are published.
 

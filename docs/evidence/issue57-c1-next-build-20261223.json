@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "event": "C1_NEXT_ADAPTER_LINUX_BUILD_VERIFIED",
-  "source": "272be77dd3f05b1caf76ef8a8bf9da26f26110f9",
+  "source": "c3218065c9435a7a71ff1681518f30d2f2c22d13",
   "base": "e1d5406fa388dfe35dba02bdfa94ad2962baa7b9",
-  "workflowRun": 51285156038,
-  "job": 158422178747,
+  "workflowRun": 51286231238,
+  "job": 158425785772,
   "canonicalSourceInputsEqual": true,
   "actualLinuxBaseBytesEqual": true,
   "equivalence": [
@@ -49,12 +49,16 @@
       "sha256": "18d8da19b63b20b72304f2627714f84d4670ee8a4794a600dbe396da6da0894f"
     },
     {
+      "path": ".github/workflows/meta-lead-ads-release-candidate.yml",
+      "sha256": "832af04c44b2ea6eb992ebd652942689eeed3a740a137822e8371fc379dadf2f"
+    },
+    {
       "path": "docs/issue57-next-rehearsal-adapter-20261223.md",
-      "sha256": "a1af721a9828c18857266ac13efcd6fb1d9949c8f44f22d922f1c243226ea8f6"
+      "sha256": "86b93b3586a167f2892aa7ce813f9cce11fe5703f2f44be3df92207da65e28a5"
     },
     {
       "path": "scripts/security/c1-next-source-equivalence.mjs",
-      "sha256": "d8f46f9a7aff7a42b9694f6f347d6c9d55bfd8f7d81123a4bb77abeab7392766"
+      "sha256": "4c663b3e501ef2d383c2251908f23beaccb0ce5979e32ac9f759e41ceeebc77d"
     },
     {
       "path": "src/app/api/auth/login/route.ts",
@@ -85,7 +89,7 @@
       "sha256": "92f6cafa4cca50aa476bcfed66f1c1270b43380d74d26388738133e12e2e1aaa"
     }
   ],
-  "reviewedDeltaCount": 11,
+  "reviewedDeltaCount": 12,
   "focusedPolicyTestsPassed": 5,
   "typeScriptPassed": true,
   "nextBuildPassed": true,
@@ -93,6 +97,7 @@
   "actualLoginCaTracePassed": true,
   "actualAppObserverBundled": true,
   "ordinaryFrameworkBrowserJob": "SKIPPED-exact-private-test-branch-not-a-PASS",
+  "inheritedMultiselectBrowserStep": "SKIPPED-exact-private-test-branch-not-a-PASS",
   "syntheticWebhookJob": "PASS",
   "databaseConnected": false,
   "hostedPreviewExecuted": false,

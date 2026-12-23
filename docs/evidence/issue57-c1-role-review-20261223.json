@@ -8,6 +8,7 @@
   "paths": ["approved-direct", "existing-application-transaction"],
   "samePriorApprovedLocalIdentity": true,
   "sameFlagsAcrossObservations": true,
+  "privilegeEqualityToPriorApprovedBaselineEstablished": false,
   "flags": {
     "superuser": false,
     "createRole": true,

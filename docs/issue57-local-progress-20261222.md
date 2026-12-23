@@ -15,7 +15,7 @@ check/H1/installation/Stripe repeat. Local schedules/startup/launcher/pgAdmin
 metadata reconciled, no secrets/history; two old sessions remain unattributed.
 New separate Free organization $0, synthetic project form pending mandatory
 initial credential entry. Fresh bootstrap sealed; no Production secret copied.
-Draft61 actual-Next private test adapter272be77, no endpoint/deployment yet;
+Draft61 actual-Next private test adapterc321806, no endpoint/deployment yet;
 CI/build evidence is separate from pending hosted login/tenant/reconnect proof.
 No lifetime started early. Canonical CA LF70072358 vs Windows CRLF1dcaafbf,
 same DER; no certificate change. Production/env/SSL/roles/grants/schedules/

@@ -12,7 +12,7 @@ sealed results only, no DB query. [Operator reconciliation](docs/issue57-residua
 covers schedules/startup/launchers/pgAdmin safe metadata and dated HTTPS job
 records; two old connections remain unattributed, no repeated owner questions.
 [Actual Next rehearsal preparation](docs/issue57-next-rehearsal-20261223.md):
-Draft61 test-only272be77 on released#56, NEVER MERGE; private bounded actual app
+Draft61 test-onlyc321806 on released#56, NEVER MERGE; private bounded actual app
 client observer, no public diagnostics. Separate Free synthetic organization $0,
 new project form prepared but not created; mandatory initial credential entry
 pending. Fresh bootstrap password DPAPI-sealed; no Production secret borrowed.
