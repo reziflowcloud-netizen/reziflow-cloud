@@ -1,0 +1,119 @@
+{
+  "event": "ISSUE57_STAGED_CUTOVER_8000262052",
+  "status": "PASS_SYNTHETIC_ONLY",
+  "candidate": "bc68188da458f1eb55cfa30ce7af8c9795e0ac81",
+  "base71": "78fdc37c60e51c93bfcd63071b033481ff78b410",
+  "source66": "62a6e7b218799b1822ca856bbd44232e0f167a8a",
+  "source62": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "ci": {
+    "run": "https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51413419511",
+    "jobsPassed": 2,
+    "jobsSkipped": 0,
+    "stepsSkipped": 0,
+    "lanes": [
+      {
+        "jobId": 158863218902,
+        "conclusion": "success",
+        "summary": {
+          "event": "CUTOVER_CI_ALLOWLISTED_SUMMARY",
+          "status": "PASS",
+          "postgres": "18.7",
+          "mainPassed": 40,
+          "ownedClusterStopped": true,
+          "productionConnections": 0,
+          "installedRunnerChanged": false,
+          "cutover": [
+            {
+              "stage": "before",
+              "status": "PASS",
+              "passed": 4,
+              "failedAfterChecks": null,
+              "phase": "COMPLETE",
+              "supervisorPausedAtExit": true,
+              "remainingWorkerChildren": 0,
+              "productionConnections": 0,
+              "providerCalls": 0,
+              "realSecretsRead": 0,
+              "recoveryPhase": "NONE",
+              "safeCode": "NONE"
+            },
+            {
+              "stage": "after",
+              "status": "PASS",
+              "passed": 7,
+              "failedAfterChecks": null,
+              "phase": "COMPLETE",
+              "supervisorPausedAtExit": true,
+              "remainingWorkerChildren": 0,
+              "productionConnections": 0,
+              "providerCalls": 0,
+              "realSecretsRead": 0,
+              "recoveryPhase": "COMPLETE",
+              "safeCode": "NONE"
+            }
+          ]
+        }
+      },
+      {
+        "jobId": 158863219782,
+        "conclusion": "success",
+        "summary": {
+          "event": "CUTOVER_CI_ALLOWLISTED_SUMMARY",
+          "status": "PASS",
+          "postgres": "17.12",
+          "mainPassed": 40,
+          "ownedClusterStopped": true,
+          "productionConnections": 0,
+          "installedRunnerChanged": false,
+          "cutover": [
+            {
+              "stage": "before",
+              "status": "PASS",
+              "passed": 4,
+              "failedAfterChecks": null,
+              "phase": "COMPLETE",
+              "supervisorPausedAtExit": true,
+              "remainingWorkerChildren": 0,
+              "productionConnections": 0,
+              "providerCalls": 0,
+              "realSecretsRead": 0,
+              "recoveryPhase": "NONE",
+              "safeCode": "NONE"
+            },
+            {
+              "stage": "after",
+              "status": "PASS",
+              "passed": 7,
+              "failedAfterChecks": null,
+              "phase": "COMPLETE",
+              "supervisorPausedAtExit": true,
+              "remainingWorkerChildren": 0,
+              "productionConnections": 0,
+              "providerCalls": 0,
+              "realSecretsRead": 0,
+              "recoveryPhase": "COMPLETE",
+              "safeCode": "NONE"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "scope": {
+    "actualRunnerLifecycle": true,
+    "actualPostTransitionDatabase": true,
+    "applicationAuthentication": "stubbed synthetic actor",
+    "artifacts": "independent Git-byte source/runtime bundles; not built Vercel deployments",
+    "positiveWorker": "actual core service in fresh owned processes with local provider stubs; accepted67 product CLI proof reused separately",
+    "keyRecovery": "artificial same-user Windows DPAPI; off-machine custody not tested",
+    "productionActor": "UNKNOWN",
+    "liveInputCustody": "NOT_PROVED",
+    "actualStorageReadiness": "NOT_PROVED",
+    "mcp": "OFF",
+    "productionChanged": false,
+    "installedRunnerChanged": false,
+    "r2Retried": false,
+    "stripeRun": false
+  },
+  "history": "Earlier refused runs remain failures. Independently retyped component SQL did not cover the tracked CROSS JOIN ON syntax defect; final corrected tracked query smoke and full chained CI do."
+}

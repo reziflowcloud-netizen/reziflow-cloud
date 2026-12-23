@@ -1,5 +1,9 @@
 # Issue57 — single C1 decision and recovery packet
 
+Historical continuation for coordinator7996475341. The current, single decision
+packet for coordinator8000262052 is [here](issue57-decision-8000262052.md).
+The earlier evidence below remains scoped to its exact source and date.
+
 Current authority: coordinator [7996475341](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-7996475341).
 The accepted [previous packet at exact #58](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/57207a885e64472f80cca4656d466f96c84d3ec6/docs/issue57-client-release-recovery-20261222.md)
 and all its evidence remain immutable historical records. This continuation adds

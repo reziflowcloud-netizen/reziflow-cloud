@@ -1,0 +1,178 @@
+{
+  "event": "ISSUE57_EXACT_PENDING_TRANSITION_8000262052",
+  "version": 1,
+  "status": "RUNNER_PASS",
+  "finalCutoverEvidence": "issue57-cutover-8000262052.json",
+  "candidate": "78fdc37c60e51c93bfcd63071b033481ff78b410",
+  "base68": "1ba52140090b20048f66ac0d65fd9655b8e42105",
+  "schemaSource62": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "migrationSource66": "62a6e7b218799b1822ca856bbd44232e0f167a8a",
+  "migrationSha256": "0add7f9706b800330d9fca5e04fa4fe231fc2b5392c6993e596c822814ff7138",
+  "limitations": [
+    "The generic frozen fixture retains its intended NO-GO for the non-opt-in audit path; it is not relabelled as the new transition proof.",
+    "Production actor and pre-switch Production compatibility remain UNKNOWN.",
+    "Historical468 cutover refused QUEUE_RECOVERY after six after-checks; its refusal is preserved. Finalbc cutover PASS is recorded separately.",
+    "Provider execution uses a local stub; no exactly-once or cross-machine key recovery claim.",
+    "No installed Runner or Production state changed."
+  ],
+  "focusedCreatorProof": {
+    "candidate": "78fdc37c60e51c93bfcd63071b033481ff78b410",
+    "status": "PASS",
+    "postgres": "18.6",
+    "passed": 4,
+    "ownedClusterStopped": true,
+    "productionConnections": 0,
+    "databaseMigrations": 0
+  },
+  "safeReceiptTests": {
+    "candidate": "78fdc37c60e51c93bfcd63071b033481ff78b410",
+    "status": "PASS",
+    "passed": 22,
+    "databaseConnections": 0
+  },
+  "historicalCi": {
+    "candidate": "ed57b9818a6821f5d45c51d2c51467c2132e4c69",
+    "jobsPassed": 12,
+    "jobsSkipped": 0,
+    "ordinaryJobsPassed": 10,
+    "transitionJobsPassed": 2,
+    "transitionChecksPerJob": 38,
+    "transitionPostgres": [
+      "17.12",
+      "18.7"
+    ],
+    "ordinaryRun": "https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51398891690",
+    "transitionRun": "https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51398892081"
+  },
+  "ci": {
+    "candidate": "78fdc37c60e51c93bfcd63071b033481ff78b410",
+    "jobsPassed": 12,
+    "jobsSkipped": 0,
+    "stepsSkipped": 0,
+    "ordinaryJobsPassed": 10,
+    "transitionJobsPassed": 2,
+    "transitionChecksPerJob": 40,
+    "transitionPostgres": [
+      "17.12",
+      "18.7"
+    ],
+    "ordinaryRun": "https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51405571405",
+    "transitionRun": "https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51405571267"
+  },
+  "historicalCombinedGate": {
+    "candidate": "468e7eeeec239d140ebb407e0e744f30c0d18b4d",
+    "status": "REFUSED",
+    "phase": "QUEUE_RECOVERY",
+    "versions": [
+      "17.12",
+      "18.7"
+    ],
+    "runnerChecksPassedPerJob": 40,
+    "beforeChecksPassedPerJob": 4,
+    "afterChecksPassedPerJob": 6,
+    "remainingWorkerChildren": 0,
+    "supervisorPaused": true,
+    "ownedClusterStopped": true,
+    "productionConnections": 0,
+    "providerCalls": 0,
+    "productionActor": "UNKNOWN",
+    "productionRoleSelected": false
+  },
+  "historicalStandalone": {
+    "candidate": "efcc19acbac5b399ce9985643793f324bb74e16e",
+    "status": "PASS",
+    "postgres": "18.6",
+    "passed": 36,
+    "ownedClusterStopped": true,
+    "productionConnections": 0,
+    "installedRunnerChanged": false
+  },
+  "historicalLocalCombined": [
+    {
+      "candidate": "ed57b9818a6821f5d45c51d2c51467c2132e4c69",
+      "postgres": "17.12",
+      "overallStatus": "REFUSED",
+      "runnerChecksPassed": 38,
+      "ownedClusterStopped": true,
+      "productionConnections": 0,
+      "installedRunnerChanged": false,
+      "cutover": [
+        {
+          "stage": "before",
+          "status": "PASS",
+          "passed": 4,
+          "failedAfterChecks": null,
+          "remainingWorkerChildren": 0,
+          "supervisorPausedAtExit": true,
+          "productionActor": "UNKNOWN",
+          "productionRoleSelected": false,
+          "productionPreSwitchCompatibility": "UNKNOWN",
+          "productionConnections": 0,
+          "providerCalls": 0,
+          "realSecretsRead": 0,
+          "authContextStubbed": true,
+          "actualHandlers": true
+        },
+        {
+          "stage": "after",
+          "status": "REFUSED",
+          "passed": null,
+          "failedAfterChecks": 3,
+          "remainingWorkerChildren": 0,
+          "supervisorPausedAtExit": true,
+          "productionActor": "UNKNOWN",
+          "productionRoleSelected": false,
+          "productionPreSwitchCompatibility": null,
+          "productionConnections": 0,
+          "providerCalls": 0,
+          "realSecretsRead": 0,
+          "authContextStubbed": true,
+          "actualHandlers": true
+        }
+      ]
+    },
+    {
+      "candidate": "ed57b9818a6821f5d45c51d2c51467c2132e4c69",
+      "postgres": "18.6",
+      "overallStatus": "REFUSED",
+      "runnerChecksPassed": 38,
+      "ownedClusterStopped": true,
+      "productionConnections": 0,
+      "installedRunnerChanged": false,
+      "cutover": [
+        {
+          "stage": "before",
+          "status": "PASS",
+          "passed": 4,
+          "failedAfterChecks": null,
+          "remainingWorkerChildren": 0,
+          "supervisorPausedAtExit": true,
+          "productionActor": "UNKNOWN",
+          "productionRoleSelected": false,
+          "productionPreSwitchCompatibility": "UNKNOWN",
+          "productionConnections": 0,
+          "providerCalls": 0,
+          "realSecretsRead": 0,
+          "authContextStubbed": true,
+          "actualHandlers": true
+        },
+        {
+          "stage": "after",
+          "status": "REFUSED",
+          "passed": null,
+          "failedAfterChecks": 3,
+          "remainingWorkerChildren": 0,
+          "supervisorPausedAtExit": true,
+          "productionActor": "UNKNOWN",
+          "productionRoleSelected": false,
+          "productionPreSwitchCompatibility": null,
+          "productionConnections": 0,
+          "providerCalls": 0,
+          "realSecretsRead": 0,
+          "authContextStubbed": true,
+          "actualHandlers": true
+        }
+      ]
+    }
+  ]
+}
