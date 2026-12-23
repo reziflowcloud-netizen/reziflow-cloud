@@ -75,7 +75,8 @@ function Get-ExactOutboxMigrationBoundary([object]$Config,[Uri]$Uri,[string]$Rep
 
 function Assert-OutboxEmptyDenyAll([object]$Config,[Uri]$Uri) {
   $unsafe=Invoke-ReadOnlyQuery $Config $Uri @'
-SELECT CASE WHEN pg_catalog.row_security_active('public."DocumentCleanupJob"'::regclass) THEN -1 ELSE
+SELECT CASE WHEN (SELECT relowner FROM pg_class WHERE oid='public."DocumentCleanupJob"'::regclass)<>(SELECT oid FROM pg_roles WHERE rolname=current_user) THEN -2
+ WHEN pg_catalog.row_security_active('public."DocumentCleanupJob"'::regclass) THEN -1 ELSE
  (SELECT count(*) FROM pg_class c CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl,acldefault('r',c.relowner))) a
  WHERE c.oid='public."DocumentCleanupJob"'::regclass AND a.grantee<>c.relowner)
  +(SELECT count(*) FROM pg_attribute x JOIN pg_class c ON c.oid=x.attrelid CROSS JOIN LATERAL aclexplode(x.attacl) a

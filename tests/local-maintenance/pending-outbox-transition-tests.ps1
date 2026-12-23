@@ -38,7 +38,7 @@ function Run-Runner([string]$Action,[string]$InputText='',[string]$ExpectedCode=
   $info.WorkingDirectory=$repo;$info.UseShellExecute=$false;$info.CreateNoWindow=$true
   $info.RedirectStandardInput=$true;$info.RedirectStandardOutput=$true;$info.RedirectStandardError=$true
   $info.Environment.Clear()
-  foreach($key in @('SystemRoot','WINDIR','PATH','TEMP','TMP','APPDATA','LOCALAPPDATA','USERPROFILE')){if([Environment]::GetEnvironmentVariable($key)){$info.Environment[$key]=[Environment]::GetEnvironmentVariable($key)}}
+  foreach($key in @('SystemRoot','WINDIR','PATH','TEMP','TMP','APPDATA','LOCALAPPDATA','USERPROFILE','PATHEXT','COMSPEC')){if([Environment]::GetEnvironmentVariable($key)){$info.Environment[$key]=[Environment]::GetEnvironmentVariable($key)}}
   $args=@('-NoProfile','-File',$runner,'-Mode',$Action,'-Synthetic','-ConfigPath',$configPath,'-ApprovedCommit',$Commit)
   if($Action -eq 'Preflight'){$args+=@('-ExpectedMigrations',$pending)}
   if($Action -eq 'NoMigration'){$args=@('-NoProfile','-File',$runner,'-Mode','Preflight','-Synthetic','-NoMigration','-ConfigPath',$configPath,'-ApprovedCommit',$Commit)}
@@ -77,7 +77,7 @@ function Invoke-Cutover([string]$Stage) {
   $binding=Invoke-ReadOnlyQuery $callbackConfig $source.Uri 'SELECT encode(sha256(convert_to(s.system_identifier::text||'':''||d.oid::text,''UTF8'')),''hex'') FROM pg_control_system() s CROSS JOIN pg_database d WHERE d.datname=current_database()' 'CUTOVER_TARGET_BINDING_FAILED'
   $info=[Diagnostics.ProcessStartInfo]::new((Join-Path $callbackConfig.nodeBin 'node.exe'));$info.UseShellExecute=$false;$info.CreateNoWindow=$true
   $info.WorkingDirectory=$repo;$info.RedirectStandardOutput=$true;$info.RedirectStandardError=$true;$info.Environment.Clear()
-  foreach($key in @('SystemRoot','WINDIR','PATH','TEMP','TMP','APPDATA','LOCALAPPDATA','USERPROFILE')){if([Environment]::GetEnvironmentVariable($key)){$info.Environment[$key]=[Environment]::GetEnvironmentVariable($key)}}
+  foreach($key in @('SystemRoot','WINDIR','PATH','TEMP','TMP','APPDATA','LOCALAPPDATA','USERPROFILE','PATHEXT','COMSPEC')){if([Environment]::GetEnvironmentVariable($key)){$info.Environment[$key]=[Environment]::GetEnvironmentVariable($key)}}
   $vars=@{TRANSITION_QA_CUTOVER='owned-local-synthetic-only';TRANSITION_QA_STAGE=$Stage;TRANSITION_QA_OWNER_URL=$source.Uri.AbsoluteUri;TRANSITION_QA_RUNTIME_URL=$runtimeUri.AbsoluteUri;TRANSITION_QA_WORKER_URL=$workerUri.AbsoluteUri;TRANSITION_QA_PRIVATE_ROOT=(Join-Path $root 'cutover');TRANSITION_QA_RECEIPT_PATH=(Join-Path $root ('cutover/'+$Stage+'.json'));TRANSITION_QA_TARGET_BINDING=$binding;TRANSITION_QA_OWNED_DATA_DIRECTORY=$source.Cluster;TRANSITION_QA_POSTGRES_BIN=$PostgresBin;TRANSITION_QA_DEPENDENCY_ROOT=$CutoverDependencyRoot}
   foreach($k in $vars.Keys){$info.Environment[$k]=$vars[$k]}
   $info.ArgumentList.Add([IO.Path]::GetFullPath($CutoverScript));$p=[Diagnostics.Process]::Start($info)
@@ -198,6 +198,11 @@ try {
   $config.splitRolePolicyProfile.stage='runtime-reader';Save-Config
   $b=Get-ExactOutboxMigrationBoundary $config $source.Uri $repo $true
   Check (-not $b.servingReady) 'table-present/no-grants boundary is explicit non-serving state'
+  Sql 'CREATE ROLE wrong_outbox_owner_qa NOLOGIN;ALTER TABLE public."DocumentCleanupJob" OWNER TO wrong_outbox_owner_qa;'
+  $ownerBlocked=$false
+  try{Assert-OutboxEmptyDenyAll $config $source.Uri}catch{if($_.Exception.Message -cne 'LMR:OUTBOX_BOUNDARY_NOT_EMPTY_DENY_ALL'){throw};$ownerBlocked=$true}
+  Check $ownerBlocked 'unreviewed table owner cannot pass deny-all boundary'
+  Sql 'ALTER TABLE public."DocumentCleanupJob" OWNER TO restore_admin;DROP ROLE wrong_outbox_owner_qa;'
   $hiddenPassword=[Guid]::NewGuid().ToString('N')
   Sql ("CREATE ROLE filtered_zero_qa LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '"+$hiddenPassword+"'; GRANT SELECT ON public."+'"DocumentCleanupJob"'+" TO filtered_zero_qa;")
   $hidden=[UriBuilder]::new($source.Uri);$hidden.UserName='filtered_zero_qa';$hidden.Password=$hiddenPassword

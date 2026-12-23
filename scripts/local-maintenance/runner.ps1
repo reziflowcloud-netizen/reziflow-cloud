@@ -554,7 +554,8 @@ function Invoke-ApprovedApplyLifecycle([string]$Repo,[object]$config,[object]$pl
       [void](Write-Report $config $plan 'APPLIED' '' $ApprovalReference $observed $execution.Diagnostic)
       Write-Output "APPLIED; run=$($plan.runId); pending=0; failed=0"
     } catch {
-      [void](Write-Report $config $plan 'POSTCHECK_FAILED' 'LEDGER_NOT_VERIFIED' $ApprovalReference)
+      $postCode=if(@($plan.pending).Count -eq 1 -and $plan.pending[0] -ceq '20261215000100_document_cleanup_outbox'){'OUTBOX_POSTCHECK_FAILED'}else{'LEDGER_NOT_VERIFIED'}
+      [void](Write-Report $config $plan 'POSTCHECK_FAILED' $postCode $ApprovalReference)
       Stop-Maintenance 'POSTCHECK_FAILED_DIAGNOSE_NO_RETRY'
     }
   } finally {
