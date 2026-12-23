@@ -1,0 +1,137 @@
+{
+  "event": "ISSUE57_ATOMIC66_LOCAL_RESULTS",
+  "version": 1,
+  "source": "62a6e7b218799b1822ca856bbd44232e0f167a8a",
+  "fixtureSource": "57207a885e64472f80cca4656d466f96c84d3ec6",
+  "status": "PASS",
+  "driverVersion": "5.22.0",
+  "actualApplicationHandlers": true,
+  "actualWorker": true,
+  "authContextStubbed": true,
+  "loopbackSyntheticFixture": true,
+  "providerCalls": 0,
+  "productionConnections": 0,
+  "productionChanges": 0,
+  "checks": [
+    {
+      "name": "distinct actual web/worker identities have no admin flags, memberships or relation ownership",
+      "status": "PASS"
+    },
+    {
+      "name": "historical enabled/no-policy baseline refuses web rather than bypassing RLS",
+      "status": "PASS"
+    },
+    {
+      "name": "normal core reads/tasks/notifications and sequences work without history DELETE",
+      "status": "PASS"
+    },
+    {
+      "name": "#62 filtered bulk keeps organization CaseStatus predicate and rejects foreign snapshot",
+      "status": "PASS"
+    },
+    {
+      "name": "missing existing CaseStatus SELECT still refuses bulk atomically",
+      "status": "PASS"
+    },
+    {
+      "name": "raw administration, ledger and direct history mutation remain denied",
+      "status": "PASS"
+    },
+    {
+      "name": "API tenant/admin/archive refusals preserve foreign and active records",
+      "status": "PASS"
+    },
+    {
+      "name": "signed shared-demo without sessionMode is denied DELETE by actual unchanged middleware",
+      "status": "PASS"
+    },
+    {
+      "name": "Client deletion now succeeds atomically through existing history cascades",
+      "status": "PASS"
+    },
+    {
+      "name": "fileless archived Case deletion preserves existing cascade policy",
+      "status": "PASS"
+    },
+    {
+      "name": "missing outbox INSERT refuses before deleting Client/Case/Organization children or files",
+      "status": "PASS"
+    },
+    {
+      "name": "exact migration revokes managed Data API defaults while preserving FORCE RLS",
+      "status": "PASS"
+    },
+    {
+      "name": "exact #66 outbox profile remains enqueue-only web and separate bounded worker",
+      "status": "PASS"
+    },
+    {
+      "name": "worker guard refuses column, sequence, schema and role drift without weakening grants",
+      "status": "PASS"
+    },
+    {
+      "name": "late database failures roll back every Client/Case/Organization child, revision and outbox with zero file effects",
+      "status": "PASS"
+    },
+    {
+      "name": "successful Client/Case/Organization deletion enqueues only; dedicated worker sees committed deletions",
+      "status": "PASS"
+    },
+    {
+      "name": "post-commit provider failure retains encrypted durable job and sanitized error; new worker client retries",
+      "status": "PASS"
+    },
+    {
+      "name": "concurrent actual worker batches claim one eligible job once while its lease is held",
+      "status": "PASS"
+    },
+    {
+      "name": "unexpired lease refuses delivery; expired lease can be recovered without losing encrypted job",
+      "status": "PASS"
+    },
+    {
+      "name": "retry ceiling moves failed delivery to manual_review and prevents further execution",
+      "status": "PASS"
+    },
+    {
+      "name": "wrong encryption key refuses payload before any delivery and preserves retryable ciphertext",
+      "status": "PASS"
+    },
+    {
+      "name": "isolated local file requires original storage binding; mismatch preserves file, corrected binding cleans post-commit",
+      "status": "PASS"
+    },
+    {
+      "name": "actual worker CLI refuses disabled, verbose, missing-key and wrong-role launches; valid isolated local delivery succeeds",
+      "status": "PASS"
+    }
+  ],
+  "applicationTables": 53,
+  "directAppendOnlyTables": 3,
+  "reviewOnlyRlsPolicySimulated": true,
+  "historicalBaselineTables": 32,
+  "rowTenantIsolationSuppliedByRole": false,
+  "filteredBulkCaseStatusQueryScopePrivatelyVerified": true,
+  "workerDeliverySemantics": "at-least-once; single live-lease fixture only, no exactly-once claim",
+  "actualCliLaunch": true,
+  "unsafeReproductionsConverted": 3,
+  "historyDeleteGrantAdded": false,
+  "outboxMigrationChanged": false,
+  "productionRoleSwitchReady": false,
+  "safeHandlerErrorCount": 1,
+  "restrictedLoginAuthentication": "SCRAM-SHA-256 in owned local cluster",
+  "ownedClusterStopped": true,
+  "retainedOwnedFiles": true,
+  "postgresVersion": "postgres (PostgreSQL) 18.6",
+  "testCount": 23,
+  "ciPassClaimed": false,
+  "publicationPending": true,
+  "sourceApplicationUnchangedFrom66": true,
+  "sqlStatePermissionAssertions": "42501 only; unrelated syntax/constraint failures cannot satisfy ACL refusal",
+  "localArtifactHashes": {
+    "tests/issue57-atomic66/integrated-atomic66.mjs": "cbde9466a918928747e7623f506bf79a9aff54d46da6b86e7a21500b7e39d70b",
+    "tests/issue57-atomic66/run-owned-local.py": "d47e498a082e33de9b8d9cba9cc08fc777bca3be434d407d5c1d6e9e5e0d8022",
+    "tests/issue57-atomic66/fixtures/source-pins.json": "e44945c58a58a6bb4e2badb5046aafeadcdeabf5bf38bdbdd9abe2b33b115836",
+    ".github/workflows/atomic-split-role-integration.yml": "a20f762e081f83945fd2f5ec695b74ce1fcb1a49a660ddfdaafb40646390c1d6"
+  }
+}

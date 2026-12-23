@@ -1,0 +1,34 @@
+{
+  "source66": "62a6e7b218799b1822ca856bbd44232e0f167a8a",
+  "fixture58": "57207a885e64472f80cca4656d466f96c84d3ec6",
+  "files": {
+    "prisma/migrations/20261215000100_document_cleanup_outbox/migration.sql": {
+      "mode": "bytes",
+      "sha256": "0add7f9706b800330d9fca5e04fa4fe231fc2b5392c6993e596c822814ff7138"
+    },
+    "scripts/security/cleanup-role-profile.sql": {
+      "mode": "git-lf",
+      "sha256": "64f9f9d39faa5ecc7b136e4207869a90a4ce0fff6ace5b04736848ac10084fac"
+    },
+    "tests/issue57-atomic66/fixtures/cleanup-role-profile.sql": {
+      "mode": "git-lf",
+      "sha256": "64f9f9d39faa5ecc7b136e4207869a90a4ce0fff6ace5b04736848ac10084fac"
+    },
+    "tests/issue57-atomic66/fixtures/crm-rls-baseline.json": {
+      "mode": "git-lf",
+      "sha256": "a2ba061ef48375ff5e767af06652bb17cf345a60dac7c0f6783fcaa04b0c9fd4"
+    },
+    "tests/issue57-atomic66/fixtures/crm-runtime-rls-profile.sql": {
+      "mode": "git-lf",
+      "sha256": "618371bde8cb9c7a29fe0a5c172197aaf9d77518b7cc1b62001f350f981eb98c"
+    },
+    "tests/issue57-atomic66/fixtures/outbox-draft36.sql": {
+      "mode": "bytes",
+      "sha256": "0add7f9706b800330d9fca5e04fa4fe231fc2b5392c6993e596c822814ff7138"
+    },
+    "tests/issue57-atomic66/fixtures/runtime-role-profile.json": {
+      "mode": "git-lf",
+      "sha256": "5d79fcf2860f12434d3f029bf4435854729a8663f0128c85a329fe1ddfc85340"
+    }
+  }
+}
