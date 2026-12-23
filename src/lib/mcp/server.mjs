@@ -1,0 +1,149 @@
+import express from 'express'
+import Provider, { errors } from 'oidc-provider'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { McpServer } from '@modelcontextprotocol/server'
+import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node'
+import { verifyToken, tokenSessionVersion } from '../authToken.ts'
+import { isMcpDemo } from './demoPolicy.ts'
+import { AnalyticsError } from '../analytics/policy.ts'
+import { catalogInput,catalogOutput,summaryInput,summaryOutput } from './schemas.mjs'
+
+const html=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const safeEqual=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
+const principalOf=row=>({id:row.actor,organizationId:row.organization,sessionVersion:row.session})
+
+// Node OAuth core: dedicated synthetic server and the default-disabled hosted
+// adapter share all authorization checks. There are no provider model requests.
+export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/** @type {any[]} */([]),cookieKeys,jwks,store,analytics,trustedProxySecret,pathPrefix='',ingressGuard,ingressScope}){
+  const app=express();app.disable('x-powered-by')
+  if(!enabled){app.use((_req,res)=>res.sendStatus(404));return {app}}
+  const base=new URL(issuer)
+  if(!['','/api/legalhub'].includes(pathPrefix)||base.origin+pathPrefix!==issuer||base.username||base.password||!(base.protocol==='https:'||(syntheticHttp&&base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname))))throw new Error('Canonical HTTPS issuer required')
+  const origin=base.origin
+  if(base.protocol==='https:'&&(!trustedProxySecret||trustedProxySecret.length<32)&&typeof ingressGuard!=='function')throw new Error('Explicit trusted ingress required for HTTPS issuer')
+  if(!Array.isArray(cookieKeys)||!cookieKeys.length||cookieKeys.some(key=>typeof key!=='string'||key.length<32)||!jwks?.keys?.length)throw new Error('Persistent signing and cookie keys required')
+  if(!clients.length||clients.some(c=>!c.client_id||!c.redirect_uris?.length||c.redirect_uris.some(uri=>{const u=new URL(uri);return u.protocol!=='https:'&&!(syntheticHttp&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname))})))throw new Error('Exact preregistered clients required')
+  const resource=issuer+'/mcp',scope='analytics:read'
+  const callbackOrigins=[...new Set(clients.flatMap(client=>client.redirect_uris.map(uri=>new URL(uri).origin)))].join(' ')
+  app.use(async(req,res,next)=>{
+    // oidc-provider adds a hash for its own account-switch form script when a
+    // script-src directive exists. Arbitrary inline scripts remain forbidden.
+    res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':req.path.startsWith('/oauth/')?'same-origin':'no-referrer','Content-Security-Policy':`default-src 'none'; script-src 'none'; form-action 'self' ${callbackOrigins}; frame-ancestors 'none'; base-uri 'none'`})
+    if(req.headers.host!==base.host||req.headers.origin&&req.headers.origin!==origin)return res.sendStatus(403)
+    if(ingressGuard&&!ingressGuard(req))return res.sendStatus(403)
+    if(trustedProxySecret&&(!['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)||!safeEqual(req.headers['x-legalhub-proxy'],trustedProxySecret)||req.headers['x-forwarded-proto']!=='https'||req.headers['x-forwarded-host']!==base.host))return res.sendStatus(403)
+    try{await store.quota('ingress:'+issuer+':'+(ingressScope?ingressScope(req):req.socket.remoteAddress),240);next()}catch(error){res.status(error.status===429?429:503).json({error:'REQUEST_UNAVAILABLE'})}
+  })
+  // MCP OAuth clients commonly request offline_access without OIDC's prompt
+  // parameter. This server ALWAYS presents explicit consent. Require that
+  // consent in the provider too, rather than silently losing offline_access.
+  // Never add a scope, override prompt=none, or rewrite signed request objects.
+  app.get('/oauth/authorize',(req,_res,next)=>{
+    const url=new URL(req.url,issuer)
+    if(String(url.searchParams.get('scope')||'').split(' ').includes('offline_access')&&!['prompt','request','request_uri'].some(key=>url.searchParams.has(key))){
+      url.searchParams.set('prompt','consent');req.url=url.pathname+url.search
+    }
+    next()
+  })
+  const provider=new Provider(issuer,{
+    adapter:store.adapter(),clients,cookies:{keys:cookieKeys},jwks,
+    responseTypes:['code'],scopes:['openid',scope,'offline_access'],claims:{openid:['sub']},
+    pkce:{required:()=>true},
+    features:{devInteractions:{enabled:false},revocation:{enabled:true,allowedPolicy:(_ctx,client,token)=>client.clientId===token.clientId},userinfo:{enabled:false},
+      resourceIndicators:{enabled:true,defaultResource:()=>{throw new errors.InvalidTarget()},useGrantedResource:()=>false,
+        getResourceServerInfo:async(_ctx,target)=>{if(target!==resource)throw new errors.InvalidTarget();return {scope,audience:resource,accessTokenFormat:'opaque',accessTokenTTL:300}}}},
+    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:3600,Grant:3600,Session:3600,Interaction:300,IdToken:300},
+    issueRefreshToken:(ctx,client,source)=>client.grantTypeAllowed('refresh_token')&&source.scopes.has('offline_access')&&ctx.oidc.grant.getOIDCScopeFiltered(['offline_access'])==='offline_access',rotateRefreshToken:true,
+    extraTokenClaims:async(ctx)=>{if(ctx.oidc.params.resource!==resource)throw new errors.InvalidTarget();return undefined},
+    revokeGrantPolicy:()=>true,
+    loadExistingGrant:ctx=>ctx.oidc.result?.consent?.grantId?provider.Grant.find(ctx.oidc.result.consent.grantId):undefined,
+    findAccount:async(_ctx,id)=>{try{await live(id);return {accountId:id,claims:async()=>({sub:id})}}catch(error){if([401,403].includes(error.status))return undefined;throw error}},
+    interactions:{url:(_ctx,interaction)=>pathPrefix+'/consent/'+interaction.uid},
+    routes:{authorization:'/oauth/authorize',token:'/oauth/token',revocation:'/oauth/revoke',end_session:'/oauth/logout',end_session_confirm:'/oauth/logout/confirm'},
+    renderError:(ctx,_out,error)=>{ctx.status=error.statusCode||400;ctx.type='text';ctx.body='OAuth request rejected'},
+  })
+  // Never emit provider error objects, request URLs, headers, tokens or body logs.
+  provider.silent=true
+  provider.on('server_error',()=>{})
+  provider.on('error',()=>{})
+  // Forwarded headers are trusted only after the loopback + secret guard above.
+  provider.proxy=Boolean(trustedProxySecret||ingressGuard)
+  async function live(id,tx){
+    const row=await store.connection(id,tx)
+    if(!row||row.revoked||isMcpDemo({id:row.actor,organizationId:row.organization})||!await store.enabled(row.organization,tx))throw new AnalyticsError(401,'INVALID_TOKEN')
+    await analytics.catalog(principalOf(row))
+    return row
+  }
+  async function session(req){
+    const raw=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('auth-token='))?.slice(11)
+    const payload=raw&&await verifyToken(raw)
+    if(!payload)throw new AnalyticsError(401,'CRM_LOGIN_REQUIRED')
+    if(isMcpDemo(payload))throw new AnalyticsError(403,'FORBIDDEN')
+    const principal={id:Number(payload.id),organizationId:payload.organizationId,sessionVersion:tokenSessionVersion(payload)}
+    await analytics.catalog(principal);return principal
+  }
+  const challenge=async res=>{await store.journal('unauthenticated','transport','denied');return res.status(401).set('WWW-Authenticate',`Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="${scope}"`).json({error:'invalid_token'})}
+  app.get('/.well-known/oauth-protected-resource',(_req,res)=>res.json({resource,authorization_servers:[issuer],scopes_supported:[scope],bearer_methods_supported:['header']}))
+  const consentAdapter=new (store.adapter())('Consent')
+  app.get('/consent/:uid',async(req,res,next)=>{try{
+    const details=await provider.interactionDetails(req,res),principal=await session(req)
+    if(details.uid!==req.params.uid||details.params.resource!==resource||!String(details.params.scope).split(' ').includes(scope))throw new AnalyticsError(400,'INVALID_AUTHORIZATION')
+    if(!await store.enabled(principal.organizationId))throw new AnalyticsError(403,'INTEGRATION_DISABLED')
+    const csrf=randomBytes(32).toString('base64url')
+    await consentAdapter.upsert(details.uid,{csrf,principal},300)
+    const callback=new URL(String(details.params.redirect_uri))
+    // no-referrer makes native HTML form POSTs send Origin:null in browsers.
+    // Preserve strict Origin/CSRF checks; suppress referrers across origins while
+    // letting the same-origin consent submission carry its real Origin.
+    res.set('Referrer-Policy','same-origin')
+    // Chromium applies form-action to redirects too. Permit only this exact,
+    // provider-validated preregistered callback origin, never an arbitrary URL.
+    res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
+    const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection for up to one hour without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p><p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
+  }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent(pathPrefix+'/consent/'+req.params.uid));next(error)}})
+  app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
+    if(req.headers.origin!==origin)throw new AnalyticsError(403,'CSRF_REJECTED')
+    const principal=await session(req),details=await provider.interactionDetails(req,res),pending=await consentAdapter.find(details.uid)
+    if(details.uid!==req.params.uid||!pending||pending.consumed||!safeEqual(req.body.csrf,pending.csrf)||JSON.stringify(pending.principal)!==JSON.stringify(principal)||details.params.resource!==resource)throw new AnalyticsError(403,'CSRF_REJECTED')
+    await consentAdapter.consume(details.uid)
+    if(req.body.decision!=='allow')return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
+    const accountId=await store.connect(principal,details.params.client_id)
+    const grant=new provider.Grant({accountId,clientId:details.params.client_id})
+    grant.addOIDCScope(String(details.params.scope).split(' ').filter(s=>['openid','offline_access',scope].includes(s)).join(' '))
+    grant.addResourceScope(resource,scope)
+    const grantId=await grant.save()
+    await provider.interactionFinished(req,res,{login:{accountId},consent:{grantId}},{mergeWithLastSubmission:false})
+  }catch(error){next(error)}})
+  // Token endpoints remain parsed by oidc-provider, never Express JSON middleware.
+  app.all('/mcp',express.json({limit:'16kb',strict:true}),async(req,res,next)=>{try{
+    if(req.url!=='/mcp'||!/^Bearer [A-Za-z0-9._~-]{16,2048}$/.test(req.headers.authorization||''))return challenge(res)
+    const token=await provider.AccessToken.find(req.headers.authorization.slice(7))
+    if(!token||token.aud!==resource||!token.scopes.has(scope))return challenge(res)
+    const row=await live(token.accountId)
+    if(row.client!==token.clientId)return challenge(res)
+    await store.quota('actor:'+row.organization+':'+row.actor,60)
+    await store.quota('org:'+row.organization,120)
+    const server=new McpServer({name:'LegalHub Analytics',version:'0.1.0'})
+    const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async input=>{
+      try{return await store.locked(row.organization,async tx=>{
+        const current=await live(row.id,tx),value=outputSchema.parse(await run(principalOf(current),input))
+        await live(row.id,tx) // role/session/org changes while computing fail closed
+        if(Buffer.byteLength(JSON.stringify(value))>32768)throw new AnalyticsError(503,'RESPONSE_LIMIT')
+        await tx.$executeRaw`INSERT INTO mcp_private."Journal" (connection,tool,outcome) VALUES (${storeHash(row.id)},${name},'allowed')`
+        return {content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value}
+      })}catch(error){try{await store.journal(row.id,name,'denied')}catch{}return {isError:true,content:[{type:'text',text:error instanceof AnalyticsError?error.code:'ANALYTICS_UNAVAILABLE'}]}}
+    })
+    register('analytics_catalog',catalogInput,catalogOutput,async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
+    register('analytics_summary',summaryInput,summaryOutput,(principal,input)=>analytics.query(principal,input))
+    const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})
+    res.on('close',()=>{void transport.close();void server.close()})
+    await server.connect(transport);await transport.handleRequest(req,res,req.body)
+  }catch(error){if(error.status===401||error.status===403)return challenge(res);next(error)}})
+  app.use(provider.callback())
+  app.use((error,_req,res,_next)=>{if(!res.headersSent)res.status(error instanceof AnalyticsError?error.status:503).json({error:error instanceof AnalyticsError?error.code:'REQUEST_UNAVAILABLE'})})
+  const entry=pathPrefix?express().use(pathPrefix,app):app
+  return {app:entry,provider,session,resource}
+}
+import { createHash } from 'node:crypto'
+const storeHash=value=>createHash('sha256').update(value).digest('hex')

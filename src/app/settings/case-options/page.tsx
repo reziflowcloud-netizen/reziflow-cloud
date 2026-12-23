@@ -140,7 +140,7 @@ export default function CaseOptionsPage() {
   const catalogByName = mosByName(catalog)
   const defaultsFor = (type: OptionType) => type === 'mosDocument'
     ? catalog.filter(row => !row.hidden && !row.serviceOnly).map(row => row.value) : DEFAULTS[type]
-  const searchParams = useSearchParams()
+  const searchParams = (useSearchParams() ?? new URLSearchParams())
   const returnTo = searchParams.get('returnTo') || '/settings'
   const initialMosServiceId = searchParams.get('mosServiceId') || ''
   const [options, setOptions] = useState<CaseOption[]>([])
