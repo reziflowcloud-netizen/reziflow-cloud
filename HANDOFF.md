@@ -22,7 +22,9 @@ Closed v2 preserves v1 and pins narrow65 reader31 columns/7 tables, exact66 SQL,
 policy stages and complete capabilities. Local17.12 52/52 /18.6 53/53 PASS; exact
 CI is tracked on68. JSON-loaded profiles now pass65/65 v2 and30/30 v1 on18.6;
 the corrected frozen62/current-Runner full lifecycle also passes locally. Initial
-1b CI9/10 failed an obsolete ordinary fixture; final CI51372321413 is separate.
+1b CI9/10 failed an obsolete ordinary fixture; final CI51372321413 completed10/10
+PASS with no skipped jobs/steps. Actual logs confirm65v2 checks on all4versions,
+30v1 JSON checks, full frozen62/current-code lifecycle and cleanup.
 Earlier41/48 broad-reader runs are superseded. Full pending
 outbox transition remains NO-GO without reviewed postmigration profile/ACL windows;
 installed Runner/profile/launcher/sealed records untouched. All owned clusters stopped.

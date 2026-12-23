@@ -103,7 +103,14 @@ candidate results from those historical reproductions:
   remains separately reconciled as exact55+only pinned66 outbox; generic audit
   still refuses outbox. The frozen positive is not full pending66 readiness.
   Prior measured receipts remain unchanged. Final [exact-head ten-job CI51372321413](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51372321413)
-  is tracked on the PR and is required before an overall PASS claim.
+  completed **10/10 jobs PASS, zero skipped jobs or steps** on source1ba5214.
+  Actual logs confirm65/65 v2 on17.11/17.12/18.6/18.7 and30/30 JSON-configured v1
+  on18.7, plus five cross-version restores and the ordinary/lock/full lifecycle.
+  [Guarded job158720166074](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51372321413/job/158720166074)
+  confirms the current56-chain refusal/pin boundary, current1ba Runner on exact62
+  schema55, full preflight/backup/restore/migration PASS, no-migration skip without
+  a new backup and verified cleanup. This completes the authorized isolated batch,
+  not the separately gated live role/outbox transition or C1/E1 decision.
 
 The combined source chain is **#66 → #67 → #68**. The Runner candidate was rebased
 onto the exact tested integration head before first publication; runtime and
