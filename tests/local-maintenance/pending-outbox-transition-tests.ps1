@@ -66,8 +66,9 @@ function Run-Runner([string]$Action,[string]$InputText='',[string]$ExpectedCode=
 function Check-NoAttempt([object]$Plan,[string]$Name){Check (-not(Test-Path -LiteralPath (Join-Path (Get-PlanDirectory $config) ($Plan.runId+'.attempted')))) $Name}
 function Refuse-Config([scriptblock]$Mutation,[string]$Code,[object]$Plan,[string]$Name){
   $backup=$config|ConvertTo-Json -Depth 15
-  try{& $Mutation;Save-Config;[void](Run-Runner 'RehearseApply' '' $Code $script:planPath);Check-NoAttempt $Plan $Name}
+  try{& $Mutation;Save-Config;[void](Run-Runner 'RehearseApply' '' $Code $script:planPath)}
   finally{$script:config=$backup|ConvertFrom-Json;Save-Config}
+  Check-NoAttempt $Plan $Name
 }
 function Invoke-Cutover([string]$Stage) {
   if(-not $CutoverScript){return}
