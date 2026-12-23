@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { entityWrite, entityWriteError, EntityWriteError, writeEntityCustomFields } from '@/lib/entityWrite'
 import { prisma } from '@/lib/prisma'
 import { getOrganizationId, getUser } from '@/lib/auth'
-import { deleteCloudinaryDocumentResources } from '@/lib/cloudinary'
+import { queueDocumentCleanup,queuedDocumentCleanup } from '@/lib/documentCleanup'
 import { normalizePhones, phonesWithLegacy, primaryPhone } from '@/lib/phones'
 import { DataAccessScope, caseWhereForScope, clientWhereForScope, getDataAccessScope } from '@/lib/apiScope'
 
@@ -327,55 +327,62 @@ export async function DELETE(_: NextRequest, props: { params: Promise<{ id: stri
   }
   const organizationId = getOrganizationId(user)
   try {
-    const client = await prisma.client.findFirst({ where: { id: params.id, organizationId } })
-    if (!client) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const outcome=await prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT id FROM "Client" WHERE id=${params.id} AND "organizationId"=${organizationId} FOR UPDATE`
+    const client = await tx.client.findFirst({ where: { id: params.id, organizationId } })
+    if (!client) return null
+    // Lock every referencing Case before checking ownership. A concurrent
+    // organization change must not slip through into an unscoped FK cascade.
+    await tx.$queryRaw`SELECT id FROM "Case" WHERE "clientId"=${params.id} FOR UPDATE`
+    const foreignCases=await tx.case.count({where:{clientId:params.id,OR:[{organizationId:{not:organizationId}},{organizationId:null}]}})
+    if(foreignCases)throw new Error('TENANT_LINK_CONFLICT')
 
     // Сначала находим все дела клиента
-    const cases = await prisma.case.findMany({
+    const cases = await tx.case.findMany({
       where: { clientId: params.id, organizationId },
       select: { id: true }
     })
     const caseIds = cases.map(c => c.id)
 
     // Удаляем все связанные данные дел
-    let deletedCloudinaryFiles = 0
+    let cleanupJobs:string[]=[]
     if (caseIds.length > 0) {
-      const caseDocuments = await (prisma as any).caseDocument.findMany({
+      await tx.$queryRaw`SELECT d.id FROM "CaseDocument" d JOIN "Case" c ON c.id=d."caseId" WHERE c."clientId"=${params.id} AND c."organizationId"=${organizationId} FOR UPDATE OF d`
+      const caseDocuments = await (tx as any).caseDocument.findMany({
         where: { caseId: { in: caseIds } },
         select: { publicId: true, fileType: true, storageProvider: true, storagePath: true },
       })
-      deletedCloudinaryFiles = await deleteCloudinaryDocumentResources(caseDocuments)
+      cleanupJobs=await queueDocumentCleanup(tx,organizationId,caseDocuments,null,'client')
 
-      await prisma.payment.deleteMany({ where: { caseId: { in: caseIds } } })
-      await prisma.comment.deleteMany({ where: { caseId: { in: caseIds } } })
-      await prisma.statusHistory.deleteMany({ where: { caseId: { in: caseIds } } })
-      await prisma.document.deleteMany({ where: { caseId: { in: caseIds } } })
-      // Удаляем новые таблицы если существуют
-      try {
-        await (prisma as any).caseCustomDate.deleteMany({ where: { caseId: { in: caseIds } } })
-        await (prisma as any).docUpdate.deleteMany({ where: { caseId: { in: caseIds } } })
-        await (prisma as any).caseDocument.deleteMany({ where: { caseId: { in: caseIds } } })
-      } catch (e) { /* игнорируем если таблицы не существуют */ }
+      await tx.payment.deleteMany({ where: { caseId: { in: caseIds } } })
+      await tx.comment.deleteMany({ where: { caseId: { in: caseIds } } })
+      // Existing Case FK cascade removes history only when its parent is deleted.
+      // Keep direct history UPDATE/DELETE unavailable to the runtime role.
+      await tx.document.deleteMany({ where: { caseId: { in: caseIds } } })
+      await tx.caseCustomDate.deleteMany({ where: { caseId: { in: caseIds } } })
+      await tx.docUpdate.deleteMany({ where: { caseId: { in: caseIds } } })
+      await tx.caseDocument.deleteMany({ where: { caseId: { in: caseIds } } })
       // Удаляем сами дела
-      await prisma.case.deleteMany({ where: { id: { in: caseIds } } })
+      await tx.case.deleteMany({ where: { id: { in: caseIds } } })
     }
 
     // Удаляем историю путешествий
-    try {
-      await (prisma as any).travelHistory.deleteMany({ where: { clientId: params.id } })
-    } catch (e) { /* игнорируем */ }
+    await tx.travelHistory.deleteMany({ where: { clientId: params.id } })
 
     // Удаляем клиента
-    await (prisma as any).clientFamilyLink.deleteMany({
+    await (tx as any).clientFamilyLink.deleteMany({
       where: {
         organizationId,
         OR: [{ clientId: params.id }, { relativeClientId: params.id }],
       },
     })
-    await prisma.client.delete({ where: { id: params.id } })
-    return NextResponse.json({ success: true, deletedCloudinaryFiles })
+    await tx.client.delete({ where: { id: params.id } })
+    return {cleanupJobs}
+    },{timeout:30000,maxWait:1000})
+    if(!outcome)return NextResponse.json({error:'Not found'},{status:404})
+    const fileCleanup=queuedDocumentCleanup(outcome.cleanupJobs)
+    return NextResponse.json({ success: true, deletedCloudinaryFiles:fileCleanup.deletedCloudinaryFiles,fileCleanup })
   } catch (e: any) {
-    console.error('Delete client error:', e)
-    return NextResponse.json({ error: e.message }, { status: 500 })
+    return NextResponse.json({ error: 'CLIENT_DELETE_FAILED' }, { status: 500 })
   }
 }
