@@ -189,16 +189,6 @@
       "blob": "8df485dc4fb740249986aa2bf75a681bd46a11c6"
     },
     {
-      "path": "src/lib/mcp/hostedHandler.ts",
-      "source": "integrated54",
-      "blob": "1ef06fe644fa45d7d0892c4e3f561f8aec7b3dd2"
-    },
-    {
-      "path": "src/lib/mcp/hostingConfig.mjs",
-      "source": "integrated54",
-      "blob": "ade00677926050dffe603d884a3cc42e9fe85ad6"
-    },
-    {
       "path": "src/lib/mcp/hostingRoles.ts",
       "source": "integrated54",
       "blob": "6dd5f03ae364e8ae77cdc894a8e3106765e33def"
@@ -377,16 +367,6 @@
       "path": "src/lib/conferenceDemo.ts",
       "source": "protected64",
       "blob": "57b323709f3a6f10df4602065a6284cfd9e34887"
-    },
-    {
-      "path": "src/app/api/auth/login/route.ts",
-      "source": "protected64",
-      "blob": "c538c34b56e11a883d99a5f6b4d896872afda57c"
-    },
-    {
-      "path": "src/lib/prisma.ts",
-      "source": "protected64",
-      "blob": "46b7a16f77ccce6d338383a224ebbfafebdf1182"
     },
     {
       "path": "tests/framework-upgrade-browser.mjs",
@@ -687,10 +667,43 @@
       "path": "prisma/migrations/migration_lock.toml",
       "source": "protected64",
       "blob": "99e4f2009079447bfe87fb47e52dcb038d1aec08"
+    },
+    {
+      "path": "src/lib/mcp/hostedHandler.ts",
+      "blob": "113c730fd3361fec0a883c48f36bfa77947da446",
+      "previousReviewedBlob": "1ef06fe644fa45d7d0892c4e3f561f8aec7b3dd2",
+      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt"
+    },
+    {
+      "path": "src/lib/mcp/hostingConfig.mjs",
+      "blob": "ca1eb7c96763b5a17d8a7ffb6de075d07eba01dd",
+      "previousReviewedBlob": "ade00677926050dffe603d884a3cc42e9fe85ad6",
+      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt"
+    },
+    {
+      "path": "src/app/api/auth/login/route.ts",
+      "blob": "8eb93fcbabade04a94d0d00bbc1c4c30c2f59d75",
+      "previousReviewedBlob": "c538c34b56e11a883d99a5f6b4d896872afda57c",
+      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt"
+    },
+    {
+      "path": "src/lib/prisma.ts",
+      "blob": "a302cee2ce298b0ad2efe64ecec16f3bccd0ffd5",
+      "previousReviewedBlob": "46b7a16f77ccce6d338383a224ebbfafebdf1182",
+      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt"
     }
   ],
   "documentationPrivacyExceptions": [
     "docs/mcp-private-store-20261221.md",
     "docs/mcp-production-readiness-20261215.md"
+  ],
+  "isolatedPilotBaseline": "a3e3e18f22acf1a266d6d43eb1bc6b58a3e7b324",
+  "isolatedPilotIntentionalDelta": [
+    "src/lib/mcp/hostedHandler.ts: explicit synthetic HTTPS proxy proof, socket peer and secure protocol; WeakSet ingress retained",
+    "src/lib/mcp/hostingConfig.mjs: reject duplicate DB options; explicit default-OFF local HTTPS canonical proxy configuration",
+    "src/app/api/auth/login/route.ts: default-OFF local isolated auth; narrow pilot-only selects; bounded same-session read-only identity/privilege/TLS guard",
+    "src/lib/prisma.ts: default-OFF isolated synthetic auth datasource with strict CA verification and pool2; ordinary client unchanged",
+    "src/lib/auth.ts: default-OFF same-session read-only current-session validation via isolated auth role",
+    "src/middleware.ts: local host normalization, pilot-only route scope and private HTTPS proxy proof; ordinary exclusions preserved"
   ]
 }

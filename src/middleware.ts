@@ -13,6 +13,8 @@ import {
 import { isSameOriginRequest, shouldEnforceSameOrigin } from './lib/requestSecurity'
 import { safeNotificationReturn } from './lib/notificationPolicy'
 import { mcpConsentReturn } from './lib/mcpConsentReturn'
+import {isolatedPilotRequestAllowed} from './lib/mcp/isolatedPilotPolicy'
+import {verifyIsolatedPilotProxy} from './lib/mcp/isolatedPilotProxy'
 
 const PUBLIC_PATHS = [
   '/',
@@ -50,6 +52,16 @@ const PUBLIC_PREFIXES = ['/assets', '/api/webhooks/leads', '/api/webhooks/meta/l
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  if(process.env.MCP_ISOLATED_PILOT_TLS){
+    if(!await verifyIsolatedPilotProxy(process.env,request.method,pathname+request.nextUrl.search,request.headers.get('host')||'',request.headers.get('x-legalhub-local-proof')||'',request.headers.get('x-legalhub-local-stamp')||'',request.headers.get('x-forwarded-proto')||'',request.headers.get('x-forwarded-host')||''))return new NextResponse(null,{status:403})
+  }
+  // NextURL normalizes numeric loopback hostnames to "localhost". Validate the
+  // actual Host header so the dedicated numeric-loopback listener is admitted.
+  const isolatedHostname=/^127\.0\.0\.1:[0-9]+$/.test(request.headers.get('host')||'')?'127.0.0.1':request.nextUrl.hostname
+  const isolated=isolatedPilotRequestAllowed(process.env.MCP_ISOLATED_PILOT_MODE,isolatedHostname,pathname)
+  if(isolated===false)return new NextResponse(null,{status:404})
+  // These API families were excluded by the original matcher.
+  if(isolated===null&&/^\/api\/(?:auth(?:\/|$)|internal\/(?:notifications|meta-lead-ads)(?:\/|$)|webhooks\/(?:leads|meta\/(?:leads|lead-ads|messages)|telegram\/leads)(?:\/|$))/.test(pathname))return NextResponse.next()
   // Protocol endpoints authenticate in the isolated MCP/OAuth handler. They do
   // not accept CRM bearer-session substitutes; settings keep normal CRM guards.
   if(pathname==='/api/legalhub'||pathname.startsWith('/api/legalhub/')||pathname==='/.well-known/oauth-authorization-server/api/legalhub'||pathname==='/.well-known/oauth-protected-resource/api/legalhub/mcp')return NextResponse.next()
@@ -108,5 +120,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static(?:/|$)|_next/image(?:/|$)|favicon\\.ico$|manifest\\.json$|notification-sw\\.js$|assets(?:/|$)|api/auth(?:/|$)|api/webhooks/leads(?:/|$)|api/webhooks/meta/leads(?:/|$)|api/webhooks/meta/lead-ads(?:/|$)|api/webhooks/meta/messages(?:/|$)|api/webhooks/telegram/leads(?:/|$)|api/internal/notifications(?:/|$)|api/internal/meta-lead-ads(?:/|$)).*)'],
+  // Explicit API matcher closes original exclusions for the isolated mode;
+  // normal CRM exclusions are retained by the early return above.
+  matcher: ['/api/:path*', '/((?!_next/static(?:/|$)|_next/image(?:/|$)|favicon\\.ico$|manifest\\.json$|notification-sw\\.js$|assets(?:/|$)|api/auth(?:/|$)|api/webhooks/leads(?:/|$)|api/webhooks/meta/leads(?:/|$)|api/webhooks/meta/lead-ads(?:/|$)|api/webhooks/meta/messages(?:/|$)|api/webhooks/telegram/leads(?:/|$)|api/internal/notifications(?:/|$)|api/internal/meta-lead-ads(?:/|$)).*)'],
 }

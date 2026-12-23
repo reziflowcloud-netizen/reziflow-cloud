@@ -7,6 +7,7 @@ import { signToken } from '@/lib/auth'
 import { cookies } from 'next/headers'
 import { isSameOriginRequest } from '@/lib/requestSecurity'
 import { normalizeEmail } from '@/lib/identity'
+import {isolatedPilotAuthRead,isolatedPilotAuthConfig} from '@/lib/mcp/isolatedPilotAuth'
 
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 })
@@ -14,7 +15,10 @@ export async function POST(request: NextRequest) {
     const { email, password } = await request.json()
     const normalizedEmail = normalizeEmail(email)
 
-    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } })
+    const isolated=Boolean(isolatedPilotAuthConfig())
+    const user = await isolatedPilotAuthRead(prisma,client=>client.user.findUnique({ where: { email: normalizedEmail },
+      ...(isolated?{select:{id:true,password:true,email:true,name:true,role:true,restrictedAccess:true,avatarUrl:true,organizationId:true,sessionVersion:true}}:{}),
+    }))
     let organization = null
 
     if (!user) {
@@ -29,7 +33,9 @@ export async function POST(request: NextRequest) {
 
     if (!organization) {
       organization = user.organizationId
-        ? await prisma.organization.findUnique({ where: { id: user.organizationId } })
+        ? await isolatedPilotAuthRead(prisma,client=>client.organization.findUnique({ where: { id: user.organizationId! },
+          ...(isolated?{select:{id:true,name:true,status:true,plan:true,billingStatus:true,trialEndsAt:true,currentPeriodEndsAt:true}}:{}),
+        }))
         : null
     }
 
