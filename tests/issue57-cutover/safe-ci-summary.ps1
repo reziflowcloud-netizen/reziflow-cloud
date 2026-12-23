@@ -34,8 +34,9 @@ try{
   $phase='UNKNOWN';$name=Field $r 'currentCheck';if($null -ne $name -and $phases.ContainsKey([string]$name)){$phase=$phases[[string]$name]}elseif($status -ceq 'PASS'){$phase='COMPLETE'}
   $safe=[ordered]@{stage=$stage;status=$status;passed=(Count $r 'passed');failedAfterChecks=(Count $r 'failedAfterChecks');phase=$phase;supervisorPausedAtExit=(Flag $r 'supervisorPausedAtExit');remainingWorkerChildren=(Count $r 'remainingWorkerChildren');productionConnections=(Count $r 'productionConnections');providerCalls=(Count $r 'providerCalls');realSecretsRead=(Count $r 'realSecretsRead')}
   $recovery=Field $r 'recoveryPhase';$code=Field $r 'safeCode';$safe.recoveryPhase='NONE';$safe.safeCode='NONE'
+  if($stage -ceq 'after' -and ($status -ceq 'PASS' -or $phase -ceq 'QUEUE_RECOVERY') -and $null -eq $recovery){throw 'MISSING_RECOVERY_PHASE'}
   if($null -ne $recovery){
-   if($stage -cne 'after' -or $recovery -cnotin @('BACKUP','RESTORE','TARGET','ACL_REFUSAL','ACL_APPLY','PROFILE','CRM','WORKER','SOURCE_QUEUE','COMPLETE')){throw 'INVALID_RECOVERY_PHASE'}
+   if($stage -cne 'after' -or $recovery -cnotin @('BACKUP','RESTORE','TARGET','ACL_REFUSAL','ACL_APPLY','PROFILE','PROFILE_CONFIG','PROFILE_TOOLS','PROFILE_IDENTITY','PROFILE_STRUCTURE','PROFILE_CAPS','PROFILE_RUNTIME','CRM','WORKER','SOURCE_QUEUE','COMPLETE')){throw 'INVALID_RECOVERY_PHASE'}
    if($status -ceq 'PASS' -and $recovery -cne 'COMPLETE'){throw 'INVALID_RECOVERY_COMPLETION'}
    if($recovery -ceq 'COMPLETE' -and (($status -ceq 'PASS' -and (Count $r 'passed') -ne 7) -or ($status -ceq 'REFUSED' -and (Count $r 'failedAfterChecks') -ne 7) -or $null -ne (Field $r 'currentCheck'))){throw 'INVALID_RECOVERY_COMPLETION'}
    if($recovery -cne 'COMPLETE' -and ((Count $r 'failedAfterChecks') -ne 6 -or $null -eq (Field $r 'currentCheck'))){throw 'INVALID_RECOVERY_PROGRESS'}

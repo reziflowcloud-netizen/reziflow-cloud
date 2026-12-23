@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {spawn} from 'node:child_process'
+import {spawn,spawnSync} from 'node:child_process'
 import {mkdtemp,writeFile,readFile,unlink,rmdir,realpath,lstat} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join,dirname,basename} from 'node:path'
@@ -58,4 +58,13 @@ test('only the observed outbox permission wrapper is accepted among unknown driv
   {code:'P1010',meta:{modelName:'OtherModel'}},
   {code:'P1010'}
  ])assert.equal(isOutboxNoAclRefusal(error),false)
+})
+
+test('recovery helper refuses missing configuration with a fixed phase and no raw error',async()=>{
+ const parent=await realpath(tmpdir()),root=await mkdtemp(join(parent,'legalhub-profile-refusal-'))
+ try{
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(systemroot|windir|path|pathext|comspec|temp|tmp|userprofile|localappdata|appdata)$/i.test(k)))
+  const r=spawnSync('pwsh.exe',['-NoProfile','-File',fileURLToPath(new URL('./recovery-proof.ps1',import.meta.url)),'-Root',root,'-Nonce','0'.repeat(32),'-ExpectedBinding','0'.repeat(64)],{env,encoding:'utf8',timeout:15000,windowsHide:true})
+  assert.equal(r.status,1);assert.equal(r.stderr,'');assert.deepEqual(JSON.parse(r.stdout),{event:'OWNED_RECOVERY_POST_PROFILE_REFUSED',phase:'CONFIG'})
+ }finally{const absolute=await realpath(root);assert.equal(dirname(absolute),parent);assert.ok(basename(absolute).startsWith('legalhub-profile-refusal-'));assert.equal((await lstat(absolute)).isSymbolicLink(),false);await rmdir(absolute)}
 })

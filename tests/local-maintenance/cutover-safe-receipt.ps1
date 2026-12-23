@@ -31,9 +31,10 @@ function ConvertTo-CutoverSafeReceipt([object]$Receipt,[ValidateSet('before','af
     if($Receipt.PSObject.Properties['safeCode'] -and $Receipt.safeCode -cnotin @('ERR_ASSERTION','Error','AssertionError','TypeError','REFUSED','P1000','P1001','P1002','P1003','P1010','P1011','P2003','P2010','P2028','42501','42704','ENOENT','EACCES','EPERM')){throw 'invalid'}
     $recoveryPhase='NONE';$safeCode='NONE'
     if($Receipt.PSObject.Properties['safeCode']){$safeCode=$Receipt.safeCode}
+    if($Stage -ceq 'after' -and ($Receipt.status -ceq 'PASS' -or ($rows.Count -eq 6 -and $Receipt.PSObject.Properties['currentCheck'])) -and -not $Receipt.PSObject.Properties['recoveryPhase']){throw 'invalid'}
     if($Receipt.PSObject.Properties['recoveryPhase']){
       $recoveryPhase=$Receipt.recoveryPhase
-      if($Stage -cne 'after' -or $recoveryPhase -cnotin @('BACKUP','RESTORE','TARGET','ACL_REFUSAL','ACL_APPLY','PROFILE','CRM','WORKER','SOURCE_QUEUE','COMPLETE')){throw 'invalid'}
+      if($Stage -cne 'after' -or $recoveryPhase -cnotin @('BACKUP','RESTORE','TARGET','ACL_REFUSAL','ACL_APPLY','PROFILE','PROFILE_CONFIG','PROFILE_TOOLS','PROFILE_IDENTITY','PROFILE_STRUCTURE','PROFILE_CAPS','PROFILE_RUNTIME','CRM','WORKER','SOURCE_QUEUE','COMPLETE')){throw 'invalid'}
       if($Receipt.status -ceq 'PASS' -and $recoveryPhase -cne 'COMPLETE'){throw 'invalid'}
       if($recoveryPhase -ceq 'COMPLETE' -and ($rows.Count -ne 7 -or $Receipt.PSObject.Properties['currentCheck'])){throw 'invalid'}
       if($recoveryPhase -cne 'COMPLETE' -and ($rows.Count -ne 6 -or -not $Receipt.PSObject.Properties['currentCheck'])){throw 'invalid'}

@@ -249,6 +249,12 @@ try{
    const config={targetKind:'synthetic',environmentFile:envFile,expectedHost:'127.0.0.1',expectedApplicationHost:'127.0.0.1',privateDirectory:join(context.root,'recovery-private'),backupDirectory:join(context.root,'recovery-backups'),postgresBin:pgBin,nodeBin:dirname(process.execPath),applicationRole:runtimeRole,splitRolePolicyProfile:{version:2,stage:'split-outbox',runtimeRole,readerRole:'transition_reader_qa',workerRole}}
    writeFileSync(join(context.root,'recovery-config.json'),JSON.stringify(config),{flag:'wx'})
    const proof=spawnSync('pwsh.exe',['-NoProfile','-File',join(here,'recovery-proof.ps1'),'-Root',context.root,'-Nonce',context.nonce,'-ExpectedDataDirectory',expectedData,'-ExpectedBinding',binding.value,'-ExpectedPostgresBin',pgBin],{env:baseEnv,encoding:'utf8',timeout:30000,windowsHide:true})
+   if(proof.status!==0){
+    try{
+     const refused=JSON.parse(proof.stdout.trim())
+     if(Object.keys(refused).sort().join(',')==='event,phase'&&refused.event==='OWNED_RECOVERY_POST_PROFILE_REFUSED'&&['CONFIG','TOOLS','IDENTITY','STRUCTURE','CAPS','RUNTIME'].includes(refused.phase))report.recoveryPhase='PROFILE_'+refused.phase
+    }catch{}
+   }
    assert.equal(proof.status,0);assert.equal(JSON.parse(proof.stdout.trim()).event,'OWNED_RECOVERY_POST_PROFILE_PASS')
    report.recoveryPhase='CRM'
    const recoveredRuntimeDb=newClient(restoredRuntime.href),recoveredApp=send(retained,recoveredRuntimeDb,context.actor,restoredRuntime.href,'restricted')

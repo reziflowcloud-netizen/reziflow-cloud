@@ -43,6 +43,9 @@ jobs:
       - name: Install exact locked dependencies without lifecycle scripts
         shell: pwsh
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compare selected and actual Node tools without showing paths
+        shell: pwsh
+        run: node tests/issue57-cutover/node-tool-metadata.mjs
       - name: Generate the exact atomic schema Prisma client without database access
         shell: pwsh
         run: |
