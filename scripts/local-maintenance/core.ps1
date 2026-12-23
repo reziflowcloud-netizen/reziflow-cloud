@@ -3,6 +3,7 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'structure-proof.ps1')
 . (Join-Path $PSScriptRoot 'analytics-reader-policy-contract.ps1')
 . (Join-Path $PSScriptRoot 'split-role-policy-contract.ps1')
+. (Join-Path $PSScriptRoot 'outbox-transition.ps1')
 . (Join-Path $PSScriptRoot 'lock-safety.ps1')
 
 function Stop-Maintenance([string]$Code) {
@@ -1058,8 +1059,7 @@ function Get-SafeFingerprintMismatch([string]$ReasonCode, [hashtable]$Diagnostic
     difference = $Diagnostic.difference }
 }
 
-function Get-StructureFingerprint([object]$Config, [Uri]$Uri,
-    [string]$SnapshotId = '') {
+function Assert-OrdinaryNotNullContract([object]$Config,[Uri]$Uri,[string]$SnapshotId='') {
   # PostgreSQL 18 records ordinary column NOT NULL declarations twice: in
   # attnotnull and as pg_constraint rows. PostgreSQL 17 has only attnotnull.
   # Suppress the duplicate catalog row only for the ordinary generated form.
@@ -1081,9 +1081,18 @@ WHERE n.nspname='public' AND x.contype='n' AND NOT (
 '@ 'STRUCTURE_NOT_NULL_CHECK_FAILED' $SnapshotId
   if ($unmodeledNotNull -ne '0') { Stop-Maintenance 'STRUCTURE_NOT_NULL_UNMODELED' }
 
+}
+
+function Get-StructureFingerprint([object]$Config, [Uri]$Uri,
+    [string]$SnapshotId = '') {
+  Assert-OrdinaryNotNullContract $Config $Uri $SnapshotId
   # Same exported snapshot as the dump. Catalog closure alone is insufficient
   # for string-body routines: additionally prove the closed routing contract.
   $proof = Get-StructureProof $Config $Uri $SnapshotId
+  return Get-StructureInventoryFingerprint $Config $Uri $proof $SnapshotId
+}
+
+function Get-StructureInventoryFingerprint([object]$Config,[Uri]$Uri,[object]$proof,[string]$SnapshotId='') {
   $sql = @'
 WITH objects AS (
   SELECT 'table' AS kind, n.nspname||'.'||c.relname AS name,

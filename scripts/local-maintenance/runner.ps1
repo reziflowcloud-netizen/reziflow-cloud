@@ -1,5 +1,5 @@
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('Preflight', 'Apply', 'Status', 'Report')][string]$Mode,
+  [Parameter(Mandatory = $true)][ValidateSet('Preflight', 'Apply', 'RehearseApply', 'Status', 'Report')][string]$Mode,
   [string]$ApprovedCommit,
   [string[]]$ExpectedMigrations = @(),
   [string]$ConfigPath = (Join-Path $env:LOCALAPPDATA 'LegalHubMaintenance\config.json'),
@@ -30,7 +30,17 @@ function Assert-OutsideGit([string]$Repo, [string]$Path) {
 }
 
 function Get-Config([string]$Repo) {
+  $ownedRequested = $Mode -eq 'RehearseApply'
+  if ($Mode -eq 'RehearseApply') {
+    if (-not $Synthetic) { Stop-Maintenance 'OWNED_REHEARSAL_SYNTHETIC_REQUIRED' }
+    [void](Assert-OwnedRehearsalConfigScope $ConfigPath)
+  }
+  if ($Synthetic -and (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
+    try { $declared = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json } catch { Stop-Maintenance 'CONFIG_INVALID_JSON' }
+    if ($declared.PSObject.Properties['disposableRehearsal']) { $ownedRequested=$true; [void](Assert-OwnedRehearsalConfigScope $ConfigPath) }
+  }
   $config = Read-MaintenanceConfig $ConfigPath ([bool]$Synthetic)
+  if ($ownedRequested -or $config.PSObject.Properties['disposableRehearsal']) { [void](Assert-OwnedRehearsalConfigObject $config $ConfigPath) }
   $selectedMode = if ($ConnectionMode -eq 'SupabaseSessionPooler') {
     'supabase_shared_session_ipv4'
   } else { 'direct' }
@@ -48,7 +58,7 @@ function Get-Config([string]$Repo) {
   Assert-PrivateAcl $ConfigPath
   Assert-PrivateAcl $config.environmentFile
   Assert-PrivateAcl $config.privateDirectory
-  if ($Mode -eq 'Apply') { Assert-DirectApplyConnection $config }
+  if ($Mode -in @('Apply','RehearseApply')) { Assert-DirectApplyConnection $config }
   if ((Test-SessionPoolerMode $config) -and $Mode -eq 'Preflight') {
     if ($PSVersionTable.PSVersion.Major -lt 7) { Stop-Maintenance 'SESSION_REQUIRES_POWERSHELL_7' }
     Assert-SessionPoolerProfile $config
@@ -82,6 +92,11 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
     Assert-SessionBackendTls $initialSessionIdentity
     Assert-SessionIdentity $initialSessionIdentity $initialSessionIdentity $Config.maintenanceRole
   }
+  # Preserve the initial transport/session trust gate. Exact66 then requires an
+  # inherently unfiltered creator before broader state, backup or simulation.
+  $creationDefaults = if (@($expected).Count -eq 1 -and $expected[0] -ceq '20261215000100_document_cleanup_outbox') {
+    Assert-OutboxCreationDefaults $Config $Uri
+  } else { '' }
   # Bind the closed routine/trigger contract into the sealed target identity.
   # Both preflight and the existing final Apply rechecks must reject drift.
   $structureProof = Get-StructureProof $Config $Uri
@@ -123,7 +138,7 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
     snapshot = $snapshot
     applicationRole = $appState.role
     fingerprint = Get-Sha256Text ((Get-TargetFingerprint $Uri $snapshot) + '|' +
-      $appUri.Host + '|' + $appState.role + '|' + $transport + '|structure-proof-v1|' + $structureProofDigest + $roleContract)
+      $appUri.Host + '|' + $appState.role + '|' + $transport + '|structure-proof-v1|' + $structureProofDigest + $roleContract + $creationDefaults)
   }
 }
 
@@ -216,10 +231,12 @@ function Write-Report([object]$Config, [object]$Plan, [string]$Result,
     sequencePermissions = $Plan.sequencePermissions
     oldAppCompatibility = $Plan.oldAppNewDb
     apply = $Result; result = $Result; reasonCode = $Code
-    outcome = if ($Result -eq 'APPLIED') { 'VERIFIED_APPLIED' }
+    outcome = if ($Result -eq 'APPLIED_SCHEMA_BOUNDARY') { 'VERIFIED_SCHEMA_ONLY' }
+      elseif ($Result -eq 'APPLIED') { 'VERIFIED_APPLIED' }
       elseif ($Result -eq 'PREFLIGHT_ONLY') { 'NOT_ATTEMPTED' } else { 'UNKNOWN' }
     approvalReference = $Approval
-    nextAction = if ($Result -eq 'APPLIED') { 'APPLICATION_SMOKE_AND_INDEPENDENT_REVIEW' }
+    nextAction = if ($Result -eq 'APPLIED_SCHEMA_BOUNDARY') { 'SEPARATE_TRANSACTIONAL_POLICY_WINDOW' }
+      elseif ($Result -eq 'APPLIED') { 'APPLICATION_SMOKE_AND_INDEPENDENT_REVIEW' }
       elseif ($Result -eq 'PREFLIGHT_ONLY') { 'SEPARATE_OWNER_DECISION_REQUIRED' }
       elseif ($Result -eq 'ATTEMPTED_UNVERIFIED') { 'DIAGNOSE_LEDGER_AND_OUTCOME_NO_RETRY' }
       else { 'DIAGNOSE_NO_RETRY_RERUN_PREFLIGHT_AFTER_REVIEW' }
@@ -245,7 +262,15 @@ function Invoke-Preflight([string]$Repo) {
     } else { $expected = @(Get-Expected $ExpectedMigrations) }
     $commit = Get-GitCheckpoint $Repo $ApprovedCommit ([bool]$Synthetic)
     $uri = Get-PreflightSourceUri $config ([bool]$Synthetic)
+    $preOwned = $null
+    if ($Synthetic -and $config.PSObject.Properties['disposableRehearsal']) { $preOwned = Get-OwnedRehearsalTarget $config $uri $ConfigPath }
     $state = Get-CheckedState $config $uri $Repo $commit $expected
+    $ownedBinding = ''
+    if ($Synthetic -and $config.PSObject.Properties['disposableRehearsal']) {
+      $ownedBinding = (Get-OwnedRehearsalTarget $config $uri $ConfigPath).Binding
+      if (-not $NoMigration -and -not (Test-ExactOutboxPending $state)) { Stop-Maintenance 'OWNED_REHEARSAL_EXACT_TRANSITION_REQUIRED' }
+      if ($NoMigration -and $config.splitRolePolicyProfile.stage -cne 'split-outbox') { Stop-Maintenance 'OWNED_REHEARSAL_POST_PROFILE_REQUIRED' }
+    }
     if ($NoMigration) {
       [void](Save-SafeReport $config ([ordered]@{
         version = 1; runId = $runId; checkedUtc = [DateTime]::UtcNow.ToString('o')
@@ -288,6 +313,7 @@ function Invoke-Preflight([string]$Repo) {
     }
     if ($snapshotCleanupError) { throw $snapshotCleanupError }
     $cluster = $null
+    $outboxBoundary = $null
     try {
       $cluster = New-DisposableCluster $config $runId
       Restore-DisposableBackup $config $cluster $backup
@@ -301,6 +327,9 @@ function Invoke-Preflight([string]$Repo) {
       Invoke-DisposableMigration $config $cluster $Repo
       $afterLedger = @(Get-ProductionLedger $config $cluster.Uri)
       [void](Compare-MigrationLedger $state.migrations $afterLedger @())
+      if (Test-ExactOutboxPending $state) {
+        $outboxBoundary = Get-ExactOutboxMigrationBoundary $config $cluster.Uri $Repo $false
+      }
       $excluded = @{}
       foreach ($migration in $state.audits) {
         foreach ($table in $migration.audit.AddedColumns.Keys) {
@@ -340,6 +369,9 @@ function Invoke-Preflight([string]$Repo) {
       backupScope = 'public_schema_no_owner_no_acl'
       oldAppNewDb = 'PASS_SCHEMA_ONLY'
       synthetic = [bool]$Synthetic
+      executionKind = if ($ownedBinding) { 'owned_disposable' } else { 'standard' }
+      ownedTargetBinding = $ownedBinding
+      outboxSchemaBoundary = $outboxBoundary
     }
     $planPath = Save-SealedPlan $config $plan
     [void](Write-Report $config $plan 'PREFLIGHT_ONLY' '' '' $state.ledger)
@@ -371,17 +403,65 @@ function Invoke-Preflight([string]$Repo) {
   }
 }
 
+function Assert-ApplyExecutionContext([string]$Repo,[object]$config,[object]$plan,[Uri]$uri,
+    [ValidateSet('production','owned_disposable')][string]$Kind) {
+  if ($Kind -ceq 'production') {
+    if ($Mode -ne 'Apply' -or $Synthetic -or $config.targetKind -cne 'production' -or $plan.synthetic) {
+      Stop-Maintenance 'PRODUCTION_EXECUTION_CONTEXT_REQUIRED'
+    }
+    Assert-DirectApplyConnection $config $plan
+    [void](Get-PrivateDatabaseUri $config 'DIRECT_URL' $false)
+  } else {
+    if ($Mode -ne 'RehearseApply' -or -not $Synthetic -or $config.targetKind -cne 'synthetic' -or
+        -not $plan.synthetic -or -not $plan.PSObject.Properties['executionKind'] -or $plan.executionKind -cne 'owned_disposable') {
+      Stop-Maintenance 'OWNED_EXECUTION_CONTEXT_REQUIRED'
+    }
+    $owned=Get-OwnedRehearsalTarget $config $uri $ConfigPath
+    if (-not $plan.PSObject.Properties['ownedTargetBinding'] -or $plan.ownedTargetBinding -cne $owned.Binding) {
+      Stop-Maintenance 'OWNED_REHEARSAL_PLAN_TARGET_MISMATCH'
+    }
+    if (@($plan.pending).Count -ne 1 -or $plan.pending[0] -cne '20261215000100_document_cleanup_outbox') {
+      Stop-Maintenance 'OWNED_REHEARSAL_EXACT_TRANSITION_REQUIRED'
+    }
+  }
+  if (@($plan.pending).Count -eq 1 -and $plan.pending[0] -ceq '20261215000100_document_cleanup_outbox') {
+    Assert-ExactOutboxTransitionSource $Repo|Out-Null
+    Assert-OutboxCreationDefaults $config $uri|Out-Null
+    if (-not $plan.PSObject.Properties['outboxSchemaBoundary']) { Stop-Maintenance 'OUTBOX_SEALED_BOUNDARY_REQUIRED' }
+    $b=$plan.outboxSchemaBoundary
+    if (-not $b -or $b.version -ne 1 -or $b.kind -cne 'exact66_empty_unprovisioned' -or
+        $b.servingReady -isnot [bool] -or $b.servingReady -or
+        $b.migrationSha256 -cne '0add7f9706b800330d9fca5e04fa4fe231fc2b5392c6993e596c822814ff7138' -or
+        $b.structure.digest -cnotmatch '^[0-9a-f]{64}$' -or $b.structure.count -le 0) {
+      Stop-Maintenance 'OUTBOX_SEALED_BOUNDARY_REQUIRED'
+    }
+  }
+}
+
 function Invoke-Apply([string]$Repo) {
   if ($Synthetic) { Stop-Maintenance 'SYNTHETIC_APPLY_FORBIDDEN' }
-  if (-not $ApprovalReference -or
-      $ApprovalReference -notmatch '^[A-Za-z0-9:/._#-]{8,200}$') {
-    Stop-Maintenance 'SEPARATE_APPROVAL_REFERENCE_REQUIRED'
-  }
-  $config = Get-Config $Repo
-  $actualPlanPath = if ($PlanPath) { $PlanPath } else { Get-LatestPlanPath $config }
-  $plan = Read-SealedPlan $config $actualPlanPath
+  if (-not $ApprovalReference -or $ApprovalReference -notmatch '^[A-Za-z0-9:/._#-]{8,200}$') { Stop-Maintenance 'SEPARATE_APPROVAL_REFERENCE_REQUIRED' }
+  $config=Get-Config $Repo
+  $actualPlanPath=if($PlanPath){$PlanPath}else{Get-LatestPlanPath $config}
+  $plan=Read-SealedPlan $config $actualPlanPath
   Assert-DirectApplyConnection $config $plan
   if ($plan.synthetic) { Stop-Maintenance 'SYNTHETIC_PLAN_APPLY_FORBIDDEN' }
+  Invoke-ApprovedApplyLifecycle $Repo $config $plan 'production'
+}
+
+function Invoke-OwnedRehearsalApply([string]$Repo) {
+  if (-not $Synthetic) { Stop-Maintenance 'OWNED_REHEARSAL_SYNTHETIC_REQUIRED' }
+  $config=Get-Config $Repo
+  $actualPlanPath=if($PlanPath){$PlanPath}else{Get-LatestPlanPath $config}
+  $plan=Read-SealedPlan $config $actualPlanPath
+  Invoke-ApprovedApplyLifecycle $Repo $config $plan 'owned_disposable'
+}
+
+function Invoke-ApprovedApplyLifecycle([string]$Repo,[object]$config,[object]$plan,
+    [ValidateSet('production','owned_disposable')][string]$Kind) {
+  if (-not $ApprovalReference -or $ApprovalReference -notmatch '^[A-Za-z0-9:/._#-]{8,200}$') {
+    Stop-Maintenance 'SEPARATE_APPROVAL_REFERENCE_REQUIRED'
+  }
   if ($plan.restore -ne 'PASS' -or $plan.localMigration -ne 'PASS' -or
       $plan.dataIntegrity -ne 'PASS' -or $plan.structure -ne 'PASS' -or
       $plan.sequencePermissions -ne 'PASS' -or
@@ -396,7 +476,8 @@ function Invoke-Apply([string]$Repo) {
   Assert-PlanFresh $plan
   Assert-PlanNotAttempted $config $plan | Out-Null
   Assert-BackupSealed $config $plan
-  $uri = Get-PrivateDatabaseUri $config 'DIRECT_URL' $false
+  $uri = Get-PrivateDatabaseUri $config 'DIRECT_URL' ($Kind -ceq 'owned_disposable')
+  Assert-ApplyExecutionContext $Repo $config $plan $uri $Kind
   $state = Get-CheckedState $config $uri $Repo $plan.approvedCommit @($plan.pending)
   Assert-StateEqualsPlan $state $plan
   Assert-FinalSequencePermissions $config $uri $state
@@ -419,10 +500,21 @@ function Invoke-Apply([string]$Repo) {
     Assert-FinalSequencePermissions $config $uri $state
     if ($databaseLock.Process.HasExited) { Stop-Maintenance 'TARGET_DATABASE_LOCK_LOST' }
     Assert-PlanNotAttempted $config $plan | Out-Null
+    Assert-ApplyExecutionContext $Repo $config $plan $uri $Kind
     Mark-PlanAttempted $config $plan
     [void](Write-Report $config $plan 'ATTEMPTED_UNVERIFIED' `
       'AWAITING_GUARDED_COMMAND' $ApprovalReference)
     $boundedUri = Get-PinnedPrismaUri $config $uri $true
+    if ($Kind -ceq 'owned_disposable') {
+      $owned=Get-OwnedRehearsalTarget $config $uri $ConfigPath
+      try {
+        Invoke-DisposableMigration $config $owned $Repo
+        $execution=[pscustomobject]@{ExitCode=0;Diagnostic=(Read-GuardedMigrationDiagnostic @() 0)}
+      } catch {
+        [void](Write-Report $config $plan 'APPLY_ERROR' 'OWNED_COMMAND_FAILED_NO_RETRY' $ApprovalReference)
+        Stop-Maintenance 'OWNED_COMMAND_FAILED_NO_RETRY'
+      }
+    } else {
     $execution = Invoke-WithIsolatedEnvironment $config $null @{
       DB_MIGRATE_TARGET = 'production'
       DB_MIGRATE_CONFIRM = 'production'
@@ -444,6 +536,7 @@ function Invoke-Apply([string]$Repo) {
         Pop-Location
       }
     }
+    }
     if ($execution.ExitCode -ne 0) {
       [Console]::Error.WriteLine('MIGRATION DIAGNOSTIC: ' + ($execution.Diagnostic | ConvertTo-Json -Compress))
       [void](Write-Report $config $plan 'APPLY_ERROR' 'GUARDED_COMMAND_FAILED' $ApprovalReference -CommandDiagnostic $execution.Diagnostic)
@@ -453,10 +546,18 @@ function Invoke-Apply([string]$Repo) {
     try {
       $ledger = @(Get-ProductionLedger $config $uri)
       $observed = Compare-MigrationLedger (Get-MigrationFiles $Repo) $ledger @()
+      if (@($plan.pending).Count -eq 1 -and $plan.pending[0] -ceq '20261215000100_document_cleanup_outbox') {
+        $boundary=Get-ExactOutboxMigrationBoundary $config $uri $Repo $true
+        Assert-StructureEqual $plan.outboxSchemaBoundary.structure $boundary.structure
+        [void](Write-Report $config $plan 'APPLIED_SCHEMA_BOUNDARY' '' $ApprovalReference $observed $execution.Diagnostic)
+        Write-Output ("APPLIED_SCHEMA_BOUNDARY; run="+$plan.runId+"; pending=0; servingReady=false; next=SEPARATE_TRANSACTIONAL_POLICY_WINDOW")
+        return
+      }
       [void](Write-Report $config $plan 'APPLIED' '' $ApprovalReference $observed $execution.Diagnostic)
       Write-Output "APPLIED; run=$($plan.runId); pending=0; failed=0"
     } catch {
-      [void](Write-Report $config $plan 'POSTCHECK_FAILED' 'LEDGER_NOT_VERIFIED' $ApprovalReference)
+      $postCode=if(@($plan.pending).Count -eq 1 -and $plan.pending[0] -ceq '20261215000100_document_cleanup_outbox'){'OUTBOX_POSTCHECK_FAILED'}else{'LEDGER_NOT_VERIFIED'}
+      [void](Write-Report $config $plan 'POSTCHECK_FAILED' $postCode $ApprovalReference)
       Stop-Maintenance 'POSTCHECK_FAILED_DIAGNOSE_NO_RETRY'
     }
   } finally {
@@ -538,6 +639,7 @@ try {
   switch ($Mode) {
     'Preflight' { Invoke-Preflight $repo }
     'Apply' { Invoke-Apply $repo }
+    'RehearseApply' { Invoke-OwnedRehearsalApply $repo }
     'Status' { Invoke-Status $repo $false }
     'Report' { Invoke-Status $repo $true }
   }

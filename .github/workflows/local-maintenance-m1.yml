@@ -1,7 +1,7 @@
 name: Local Maintenance M1 restore matrix (synthetic only)
 on:
   pull_request:
-    branches: [main, 'codex/atomic-delete-62-20261223', 'codex/atomic-split-66-20261223']
+    branches: [main, 'codex/atomic-delete-62-20261223', 'codex/atomic-split-66-20261223', 'codex/runner-v2-66-20261223']
     paths:
       - 'scripts/local-maintenance/**'
       - 'tests/local-maintenance/**'
