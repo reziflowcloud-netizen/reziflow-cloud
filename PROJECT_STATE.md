@@ -1,5 +1,41 @@
 # Project State
 
+## Issue57 coordinator8005540488 — authorized preparation complete, 2026-12-23
+
+[Current single preparation/decision packet](docs/issue57-preparation-8005540488.md).
+Preparation complete; live cutover remains NO-GO. Exact71
+`78fdc37c60e51c93bfcd63071b033481ff78b410` is installed side by side,
+protected and inactive.932 source files/194 dependency files/1509 ACL entries,
+8 offline JSON/startup cases and2 type refusals PASS. Active7e6 selection and15
+launcher/technical hashes unchanged; candidate DB/lifecycle connections0.
+Accepted71 CI12/12 and72 CI2/2 reused; current runs remain successful.
+
+Correct LegalHub target privately verified; one bounded existing-operator
+read-only catalog session passed Direct libpq verify-full/TLS1.3. No business
+rows or activity snapshot.55 ledger entries passed exact71 offline provenance,
+only pinned66 outbox pending; known historical EOL rules unchanged. Operator
+inherent FORCE-RLS visibility is observed, not a credential selection or proof
+of current62 actor/input, which remain UNKNOWN. No schema/ACL/backup proof or
+R1/R2 retry. Public53 tables/32 RLS/0 FORCE,7 policies, outbox absent.
+
+New inactive cleanup-only key: DPAPI fresh-process and independent encrypted
+portable-format source-free local recovery PASS; owner paper custody confirmed.
+No MCP change/plaintext/upload. Off-machine archive and actual second-host drill
+NOT DONE. Two independent exact66 offline Windows builds PASS,3950 files each,
+170 routes; not immutable Vercel/Linux artifacts or captured real input.
+All-ingress/jobs stop-drain-resume design and bounded30min/one<=64KiB storage
+proposal prepared. Universal gate/bypass/drain proof, retained platform artifact/
+input, real backup/capacity and eligible existing free isolated storage remain
+pending. Direct TLS PASS does not resolve Pooler/backendTLS=false or E1/SSL.
+
+No active launcher/profile/sealed change, live lifecycle, Production writes,
+migrations/roles/grants/policies, downtime, environment/deployment/merge, storage/
+worker, paid provisioning, Stripe or MCP activation. MCP OFF;70 never promote;
+30/backlog preserved. Next: coordinator review, then a specifically bounded
+preparation extension for missing gate/artifact/input/custody/resource evidence;
+future Runner activation, DB/Apply, C1, storage/worker, SSL and pilot approvals
+remain separate. Prior entries retain historical scope.
+
 ## Issue57 coordinator8000262052 — isolated transition/cutover complete, 2026-12-23
 
 [Current single decision packet](docs/issue57-decision-8000262052.md).

@@ -1,0 +1,123 @@
+{
+  "task": "8005540488",
+  "scope": "PREPARATION_ONLY",
+  "status": "COMPLETE_WITH_LIVE_GATES_OPEN",
+  "technicalCatalog": {
+    "event": "TECHNICAL_CATALOG_READ_PASS",
+    "task": "8005540488",
+    "operatorOnly": true,
+    "application62Actor": "UNKNOWN",
+    "strictLibpqCaHostnameVerified": true,
+    "tls": {
+      "ssl": true,
+      "protocol": "TLSv1.3",
+      "bits": 256
+    },
+    "readOnly": true,
+    "serverVersion": "17.6",
+    "operatorIntrinsicUnfilteredVisibility": true,
+    "configuredApplicationNameMatchesOperator": true,
+    "schema": {
+      "publicTables": 53,
+      "enabledRlsTables": 32,
+      "forcedRlsTables": 0,
+      "policies": 7,
+      "routines": 1,
+      "securityDefinerRoutines": 0,
+      "outboxExists": false,
+      "privateAnalyticsSchemas": 0
+    },
+    "ledgerCount": 55,
+    "ledgerIncomplete": 0,
+    "privileges": {
+      "operatorPublicCreate": true,
+      "operatorTablesAnyWrite": 53,
+      "ownerDefaultNonOwnerGrants": 8,
+      "namedLegalHubLogins": 0
+    },
+    "localProfileCaBinaryUnchanged": true,
+    "businessRowsRead": 0,
+    "activitySnapshot": false,
+    "credentialValuesExported": false,
+    "envDecryption": false,
+    "candidateLifecycle": false,
+    "productionWrites": 0,
+    "providerCredentialCreated": false
+  },
+  "capturedLedgerOffline": {
+    "event": "CAPTURED_LEDGER_APPROVED_PROVENANCE_PASS",
+    "source": "78fdc37c60e51c93bfcd63071b033481ff78b410",
+    "sourceFiles": 56,
+    "applied": 55,
+    "failed": 0,
+    "pending": [
+      "20261215000100_document_cleanup_outbox"
+    ],
+    "comparison": "existing exact71 Get-MigrationFiles/Compare-MigrationLedger only",
+    "knownHistoricalMixedEolProvenanceAccepted": true,
+    "newSqlConnections": 0,
+    "runnerLifecycleCommands": 0,
+    "sourceOrLedgerChanges": 0,
+    "preflight": false,
+    "apply": false,
+    "schemaDriftNotTested": true
+  },
+  "custody": {
+    "purpose": "cleanup_only",
+    "active": false,
+    "dpapiFreshProcessEquality": "PASS",
+    "portableFormat": "PASS",
+    "sourceFreeFreshProcessRestore": "PASS",
+    "temporaryRestoreRemoved": true,
+    "ownerPaperAttestation": "CONFIRMED",
+    "offMachineCopy": "NOT_DONE",
+    "actualSecondHostRecovery": "NOT_DONE",
+    "plaintextFilesWritten": 0,
+    "privateFilesUploadedOrSent": 0,
+    "existingMcpChanged": false
+  },
+  "builds": {
+    "source": "62a6e7b218799b1822ca856bbd44232e0f167a8a",
+    "independentLocalWindowsBuilds": 2,
+    "vercelArtifactsProved": false,
+    "realBuildInputCaptured": false
+  },
+  "deployment": {
+    "source": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+    "providerStatus": "READY",
+    "crmAliasMatched": true,
+    "runtimeHealth": "NOT_PROBED",
+    "aliasInventory": "PARTIAL",
+    "ssoScope": "all_except_custom_domains",
+    "passwordProtection": false,
+    "trustedIpProtection": false,
+    "declaredDeploymentRegion": "dub1",
+    "projectDefaultRegion": "iad1",
+    "projectDefaultTimeoutSeconds": 300,
+    "effectivePerFunctionBounds": "UNKNOWN",
+    "envSecretValuesDecrypted": false
+  },
+  "liveGates": {
+    "current62Actor": "UNKNOWN",
+    "current62Input": "UNKNOWN",
+    "fullSchemaDefaultAclProof": "NOT_PERFORMED",
+    "allIngressAndBypassGate": "NOT_PROVED",
+    "actualProducerStateAndDrain": "NOT_COLLECTED",
+    "platformImmutableFallbackAndInput": "NOT_PROVED",
+    "existingFreeIsolatedStorage": "NOT_ESTABLISHED",
+    "poolerBackendTlsAndE1": "UNRESOLVED"
+  },
+  "unchanged": {
+    "activeRunnerSelection": true,
+    "existingProfilesAndSealedRecords": true,
+    "productionConfigurationAndData": true,
+    "roleGrants": true,
+    "sslEnforcement": true,
+    "deployments": true,
+    "scheduledJobs": true,
+    "stripe": true,
+    "mcpOff": true,
+    "paidServices": true
+  },
+  "automaticLiveProgression": false
+}
