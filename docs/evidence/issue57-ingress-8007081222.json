@@ -1,0 +1,72 @@
+{
+  "event": "ISSUE57_INGRESS_8007081222_OFFLINE",
+  "status": "PASS_SYNTHETIC_ONLY_LIVE_NO_GO",
+  "base74": "2c88ce3c0dab6b651ec4d356d4818e558b107852",
+  "source62": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "source66": "62a6e7b218799b1822ca856bbd44232e0f167a8a",
+  "node": "24.14.0",
+  "command": "node --test tests/issue57-ingress/*.test.mjs",
+  "tests": {
+    "skipped": 0,
+    "failed": 0,
+    "fixtureTests": 9,
+    "deniedOriginMethodPathCombinations": 126,
+    "passed": 12,
+    "cancelled": 0,
+    "injectedSourceProducerTests": 3
+  },
+  "initialFailure": "Fixture import path refused before source-producer test module loaded; corrected before final12/12",
+  "warnings": [
+    "Existing MODULE_TYPELESS_PACKAGE_JSON on boundedBody.ts"
+  ],
+  "ci": "PENDING_ROOT_DRAFT_PR",
+  "productionConnections": 0,
+  "providerRequests": 0,
+  "networkProbes": 0,
+  "secretFilesRead": 0,
+  "installedOrOperationalChanges": 0,
+  "runtimeApplicationChanges": 0,
+  "sourceBranchDeploymentEnabled": false,
+  "knownGaps": [
+    "All immutable origins and effective bypass coverage UNKNOWN",
+    "Direct writer and host inventory UNKNOWN",
+    "Actual provider queue/schedules/retries UNKNOWN",
+    "Live admitted work/remote outcomes UNKNOWN",
+    "Retry retention/loss decision missing",
+    "Actual immutable artifact/input health unverified"
+  ],
+  "hashes": [
+    {
+      "path": "tests/issue57-ingress/synthetic-perimeter.mjs",
+      "sha256": "985498d2978b6360b85bd1c0d7f9c1acee4bdd912d72dab1f0340ab8b2ebaa39"
+    },
+    {
+      "path": "tests/issue57-ingress/perimeter.test.mjs",
+      "sha256": "a5701f9064d529bd4c4213ee72df2fe68ee02d1073a92437190533ecda2b993b"
+    },
+    {
+      "path": "tests/issue57-ingress/source-producers.test.mjs",
+      "sha256": "3b94fafb0f24ce0909196790b79daa3c355f5ba950cc11512140834aba548f80"
+    },
+    {
+      "path": ".github/workflows/issue57-ingress-synthetic.yml",
+      "sha256": "fcdd85c2b57721abb7495cf79304e38b6675d015c1f51c55026d5d0f6462ce0e"
+    },
+    {
+      "path": "src/lib/notificationQstash.mjs",
+      "sha256": "be7d279d566689ec561faac9cd4ced789e1b2be4dd5d7129d87ec4925ec206f6"
+    },
+    {
+      "path": "src/lib/notificationJobCore.mjs",
+      "sha256": "c31dfd7313ca7dca89fa9fcd549f069f78470ab7a10ab12ab15ae2a0b9f78545"
+    },
+    {
+      "path": "scripts/meta-lead-ads-worker.mjs",
+      "sha256": "97423da2a24f58a8b78cc1d5eb282a1ac3611df5589b41ac9350a73a10a09a38"
+    },
+    {
+      "path": "src/lib/boundedBody.ts",
+      "sha256": "b3eca040efeeb9c0ec5da4ab96d5799f99c5bd5f1f836a398dd9eb383248ddad"
+    }
+  ]
+}
