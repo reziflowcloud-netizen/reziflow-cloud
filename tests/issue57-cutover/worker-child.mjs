@@ -18,8 +18,13 @@ try{
  verifyArtifact(c.artifactRoot,ATOMIC66);assert.match(c.expectedBinding||'',/^[a-f0-9]{64}$/)
  const require=createRequire(resolve(c.depRoot,'package.json')),{PrismaClient,Prisma}=require('@prisma/client'),ts=require('typescript');assert.equal(Prisma.prismaVersion.client,'5.22.0')
  db=new PrismaClient({datasourceUrl:c.workerUrl,log:[]})
- const [actual]=await db.$queryRaw`SELECT encode(sha256(convert_to(s.system_identifier::text||':'||d.oid::text,'UTF8')),'hex') AS binding FROM pg_control_system() s CROSS JOIN pg_database d WHERE d.datname=current_database()`
- assert.equal(actual.binding,c.expectedBinding)
+ // Owner attests system-identifier/database binding and owned data-directory.
+ // The least-privilege worker matches that session through readable identity;
+ // it never receives an extra grant to superuser-only pg_control_system().
+ assert.equal(c.attestation?.physicalBinding,c.expectedBinding)
+ const [actual]=await db.$queryRaw`SELECT current_database() AS database,d.oid::text AS oid,inet_server_port() AS port,extract(epoch from pg_postmaster_start_time())::text AS started FROM pg_database d WHERE d.datname=current_database()`
+ assert.equal(actual.database,u.pathname.slice(1));assert.equal(actual.port,Number(u.port))
+ assert.deepEqual(actual,{database:c.attestation.database,oid:c.attestation.oid,port:c.attestation.port,started:c.attestation.started})
  const {load}=sourceLoader(c.artifactRoot,db,null,require,ts)
  await load('src/lib/documentCleanupWorker').assertCleanupWorker(db,c.workerRole)
  const vault=spawnSync('pwsh.exe',['-NoProfile','-File',fileURLToPath(new URL('./synthetic-key-vault.ps1',import.meta.url)),'-Mode','Read','-Root',c.privateRoot,'-Nonce',c.nonce,'-Path',c.keyBackup],{encoding:'utf8',timeout:15000,windowsHide:true})

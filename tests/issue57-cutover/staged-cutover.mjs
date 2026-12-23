@@ -31,7 +31,7 @@ const require=createRequire(resolve(depRoot,'package.json')),{PrismaClient,Prism
 assert.equal(Prisma.prismaVersion.client,'5.22.0')
 for(const f of ['package.json','package-lock.json','prisma/schema.prisma'])assert.equal(readFileSync(join(depRoot,f),'utf8').replaceAll('\r\n','\n'),readFileSync(join(source,f),'utf8').replaceAll('\r\n','\n'))
 assert.equal(spawnSync('git',['-C',source,'diff','--exit-code',ATOMIC66,'--','src','prisma','certs','package.json','package-lock.json','scripts/document-cleanup-worker.mjs','scripts/security/cleanup-role-profile.sql'],{encoding:'utf8'}).status,0)
-const baseEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(systemroot|windir|path|temp|tmp|userprofile|localappdata|appdata)$/i.test(k)))
+const baseEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(systemroot|windir|path|pathext|comspec|temp|tmp|userprofile|localappdata|appdata)$/i.test(k)))
 Object.assign(baseEnv,{CHECKPOINT_DISABLE:'1',PRISMA_HIDE_UPDATE_MESSAGE:'1',NEXT_TELEMETRY_DISABLED:'1'})
 process.env.NOTIFICATIONS_ENABLED='true';process.env.NOTIFICATION_EVENTS_ENABLED='true';process.env.JWT_SECRET=randomBytes(48).toString('base64url')
 const checks=[],report={event:'ISSUE57_STAGED_CUTOVER_RESULTS',version:1,stage,status:'RUNNING',source62:RELEASE62,atomicSource:ATOMIC66,checks,authContextStubbed:true,actualHandlers:true,actualWorkerService:true,productionConnections:0,providerCalls:0,realSecretsRead:0,productionActor:'UNKNOWN',productionRoleSelected:false,actualProviderReadiness:false}
@@ -76,8 +76,14 @@ const contextPath=join(privateRoot,'cutover-context.json')
 function saveContext(){writeFileSync(contextPath,JSON.stringify(context,null,2),{flag:'w'})}
 function artifactFrom(name,revision){const root=childPath(context.root,context[name]);return {root,manifest:verifyArtifact(root,revision)}}
 async function identity(db,role){const [x]=await db.$queryRaw`SELECT current_user AS actual,session_user AS session,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolinherit,(SELECT count(*)::int FROM pg_auth_members WHERE member=r.oid) AS memberships FROM pg_roles r WHERE rolname=current_user`;assert.equal(x.actual,role);assert.equal(x.session,role);for(const n of ['rolsuper','rolcreatedb','rolcreaterole','rolreplication','rolbypassrls','rolinherit'])assert.equal(x[n],false);assert.equal(x.memberships,0)}
-function workerProcess({artifact,dbUrl=workerUrl.href,physicalBinding=expectedBinding,mode='deliver',onStarted}={}){
+async function workerAttestation(db,physicalBinding){
+ const [x]=await db.$queryRaw`SELECT current_database() AS database,d.oid::text AS oid,inet_server_port() AS port,extract(epoch from pg_postmaster_start_time())::text AS started FROM pg_database d WHERE d.datname=current_database()`
+ return {...x,physicalBinding}
+}
+let originalWorkerAttestation
+function workerProcess({artifact,dbUrl=workerUrl.href,physicalBinding=expectedBinding,attestation=originalWorkerAttestation,mode='deliver',onStarted}={}){
  assert.equal(context.supervisorPaused,false,'paused supervisor cannot admit a worker')
+ assert.equal(attestation.physicalBinding,physicalBinding)
  const child=spawn(process.execPath,[join(here,'worker-child.mjs')],{cwd:source,env:{...baseEnv,ISSUE57_CUTOVER_CHILD:'owned-local-synthetic-only'},stdio:['pipe','pipe','pipe','ipc'],windowsHide:true})
  children.add(child);let stdout='',stderr='';child.stdout.on('data',b=>{stdout+=b;assert.ok(stdout.length<8192)});child.stderr.on('data',b=>{stderr+=b;assert.ok(stderr.length<8192)})
  const result=new Promise((ok,reject)=>{
@@ -86,7 +92,7 @@ function workerProcess({artifact,dbUrl=workerUrl.href,physicalBinding=expectedBi
   child.on('error',()=>{clearTimeout(timer);children.delete(child);reject(Error('OWNED_WORKER_START_REFUSED'))})
   child.on('close',code=>{clearTimeout(timer);children.delete(child);if(code!==0)return reject(Error('OWNED_WORKER_REFUSED'));try{const r=JSON.parse(stdout);assert.equal(r.event,'SYNTHETIC_WORKER_RESULT');assert.equal(stderr,'');ok(r)}catch{reject(Error('OWNED_WORKER_RESULT_REFUSED'))}})
  })
- child.stdin.end(JSON.stringify({artifactRoot:artifact.root,depRoot,workerUrl:dbUrl,workerRole,keyBackup:context.keyBackup,privateRoot:context.root,nonce:context.nonce,expectedBinding:physicalBinding,mode}))
+ child.stdin.end(JSON.stringify({artifactRoot:artifact.root,depRoot,workerUrl:dbUrl,workerRole,keyBackup:context.keyBackup,privateRoot:context.root,nonce:context.nonce,expectedBinding:physicalBinding,attestation,mode}))
  return {child,result}
 }
 async function enqueue(app,db,org){const f=await fixture(db,org,{file:true});const r=await app.call('clients/[id]',{method:'DELETE',params:{id:f.client.id}});assert.equal(r.status,200);assert.equal(r.body.fileCleanup.status,'pending');assert.equal(await owner.client.count({where:{id:f.client.id}}),0);const job=await owner.documentCleanupJob.findFirstOrThrow({where:{organizationId:org,status:'pending'},orderBy:{createdAt:'desc'}});assert.ok(job.encryptedPayload.startsWith('v1.')&&!job.encryptedPayload.includes('synthetic-cutover-'));return job}
@@ -94,6 +100,7 @@ function native(exe,args,label,env={}){const run=spawnSync(join(pgBin,exe),args,
 
 try{
  owner=newClient(ownerUrl.href);await metadata(owner,stage==='before'?55:56)
+ originalWorkerAttestation=await workerAttestation(owner,expectedBinding)
  if(stage==='before'){
   assert.ok(!existsSync(contextPath));const nonce=randomBytes(16).toString('hex'),root=childPath(privateRoot,join(privateRoot,'cutover-'+nonce));mkdirSync(root);writeFileSync(join(root,'CUTOVER_OWNED.txt'),nonce,{flag:'wx'})
   const legacy=materialize(source,root,RELEASE62,'legacy62'),candidate=materialize(source,root,ATOMIC66,'candidate66'),retained=materialize(source,root,ATOMIC66,'retained66')
@@ -214,7 +221,8 @@ try{
    assert.equal((await recoveredApp.call('tasks',{method:'POST',body:{title:'SYNTHETIC restored rollback',assignedToId:context.actor.id,dueDate:'2026-12-23'}})).status,200)
    const recoveredCase=await fixture(recoveredRuntimeDb,context.a);assert.equal((await recoveredApp.call('cases/[id]',{method:'DELETE',params:{id:recoveredCase.item.id}})).status,200)
    const recoveredForeign=await fixture(recoverDb,context.b);assert.equal((await recoveredApp.call('cases/[id]',{method:'DELETE',params:{id:recoveredForeign.item.id}})).status,404)
-   context.supervisorPaused=false;const recovered=await workerProcess({artifact:retained,dbUrl:restoredWorker.href,physicalBinding:binding.value}).result;context.supervisorPaused=true;assert.equal(recovered.completed,1);assert.equal(recovered.calls,1);assert.equal(children.size,0)
+   const recoveredAttestation=await workerAttestation(recoverDb,binding.value)
+   context.supervisorPaused=false;const recovered=await workerProcess({artifact:retained,dbUrl:restoredWorker.href,physicalBinding:binding.value,attestation:recoveredAttestation}).result;context.supervisorPaused=true;assert.equal(recovered.completed,1);assert.equal(recovered.calls,1);assert.equal(children.size,0)
    const done=await recoverDb.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.equal(done.status,'done');assert.equal(done.encryptedPayload,'')
    owner=newClient(ownerUrl.href);const original=await owner.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.equal(original.status,'pending');assert.equal(original.encryptedPayload,before.encryptedPayload)
    report.recoveryPhysicalTargetDifferent=true;report.originalQueueNotReplayedOrMutatedByRecovery=true;report.queueRecovery='actual PostgreSQL public no-owner/no-ACL backup and restore, separate transactional ACL fixture and fresh post-profile/target proof';report.oldPlanReusedForRecovery=false;report.keyRecovery='new artificial DPAPI CurrentUser key backup read in fresh child';report.productionCrossMachineKeyRecovery='NOT_TESTED'
