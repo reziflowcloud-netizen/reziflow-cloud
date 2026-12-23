@@ -16,7 +16,7 @@ $root=Assert-ChildPath $base (Join-Path $base $id)
 $marker=Join-Path $root 'transition-test-owned.txt';[IO.File]::WriteAllText($marker,$id);Set-PrivateAcl $marker
 foreach($name in @('owner','runner-private','backups','cutover')){[void][IO.Directory]::CreateDirectory((Join-Path $root $name));Set-PrivateAcl (Join-Path $root $name)}
 $ownerConfig=[pscustomobject]@{targetKind='synthetic';environmentFile=(Join-Path $root 'owner.env');expectedHost='127.0.0.1';expectedApplicationHost='127.0.0.1';privateDirectory=(Join-Path $root 'owner');backupDirectory=(Join-Path $root 'backups');postgresBin=$PostgresBin;nodeBin=(Split-Path (Get-Command node.exe).Source);applicationRole='transition_runtime_qa'}
-$config=$null;$source=$null;$completed=$false;$clean=$false;$version='';$passed=0;$checks=[Collections.Generic.List[object]]::new()
+$config=$null;$source=$null;$completed=$false;$clean=$false;$version='';$passed=0;$checks=[Collections.Generic.List[object]]::new();$cutoverResults=[Collections.Generic.List[object]]::new()
 $runtimeName='transition_runtime_qa';$readerName='transition_reader_qa';$workerName='transition_worker_qa'
 $pending='20261215000100_document_cleanup_outbox'
 $fixture=Join-Path $PSScriptRoot 'split-role-v2'
@@ -82,7 +82,20 @@ function Invoke-Cutover([string]$Stage) {
   $vars=@{TRANSITION_QA_CUTOVER='owned-local-synthetic-only';TRANSITION_QA_STAGE=$Stage;TRANSITION_QA_OWNER_URL=$source.Uri.AbsoluteUri;TRANSITION_QA_RUNTIME_URL=$runtimeUri.AbsoluteUri;TRANSITION_QA_WORKER_URL=$workerUri.AbsoluteUri;TRANSITION_QA_PRIVATE_ROOT=(Join-Path $root 'cutover');TRANSITION_QA_RECEIPT_PATH=(Join-Path $root ('cutover/'+$Stage+'.json'));TRANSITION_QA_TARGET_BINDING=$binding;TRANSITION_QA_OWNED_DATA_DIRECTORY=$source.Cluster;TRANSITION_QA_POSTGRES_BIN=$PostgresBin;TRANSITION_QA_DEPENDENCY_ROOT=$CutoverDependencyRoot}
   foreach($k in $vars.Keys){$info.Environment[$k]=$vars[$k]}
   $info.ArgumentList.Add([IO.Path]::GetFullPath($CutoverScript));$p=[Diagnostics.Process]::Start($info)
-  try{$o=$p.StandardOutput.ReadToEndAsync();$e=$p.StandardError.ReadToEndAsync();if(-not $p.WaitForExit(240000)){$p.Kill($true);throw 'CUTOVER_CALLBACK_TIMEOUT'};$stdout=$o.GetAwaiter().GetResult();$stderr=$e.GetAwaiter().GetResult();if($p.ExitCode -ne 0){[IO.File]::WriteAllText((Join-Path $root 'unexpected-cutover.txt'),$stdout+$stderr);throw 'CUTOVER_CALLBACK_REFUSED'};Write-Output $stdout}
+  try{
+    $o=$p.StandardOutput.ReadToEndAsync();$e=$p.StandardError.ReadToEndAsync();if(-not $p.WaitForExit(240000)){$p.Kill($true);throw 'CUTOVER_CALLBACK_TIMEOUT'}
+    $stdout=$o.GetAwaiter().GetResult();$stderr=$e.GetAwaiter().GetResult()
+    $receipt=Join-Path $root ('cutover/'+$Stage+'.json')
+    if(Test-Path -LiteralPath $receipt -PathType Leaf){
+      Assert-NotReparsePoint $receipt;Assert-PrivateAcl $receipt
+      $r=Get-Content -LiteralPath $receipt -Raw|ConvertFrom-Json
+      if($r.event -cne 'ISSUE57_STAGED_CUTOVER_RESULTS' -or $r.stage -cne $Stage){throw 'CUTOVER_RECEIPT_INVALID'}
+      $cutoverResults.Add($r)
+    }
+    if($p.ExitCode -ne 0){[IO.File]::WriteAllText((Join-Path $root 'unexpected-cutover.txt'),$stdout+$stderr);throw 'CUTOVER_CALLBACK_REFUSED'}
+    if(-not $r -or $r.status -cne 'PASS'){throw 'CUTOVER_RECEIPT_PASS_REQUIRED'}
+    Write-Output $stdout
+  }
   finally{$p.Dispose();$vars.Clear()}
 }
 try {
@@ -211,11 +224,12 @@ try {
   $hiddenPassword=[Guid]::NewGuid().ToString('N')
   Sql ("CREATE ROLE filtered_zero_qa LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '"+$hiddenPassword+"'; GRANT SELECT ON public."+'"DocumentCleanupJob"'+" TO filtered_zero_qa;")
   $hidden=[UriBuilder]::new($source.Uri);$hidden.UserName='filtered_zero_qa';$hidden.Password=$hiddenPassword
+  Sql 'ALTER TABLE public."DocumentCleanupJob" OWNER TO filtered_zero_qa;'
   $zero=Invoke-ReadOnlyQuery $config $hidden.Uri 'SELECT count(*) FROM public."DocumentCleanupJob"' 'FILTERED_ZERO_FIXTURE_FAILED'
   $blocked=$false
   try{Assert-OutboxEmptyDenyAll $config $hidden.Uri}catch{if($_.Exception.Message -cne 'LMR:OUTBOX_BOUNDARY_NOT_EMPTY_DENY_ALL'){throw};$blocked=$true}
   Check ($zero -ceq '0' -and $blocked) 'RLS-filtered zero cannot prove an empty deny-all table'
-  Sql 'REVOKE SELECT ON public."DocumentCleanupJob" FROM filtered_zero_qa;DROP ROLE filtered_zero_qa;'
+  Sql 'ALTER TABLE public."DocumentCleanupJob" OWNER TO restore_admin;REVOKE SELECT ON public."DocumentCleanupJob" FROM filtered_zero_qa;DROP ROLE filtered_zero_qa;'
   $cleanup=[IO.File]::ReadAllText((Join-Path $repo 'scripts/security/cleanup-role-profile.sql')).Replace(':"runtime_role"','"'+$runtimeName+'"').Replace(':"worker_role"','"'+$workerName+'"').Replace(":'runtime_role'","'"+$runtimeName+"'").Replace(":'worker_role'","'"+$workerName+"'")
   Sql ('BEGIN;'+$cleanup+'COMMIT;')
   $config=$postConfig;$configPath=Join-Path $root 'post-runner.json';Save-Config
@@ -237,5 +251,5 @@ try {
   Remove-Item -LiteralPath $root -Recurse -Force
   if(Test-Path -LiteralPath $root){throw 'TRANSITION_CLEANUP_FAILED'};$clean=$true
   Write-Output 'PENDING_OUTBOX_TRANSITION_CLEANUP_VERIFIED'
-  if($ReceiptPath){$result=[ordered]@{event='PENDING_OUTBOX_TRANSITION_LOCAL';status=if($completed){'PASS'}else{'REFUSED'};postgres=$version;checks=@($checks);passed=$passed;source55='672f3cb2301c27ab1a4963cf912dd6378a14a4a0';pendingMigration=$pending;candidate=$head;ownedClusterStopped=$clean;productionConnections=0;installedRunnerChanged=$false;servingProfileInstalledSeparately=$completed};[IO.File]::WriteAllText($ReceiptPath,($result|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))}
+  if($ReceiptPath){$result=[ordered]@{event='PENDING_OUTBOX_TRANSITION_LOCAL';status=if($completed){'PASS'}else{'REFUSED'};postgres=$version;checks=@($checks);passed=$passed;source55='672f3cb2301c27ab1a4963cf912dd6378a14a4a0';pendingMigration=$pending;candidate=$head;ownedClusterStopped=$clean;productionConnections=0;installedRunnerChanged=$false;servingProfileInstalledSeparately=$completed;cutover=@($cutoverResults)};[IO.File]::WriteAllText($ReceiptPath,($result|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))}
 }
