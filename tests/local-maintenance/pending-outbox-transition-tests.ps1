@@ -123,6 +123,7 @@ try {
   Sql ([IO.File]::ReadAllText((Join-Path $fixture 'crm-runtime-rls-profile.sql')).Replace(":'runtime_role'","'"+$runtimeName+"'"))
   $readerSql=[IO.File]::ReadAllText((Join-Path $fixture 'mcp-crm-reader-reviewed.sql')).Replace(':"reader_role"','"'+$readerName+'"').Replace(":'reader_role'","'"+$readerName+"'")
   Sql $readerSql
+  Sql ([IO.File]::ReadAllText((Join-Path $repo 'tests/fixtures/analytics-reader-policy-reviewed.sql')).Replace(":'reader_role'","'"+$readerName+"'"))
   $runtimeBuilder=[UriBuilder]::new($source.Uri);$runtimeBuilder.UserName=$runtimeName;$runtimeBuilder.Password=$passwords[$runtimeName];$runtimeUri=$runtimeBuilder.Uri
   $workerBuilder=[UriBuilder]::new($source.Uri);$workerBuilder.UserName=$workerName;$workerBuilder.Password=$passwords[$workerName];$workerUri=$workerBuilder.Uri
   $config=[pscustomobject]@{targetKind='synthetic';environmentFile=(Join-Path $root 'runner.env');expectedHost='127.0.0.1';expectedApplicationHost='127.0.0.1';privateDirectory=(Join-Path $root 'runner-private');backupDirectory=(Join-Path $root 'backups');postgresBin=$PostgresBin;nodeBin=$ownerConfig.nodeBin;applicationRole=$runtimeName;splitRolePolicyProfile=[pscustomobject]@{version=2;stage='runtime-reader';runtimeRole=$runtimeName;readerRole=$readerName;workerRole=$workerName};disposableRehearsal=[pscustomobject]@{version=1;root=$source.Root;runId=$source.RunId}}
@@ -193,9 +194,11 @@ try {
   Check (Test-Path -LiteralPath (Join-Path (Get-PlanDirectory $config) ($plan.runId+'.attempted'))) 'Runner alone wrote attempted marker during actual Apply'
   [void](Run-Runner 'RehearseApply' $phrase 'PLAN_ALREADY_ATTEMPTED' $script:planPath);Check $true 'same genuine plan cannot replay'
   [void](Run-Runner 'NoMigration' '' 'SPLIT_ROLE_V2_POLICY_UNPROVEN');Check $true 'stale runtime-reader serving profile refuses new table'
-  $config.splitRolePolicyProfile.stage='split-outbox';Save-Config
-  [void](Run-Runner 'NoMigration' '' 'SPLIT_ROLE_V2_POLICY_UNPROVEN');Check $true 'post profile refuses missing policies and rights'
-  $config.splitRolePolicyProfile.stage='runtime-reader';Save-Config
+  $preConfigPath=$configPath;$preConfig=($config|ConvertTo-Json -Depth 15)
+  $postConfig=$preConfig|ConvertFrom-Json;$postConfig.splitRolePolicyProfile.stage='split-outbox'
+  $configPath=Join-Path $root 'post-runner.json';Save-Config $postConfig
+  [void](Run-Runner 'NoMigration' '' 'SPLIT_ROLE_V2_POLICY_UNPROVEN');Check $true 'fresh post profile refuses missing policies and rights'
+  $configPath=$preConfigPath
   $b=Get-ExactOutboxMigrationBoundary $config $source.Uri $repo $true
   Check (-not $b.servingReady) 'table-present/no-grants boundary is explicit non-serving state'
   Sql 'CREATE ROLE wrong_outbox_owner_qa NOLOGIN;ALTER TABLE public."DocumentCleanupJob" OWNER TO wrong_outbox_owner_qa;'
@@ -213,7 +216,7 @@ try {
   Sql 'REVOKE SELECT ON public."DocumentCleanupJob" FROM filtered_zero_qa;DROP ROLE filtered_zero_qa;'
   $cleanup=[IO.File]::ReadAllText((Join-Path $repo 'scripts/security/cleanup-role-profile.sql')).Replace(':"runtime_role"','"'+$runtimeName+'"').Replace(':"worker_role"','"'+$workerName+'"').Replace(":'runtime_role'","'"+$runtimeName+"'").Replace(":'worker_role'","'"+$workerName+"'")
   Sql ('BEGIN;'+$cleanup+'COMMIT;')
-  $config.splitRolePolicyProfile.stage='split-outbox';Save-Config
+  $config=$postConfig;$configPath=Join-Path $root 'post-runner.json';Save-Config
   [void](Run-Runner 'NoMigration');Check $true 'separate transactional policy installation plus fresh actual post-profile validation passes'
   $caps=Get-SplitRoleCapabilityDigest $config $source.Uri;$structure=Get-StructureFingerprint $config $source.Uri
   try{Sql ('BEGIN;GRANT SELECT ON public."Lead" TO '+$workerName+';'+$cleanup+'COMMIT;');throw 'CONFLICT_WAS_ALLOWED'}

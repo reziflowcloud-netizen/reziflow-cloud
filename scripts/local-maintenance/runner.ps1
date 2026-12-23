@@ -30,8 +30,8 @@ function Assert-OutsideGit([string]$Repo, [string]$Path) {
 }
 
 function Get-Config([string]$Repo) {
-  $ownedRequested = $Mode -ceq 'RehearseApply'
-  if ($Mode -ceq 'RehearseApply') {
+  $ownedRequested = $Mode -eq 'RehearseApply'
+  if ($Mode -eq 'RehearseApply') {
     if (-not $Synthetic) { Stop-Maintenance 'OWNED_REHEARSAL_SYNTHETIC_REQUIRED' }
     [void](Assert-OwnedRehearsalConfigScope $ConfigPath)
   }
@@ -404,13 +404,13 @@ function Invoke-Preflight([string]$Repo) {
 function Assert-ApplyExecutionContext([string]$Repo,[object]$config,[object]$plan,[Uri]$uri,
     [ValidateSet('production','owned_disposable')][string]$Kind) {
   if ($Kind -ceq 'production') {
-    if ($Mode -cne 'Apply' -or $Synthetic -or $config.targetKind -cne 'production' -or $plan.synthetic) {
+    if ($Mode -ne 'Apply' -or $Synthetic -or $config.targetKind -cne 'production' -or $plan.synthetic) {
       Stop-Maintenance 'PRODUCTION_EXECUTION_CONTEXT_REQUIRED'
     }
     Assert-DirectApplyConnection $config $plan
     [void](Get-PrivateDatabaseUri $config 'DIRECT_URL' $false)
   } else {
-    if ($Mode -cne 'RehearseApply' -or -not $Synthetic -or $config.targetKind -cne 'synthetic' -or
+    if ($Mode -ne 'RehearseApply' -or -not $Synthetic -or $config.targetKind -cne 'synthetic' -or
         -not $plan.synthetic -or -not $plan.PSObject.Properties['executionKind'] -or $plan.executionKind -cne 'owned_disposable') {
       Stop-Maintenance 'OWNED_EXECUTION_CONTEXT_REQUIRED'
     }
