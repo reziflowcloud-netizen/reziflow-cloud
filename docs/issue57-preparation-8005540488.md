@@ -1,5 +1,10 @@
 # Issue57 — completed preparation and remaining release decisions
 
+> Historical#74 preparation result. The subsequent owner-approved combined batch,
+> off-machine copy verification and current remaining decisions are in the
+> [8007081222 packet](issue57-preparation-8007081222.md). Original receipts/results
+> below retain their original scope; no live approval is added.
+
 Authority: [coordinator8005540488](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8005540488), explicitly approved by the owner. **Preparation completed within scope; live cutover remains NO-GO.** No automatic progression to a database or application window. This updates the historical [#73 decision](issue57-decision-8000262052.md), retaining its phase/least-privilege/recovery contracts.
 
 ## Decision at a glance

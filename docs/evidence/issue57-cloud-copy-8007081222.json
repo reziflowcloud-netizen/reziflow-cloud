@@ -1,0 +1,23 @@
+{
+  "task": "8007081222",
+  "event": "CLEANUP_OFF_MACHINE_ENCRYPTED_COPY_VERIFIED",
+  "status": "PASS",
+  "singleExistingArchiveUploaded": true,
+  "sourceReceiptAndOwnerAclVerified": true,
+  "currentCopyDigestSealedAndReadback": true,
+  "historicalArchiveDigestIn74Receipt": false,
+  "folderAndFileOwnerOnlyRestricted": true,
+  "inheritedOrLinkAdditionalRecipients": 0,
+  "cloudPermissionsChanged": false,
+  "downloadDigestAndLengthMatch": true,
+  "downloadedCopyInSeparateProtectedDirectory": true,
+  "ownedBrowserDownloadRemoved": true,
+  "originalArchiveAndRemotePreserved": true,
+  "original74ReceiptUnchanged": true,
+  "newKeyGenerated": false,
+  "keyOrPassphraseRead": false,
+  "otherUploads": 0,
+  "secondHostRestore": "NOT_AUTHORIZED_NOT_DONE",
+  "productionChanges": 0,
+  "mcpOff": true
+}
