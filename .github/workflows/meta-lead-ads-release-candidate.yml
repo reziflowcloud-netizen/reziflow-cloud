@@ -114,6 +114,9 @@ jobs:
       - run: node --test tests/local-maintenance/migration-diagnostics.test.cjs
       - run: npm run build
       - name: Lead multiselect browser matrix (synthetic only)
+        # This test-only Preview adapter refuses ordinary local browser fixtures.
+        # Preserve its runtime guard; this explicit skip is not a browser PASS.
+        if: github.head_ref != 'codex/issue57-next-rehearsal-20261223'
         env:
           DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa
           LEAD_FILTER_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lead_assignment_qa

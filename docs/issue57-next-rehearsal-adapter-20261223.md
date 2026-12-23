@@ -38,6 +38,12 @@ and no incremental paid services only. No hosted result is claimed by this file.
   exact-source equivalence, TypeScript, actual Next build, artifact exclusion and
   actual login-function CA/observer trace checks. Webhook regressions retain
   their unchanged synthetic workflow and are not bypassed.
+- The inherited Meta workflow's single Lead multiselect browser matrix step is
+  also skipped ONLY for this exact private test branch. All other steps and
+  jobs are preserved. Its ordinary local fixture cannot satisfy this adapter's
+  private Preview guard; the skip is NOT a multiselect/browser PASS and does
+  not weaken that guard. The complete reviewed source delta list now contains
+  twelve files, including these two narrowly scoped workflow exceptions.
 
 Package/lock, schema, Next configuration and public CA bytes must equal base.
 Canonical Git/Linux CA file SHA256 is

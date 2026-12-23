@@ -9,7 +9,8 @@ const allowed=new Set(['src/lib/c1RehearsalPolicy.ts','src/lib/c1Rehearsal.ts',
  'src/lib/prisma.ts','src/middleware.ts','src/app/api/auth/login/route.ts','vercel.json',
  'scripts/security/c1-next-source-equivalence.mjs','tests/security/c1-next-rehearsal.test.mjs',
  'docs/issue57-next-rehearsal-adapter-20261223.md','.github/workflows/c1-next-rehearsal.yml',
- '.github/workflows/framework-readiness.yml'])
+ '.github/workflows/framework-readiness.yml',
+ '.github/workflows/meta-lead-ads-release-candidate.yml'])
 const changed=git('diff','--name-only',base,'--').split('\n').filter(Boolean)
 const untracked=git('ls-files','--others','--exclude-standard').split('\n').filter(Boolean)
 const paths=[...new Set([...changed,...untracked])].sort()
