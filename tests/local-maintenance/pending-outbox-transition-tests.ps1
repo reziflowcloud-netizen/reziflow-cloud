@@ -54,11 +54,11 @@ function Run-Runner([string]$Action,[string]$InputText='',[string]$ExpectedCode=
     if($ExpectedCode) {
       if($p.ExitCode -eq 0 -or ($text+$errorText) -notmatch ('LOCAL MAINTENANCE BLOCKED: '+[regex]::Escape($ExpectedCode)+'(\r?\n|$)')) {
         [IO.File]::WriteAllText((Join-Path $root 'unexpected-runner-output.txt'),$text+$errorText)
-        $m=[regex]::Match($text+$errorText,'LOCAL MAINTENANCE BLOCKED: ([A-Z0-9_]+)');throw ('TRANSITION_EXPECTED_REFUSAL:'+ $ExpectedCode+':actual='+$m.Groups[1].Value)
+        $m=[regex]::Match($text+$errorText,'LOCAL MAINTENANCE BLOCKED: ([A-Z0-9_]+)');throw ('TRANSITION_EXPECTED_REFUSAL:'+ $ExpectedCode+':actual='+$m.Groups[1].Value+':'+([regex]::Match($errorText,'SYNTHETIC DIAGNOSTIC: ([^\r\n]+)').Groups[1].Value)+':'+([regex]::Match($errorText,'SYNTHETIC STACK: ([^\r\n]+)').Groups[1].Value))
       }
     } elseif($p.ExitCode -ne 0) {
       [IO.File]::WriteAllText((Join-Path $root 'unexpected-runner-output.txt'),$text+$errorText)
-      $m=[regex]::Match($text+$errorText,'LOCAL MAINTENANCE BLOCKED: ([A-Z0-9_]+)');throw ('TRANSITION_RUNNER_FAILED:'+ $m.Groups[1].Value)
+      $m=[regex]::Match($text+$errorText,'LOCAL MAINTENANCE BLOCKED: ([A-Z0-9_]+)');throw ('TRANSITION_RUNNER_FAILED:'+ $m.Groups[1].Value+':'+([regex]::Match($errorText,'SYNTHETIC DIAGNOSTIC: ([^\r\n]+)').Groups[1].Value)+':'+([regex]::Match($errorText,'SYNTHETIC STACK: ([^\r\n]+)').Groups[1].Value))
     }
     return [pscustomobject]@{code=$p.ExitCode;text=$text}
   }finally{$p.Dispose()}

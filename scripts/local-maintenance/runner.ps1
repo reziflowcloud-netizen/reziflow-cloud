@@ -30,16 +30,17 @@ function Assert-OutsideGit([string]$Repo, [string]$Path) {
 }
 
 function Get-Config([string]$Repo) {
+  $ownedRequested = $Mode -ceq 'RehearseApply'
   if ($Mode -ceq 'RehearseApply') {
     if (-not $Synthetic) { Stop-Maintenance 'OWNED_REHEARSAL_SYNTHETIC_REQUIRED' }
     [void](Assert-OwnedRehearsalConfigScope $ConfigPath)
   }
   if ($Synthetic -and (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
     try { $declared = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json } catch { Stop-Maintenance 'CONFIG_INVALID_JSON' }
-    if ($declared.PSObject.Properties['disposableRehearsal']) { [void](Assert-OwnedRehearsalConfigScope $ConfigPath) }
+    if ($declared.PSObject.Properties['disposableRehearsal']) { $ownedRequested=$true; [void](Assert-OwnedRehearsalConfigScope $ConfigPath) }
   }
   $config = Read-MaintenanceConfig $ConfigPath ([bool]$Synthetic)
-  if ($config.PSObject.Properties['disposableRehearsal']) { [void](Assert-OwnedRehearsalConfigObject $config $ConfigPath) }
+  if ($ownedRequested -or $config.PSObject.Properties['disposableRehearsal']) { [void](Assert-OwnedRehearsalConfigObject $config $ConfigPath) }
   $selectedMode = if ($ConnectionMode -eq 'SupabaseSessionPooler') {
     'supabase_shared_session_ipv4'
   } else { 'direct' }
@@ -424,6 +425,7 @@ function Assert-ApplyExecutionContext([string]$Repo,[object]$config,[object]$pla
   if (@($plan.pending).Count -eq 1 -and $plan.pending[0] -ceq '20261215000100_document_cleanup_outbox') {
     Assert-ExactOutboxTransitionSource $Repo|Out-Null
     Assert-OutboxCreationDefaults $config $uri|Out-Null
+    if (-not $plan.PSObject.Properties['outboxSchemaBoundary']) { Stop-Maintenance 'OUTBOX_SEALED_BOUNDARY_REQUIRED' }
     $b=$plan.outboxSchemaBoundary
     if (-not $b -or $b.version -ne 1 -or $b.kind -cne 'exact66_empty_unprovisioned' -or
         $b.servingReady -isnot [bool] -or $b.servingReady -or
