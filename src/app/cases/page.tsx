@@ -7,7 +7,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useLanguage } from '@/context/LanguageContext'
-import { caseStatusLabel, isActiveCaseStatus, isArchiveCaseStatus } from '@/lib/caseI18n'
+import { caseStatusResolver, caseStatusLabel, isActiveCaseStatus, isArchiveCaseStatus } from '@/lib/caseI18n'
 import TutorialVideoButton from '@/components/TutorialVideoButton'
 import BulkActionsBar, { type BulkActionPayload } from '@/components/BulkActionsBar'
 import { makeBulkSnapshot, type BulkSnapshot } from '@/lib/bulkSnapshot'
@@ -39,6 +39,7 @@ export default function CasesPage() {
   const locale = LOCALES[lang] || 'ru-RU'
   const [cases, setCases] = useState<any[]>([])
   const [statuses, setStatuses] = useState<any[]>([])
+  const resolveStatus = useMemo(() => caseStatusResolver(statuses), [statuses])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<CaseSortKey>('date')
@@ -179,7 +180,7 @@ export default function CasesPage() {
   }
 
   const filtered = cases
-    .filter(c => matchesCaseList(c, { activeFilter, search }))
+    .filter(c => matchesCaseList(c, { activeFilter, search }, resolveStatus))
     .sort((a, b) => {
       if (sortKey === 'filingDate') return compareFilingDates(a.filingDate, b.filingDate, sortDir)
       let va: any, vb: any
@@ -306,14 +307,14 @@ export default function CasesPage() {
   const canDeleteCases = currentUser?.role === 'admin' || currentUser?.role === 'owner'
   const statusCounts = Object.fromEntries(statuses.map(status => [
     status.name,
-    cases.filter(item => caseMatchesStatus(item.status, status.name)).length,
+    cases.filter(item => caseMatchesStatus(item.status, status.name, resolveStatus)).length,
   ]))
 
   // Заголовок активного фильтра
   const filterTitle = activeFilter === 'active' ? `${t('active_cases_title')} (${activeCasesCount})`
     : activeFilter === 'no_pay' ? `${t('contracts_without_payment_title')} (${noPayCount})`
     : activeFilter === ALL_FILTER || activeFilter === 'Все' ? `${t('all_cases_title')} (${cases.length})`
-    : `${activeFilter} (${cases.filter(c => caseMatchesStatus(c.status, activeFilter)).length})`
+    : `${caseStatusLabel(lang, activeFilter)} (${cases.filter(c => caseMatchesStatus(c.status, activeFilter, resolveStatus)).length})`
 
   return (
     <div className="fade-in cases-page" onClick={() => setStatusPopup(null)}>
@@ -391,7 +392,7 @@ export default function CasesPage() {
           </button>
           {/* Статусы */}
           {statuses.map(s => {
-            const count = cases.filter(c => caseMatchesStatus(c.status, s.name)).length
+            const count = statusCounts[s.name]
             const isActive = activeFilter === s.name
             const sc = getCaseStatusStyle(s.name)
             return (

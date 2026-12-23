@@ -4,7 +4,7 @@ import NotificationBell from '@/components/NotificationBell'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useLanguage } from '@/context/LanguageContext'
-import { caseStatusLabel } from '@/lib/caseI18n'
+import { caseStatusLabel, caseStatusResolver } from '@/lib/caseI18n'
 
 function ClientCombobox({
   clients,
@@ -114,7 +114,12 @@ export default function NewCasePage() {
 
   useEffect(() => {
     fetch('/api/clients').then(r => r.json()).then(d => setClients(Array.isArray(d) ? d : []))
-    fetch('/api/statuses').then(r => r.json()).then(d => setStatuses(Array.isArray(d) ? d : []))
+    fetch('/api/statuses').then(r => r.json()).then(d => {
+      if (!Array.isArray(d)) return
+      setStatuses(d)
+      const resolve = caseStatusResolver(d)
+      setForm(prev => ({ ...prev, status: resolve(prev.status) }))
+    })
     fetch('/api/services').then(r => r.json()).then(d => setServices(Array.isArray(d) ? d.filter((s: any) => s.active) : []))
     fetch('/api/case-options').then(r => r.json()).then(d => setCaseOptions(Array.isArray(d) ? d : []))
   }, [])

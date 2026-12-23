@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/case-status-filter-20261223": false,
       "codex/shared-demo-guard-20261222": false,
       "codex/crm-performance-rc-20261221": false,
       "codex/isolated-response-timing-20261221": false,

@@ -1,5 +1,12 @@
 # LegalHub CRM Handoff
 
+## Case status filter candidate — 2026-12-23
+
+Existing case rows may store a default translation absent from the tenant's
+status catalog. Resolve only unambiguous built-in aliases for list counts,
+filters, bulk validation and the new-case form. No data rewrite or migration.
+See CASE_STATUS_PASS in framework browser CI. Release requires owner approval.
+
 ## Issue57 actual Next hosted candidate PASS; Production unchanged — 2026-12-23
 
 Owner reset resolved new synthetic credential synchronization after the desktop
