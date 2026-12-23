@@ -1,6 +1,8 @@
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'session-pooler.ps1')
 . (Join-Path $PSScriptRoot 'structure-proof.ps1')
+. (Join-Path $PSScriptRoot 'analytics-reader-policy-contract.ps1')
+. (Join-Path $PSScriptRoot 'split-role-policy-contract.ps1')
 . (Join-Path $PSScriptRoot 'lock-safety.ps1')
 
 function Stop-Maintenance([string]$Code) {
@@ -838,6 +840,10 @@ function Get-ApplicationRoleState([object]$Config, [Uri]$ApplicationUri,
       $state.clusterIdentity -ne $DirectSnapshot.clusterIdentity -or
       $state.role -ne $Config.applicationRole) {
     Stop-Maintenance 'APPLICATION_ROLE_TARGET_MISMATCH'
+  }
+  if ($Config.PSObject.Properties['splitRolePolicyProfile'] -and $Config.splitRolePolicyProfile) {
+    if ($Config.applicationRole -cne $Config.splitRolePolicyProfile.runtimeRole) { Stop-Maintenance 'SPLIT_ROLE_V2_APPLICATION_ROLE_MISMATCH' }
+    $state | Add-Member -NotePropertyName splitRoleDigest -NotePropertyValue (Get-SplitRoleCapabilityDigest $Config $ApplicationUri)
   }
   return $state
 }

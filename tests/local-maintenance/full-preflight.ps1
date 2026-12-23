@@ -1,7 +1,7 @@
 param(
   [switch]$InjectPartialStartStopFailure,
   [string]$InjectedTestId,
-  [string]$PendingMigration = '20261027120000_meta_lead_ads_multitenant',
+  [string]$PendingMigration = '20261210090000_case_comment_revisions',
   [string]$PostgresBin = 'C:\Program Files\PostgreSQL\18\bin'
 )
 if ($PSVersionTable.PSVersion.Major -lt 7) {
@@ -14,6 +14,7 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 . (Join-Path $repo 'scripts/local-maintenance/sql-audit.ps1')
 . (Join-Path $repo 'scripts/local-maintenance/plan.ps1')
 . (Join-Path $PSScriptRoot 'report-functions.ps1')
+. (Join-Path $PSScriptRoot 'frozen-source-fixture.ps1')
 
 $pending = $PendingMigration
 $pgBin = $PostgresBin
@@ -65,6 +66,12 @@ try {
   [IO.File]::WriteAllText($configFile, ($config | ConvertTo-Json),
     [Text.UTF8Encoding]::new($false))
   Set-PrivateAcl $configFile
+
+  # This is the ordinary current-code regression on an explicitly frozen source,
+  # not a full pending #66 outbox transition or Production preflight.
+  $ordinary=New-OrdinaryReleased62Fixture $repo $root
+  $repo=$ordinary.Repo
+  Write-Output "PASS owned current-Runner mirror; frozenSchema=$($ordinary.SchemaSource); migrations=$($ordinary.MigrationCount); currentRunner=$($ordinary.RuntimeSource)"
 
   $fixture = Join-Path $root 'fixture'
   [void](New-Item -ItemType Directory -Path $fixture)
@@ -182,7 +189,7 @@ datasource db {
   $sequenceState = [pscustomobject]@{
     audits = @([pscustomobject]@{
         # Exercise the sequence ACL revalidation against the known sequence
-        # migration; the current pending Lead Ads migration creates no sequence.
+        # migration; the frozen pending comment revision migration creates no sequence.
         audit = Test-MigrationSql (Join-Path $repo 'prisma/migrations/20261024160000_meta_message_reads/migration.sql')
       })
     snapshot = [pscustomobject]@{ role = 'restore_admin' }
@@ -343,10 +350,18 @@ Mark-PlanAttempted $config $plan
         if (($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
           Stop-Maintenance 'TEST_REPARSE_DESCENDANT_FORBIDDEN'
         }
+        # Git objects in this newly owned fixture can be read-only on Windows.
+        # Clear only their attribute after path/marker/reparse validation above.
+        if (($attributes -band [IO.FileAttributes]::ReadOnly) -ne 0) {
+          [IO.File]::SetAttributes($entry,
+            $attributes -band (-bnot [IO.FileAttributes]::ReadOnly))
+        }
         if (($attributes -band [IO.FileAttributes]::Directory) -ne 0) { $stack.Push($entry) }
       }
     }
     [IO.Directory]::Delete($safeRoot, $true)
+    if(Test-Path -LiteralPath $safeRoot){Stop-Maintenance 'TEST_CLEANUP_FAILED'}
+    Write-Output 'FULL_WINDOWS_PREFLIGHT_SYNTHETIC_CLEANUP_VERIFIED'
   } catch {
     Write-Output "SYNTHETIC CLEANUP FAIL; retained local path: $root"
     throw
