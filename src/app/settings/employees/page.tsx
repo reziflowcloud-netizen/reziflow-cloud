@@ -63,7 +63,7 @@ const employeeText = {
 export default function EmployeesSettingsPage() {
   const { lang, t } = useLanguage()
   const text = employeeText[lang] || employeeText.ru
-  const searchParams = useSearchParams()
+  const searchParams = (useSearchParams() ?? new URLSearchParams())
   const returnTo = searchParams.get('returnTo') || '/settings'
   const [employees, setEmployees] = useState<Employee[]>([])
   const [users, setUsers] = useState<CrmUser[]>([])

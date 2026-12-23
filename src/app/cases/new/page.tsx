@@ -90,7 +90,7 @@ function ClientCombobox({
 
 export default function NewCasePage() {
   const router = useRouter()
-  const searchParams = useSearchParams()
+  const searchParams = (useSearchParams() ?? new URLSearchParams())
   const { t, lang } = useLanguage()
   const [clients, setClients] = useState<any[]>([])
   const [statuses, setStatuses] = useState<any[]>([])

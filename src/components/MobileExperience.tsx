@@ -8,7 +8,7 @@ import { isScreenStale, refreshScreen, registerScreenRefresh, supportsScreenRefr
 export function requestScreenRefresh() { window.dispatchEvent(new Event('legalhub:refresh')) }
 
 export default function MobileExperience() {
-  const pathname = usePathname()
+  const pathname = (usePathname() ?? '/')
   const router = useRouter()
   const { lang } = useLanguage()
   const copy = appExperienceText[lang]
