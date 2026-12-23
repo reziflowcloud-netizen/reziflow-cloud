@@ -1,5 +1,26 @@
 # Project State
 
+## Issue57 C1 decision evidence - 2026-12-23
+
+Coordinator7984636065: completed driver4/4/installation/H1 accepted and not
+repeated. [Single C1 decision/recovery packet](docs/issue57-client-release-recovery-20261222.md)
+now records the sealed LOCAL actor as ADMINISTRATIVE, not least privilege:
+createRole/createDb/replication/bypassRls true, superuser false; matches prior
+LOCAL identity, deployed Vercel actor unknown. No blind credential substitution.
+[Role review](docs/evidence/issue57-c1-role-review-20261223.json) uses existing
+sealed results only, no DB query. [Operator reconciliation](docs/issue57-residual-client-closure-20261222.md)
+covers schedules/startup/launchers/pgAdmin safe metadata and dated HTTPS job
+records; two old connections remain unattributed, no repeated owner questions.
+[Actual Next rehearsal preparation](docs/issue57-next-rehearsal-20261223.md):
+Draft61 test-only272be77 on released#56, NEVER MERGE; private bounded actual app
+client observer, no public diagnostics. Separate Free synthetic organization $0,
+new project form prepared but not created; mandatory initial credential entry
+pending. Fresh bootstrap password DPAPI-sealed; no Production secret borrowed.
+No Preview deployed, endpoint lifetime not started, no hosted PASS claimed.
+CA canonical Linux LF70072358 differs from Windows CRLF1dcaafbf with identical
+DER; no rotation. Production/main remains e1d5406; no env/SSL/roles/grants/
+schedule/migration/deployment/PREFLIGHT/APPLY/MCP change. Stripe0.
+
 ## Issue57 authenticated installed drivers - 2026-12-22
 
 Coordinator7970323681 owner personal-use declarations reconciled against existing

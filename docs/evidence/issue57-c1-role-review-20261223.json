@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "event": "C1_EXISTING_SEALED_APP_ROLE_REVIEW",
+  "evidenceObservedUtcMinute": "2026-12-22T22:42Z",
+  "reviewedUtcDate": "2026-12-23",
+  "evidenceSource": "Existing protected installed-driver own-role results; no repeated query",
+  "observationsReconciled": 6,
+  "paths": ["approved-direct", "existing-application-transaction"],
+  "samePriorApprovedLocalIdentity": true,
+  "sameFlagsAcrossObservations": true,
+  "flags": {
+    "superuser": false,
+    "createRole": true,
+    "createDatabase": true,
+    "replication": true,
+    "bypassRls": true,
+    "login": true
+  },
+  "classification": "ADMINISTRATIVE",
+  "leastPrivilege": false,
+  "deployedVercelActorKnown": false,
+  "equalityToDeployedActorEstablished": false,
+  "membershipAdminOptionsCollected": false,
+  "completeOwnershipEnvelopeCollected": false,
+  "automaticReplacementPermitted": false,
+  "replacementInstalled": false,
+  "productionSqlQueries": 0,
+  "credentialsExported": false,
+  "previewUsesThisCredential": false,
+  "rolesOrGrantsChanged": false
+}

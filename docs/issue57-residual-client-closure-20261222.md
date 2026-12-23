@@ -1,5 +1,82 @@
 # Issue57 residual external clients and configuration provenance
 
+## C1 rehearsal continuation: operator metadata reconciliation, 2026-12-23
+
+Coordinator7984636065 reconciled. This section supersedes earlier requests for
+personal-use answers. No personal-use questions, Production SQL/session snapshot,
+password/environment-value read, provider job, schedule mutation or Stripe request was made.
+[Sanitized observation receipt](evidence/issue57-operator-client-reconciliation-20261223.json).
+
+Existing local schedule/startup action metadata was inspected privately at
+08:02-08:04Z. No scheduled task or startup command matched the known CRM/script
+names or common PostgreSQL/Prisma/Supabase/DB-GUI invocation selectors. Six
+Run/RunOnce registry locations were read without error; no known-CRM selector
+matched. Both standard Startup folders were empty. These scoped observations
+do not exclude generic shell wrappers, another Windows account/machine, remote
+schedulers or a tool invoked manually. No raw action, argument, registry value,
+account name or private path is exported.
+
+One CRM desktop shortcut resolves to the selected protected installation's
+launcher folder. All four wrappers reference the selected installed Runner and
+the active protected profile; none reference the old package or contain a
+literal DB URL. They were read, never executed. This corroborates selected
+on-demand operator tooling; it is not an unattended DB connection.
+
+The accepted [notification completion receipt](notifications-production-complete.md)
+records activation of exactly two QStash HTTPS schedules, frequent every15minutes
+and daily06UTC, with the old pilot paused and the temporary setup token removed.
+That dated receipt is reused, not presented as fresh provider liveness. QStash
+receives no DB credential and calls the existing CRM notification HTTPS API.
+The current notification workflow is workflow_dispatch-only fallback/setup,
+not an automatic GitHub cron; current vercel.json has no cron definition.
+The older notification-scheduler-production.json and general-rollout proposal
+describe superseded stages and do not establish another active DB client.
+
+An additional conventional pgAdmin configuration check at08:14Z used SQLite
+mode=ro/query_only, selecting only the server table's host and port columns.
+One persisted server record references a different configured host from BOTH
+approved host metadata fields in the selected protected Runner profile; no
+matching approved-host reference was found. Only expectedHost and
+expectedApplicationHost were used from that profile, not its environment file,
+passwords, URL or identity record. Password/passfile/SSH/key/connection-parameter
+columns, server labels/accounts and query history were not read or exported.
+The parent app inventory observed pgAdmin installed and not running. A saved
+record is not an active connection; different host text does not prove a
+different physical database because aliases/forwarders were not resolved.
+One local PostgreSQL Windows service is running; service metadata alone does
+not identify an external client or establish any connection to the CRM.
+
+| Operator workload | Current classification from available evidence | Limit |
+| --- | --- | --- |
+| CRM application plus QStash/HTTPS notification triggers | Known configured application client and HTTPS-only triggers | Notification provider state comes from the dated accepted transition; app trust belongs to C1 |
+| Selected Maintenance Runner | Installed on-demand client, launcher/profile references corroborated | Not executed in this inventory step; accepted driver evidence reused |
+| GitHub notification fallback/setup | Source-configured manual HTTPS/operator workflow, no automatic schedule | No dispatch, provider job or token read |
+| Previous Runner and failed bootstrap | Retained non-selected recovery/incomplete package | Not declared deleted or incapable of direct manual invocation |
+| H1 and completed synthetic processes | Retired access according to accepted teardown records | No new probe or reactivation |
+| GitHub DB regression jobs | Source-configured isolated synthetic clients | Not Production consumers by the reviewed workflows |
+| Legacy direct DB/QA/admin/backfill/seed scripts | Source-only entry points; current use or retirement unproved | Never executed to discover target; their presence does not establish active connections |
+| Installed pgAdmin | App not running; one persisted server metadata record, different configured host from approved Direct/application hosts | Read-only config metadata only; no active connection or physical different-target claim |
+| Local PostgreSQL Windows service | One installed/running local service | Not an external CRM consumer by service existence alone; no connection made |
+| Other operator-managed apps, remote jobs and direct consoles | Unresolved beyond reviewed local/provider records | Personal-use declaration and one visible Vercel project do not prove global absence |
+| Two previously unclassified connections | Unattributed | No origin inferred from selectors, declarations or today's different observation window |
+
+The smallest additional evidence, if attribution remains required, is a bounded
+read-only review of retained connection-audit metadata for the ORIGINAL snapshot
+window, correlated privately with attributable operator installation/launch
+records. Only timestamp/session continuity, application/transport classification
+and target/actor equality conclusions are needed; no SQL text, business rows,
+raw addresses or identity export. First establish whether such retained records
+exist. If absent, a new idle snapshot cannot retroactively identify the old two
+connections; any prospective observation needs a separate explicit scope/time
+window. This document requests no execution or new access automatically.
+
+Residual risk: an unrecorded client may fail when Enforcement is later enabled,
+even if CRM C1 succeeds. Keep the global inventory limitation explicit in the
+single C1/E1 decision packet; do not silently assign the two sessions to known
+clients or mark global SSL readiness PASS.
+
+## Earlier reconciliation record
+
 Coordinator continuation7969105911 requests the smallest remaining owner-input
 list. This is a read-only reconciliation of existing records; no new DB/session
 snapshot, profile/credential read, connection, installation, environment change

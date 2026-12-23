@@ -1,5 +1,13 @@
 # Issue57 actual installed Prisma and libpq checks
 
+Current C1 review of the already sealed own-role flags found the LOCAL actor
+ADMINISTRATIVE (create-role/create-DB/replication/bypass-RLS true, superuser
+false), matching the prior approved LOCAL identity. This does not identify the
+captured Vercel actor or establish least privilege. No query was repeated.
+[Role evidence](evidence/issue57-c1-role-review-20261223.json) and
+[single C1 decision](issue57-client-release-recovery-20261222.md) prohibit blind
+replacement or use of this credential in synthetic Preview.
+
 Bounded authenticated own-connection metadata verification completed at22:42Z
 on2026-12-22. [Sanitized matrix](evidence/issue57-authenticated-drivers-20261222.json).
 Installed source7e6ba826f01cb962a8f490ce48d4f278645a1d9e remained clean;
