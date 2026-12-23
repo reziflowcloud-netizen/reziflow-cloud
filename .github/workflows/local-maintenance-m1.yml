@@ -1,10 +1,11 @@
 name: Local Maintenance M1 restore matrix (synthetic only)
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'codex/atomic-delete-62-20261223', 'codex/atomic-split-66-20261223']
     paths:
       - 'scripts/local-maintenance/**'
       - 'tests/local-maintenance/**'
+      - 'tests/fixtures/analytics-reader-policy-reviewed.sql'
       - '.github/workflows/local-maintenance-m1.yml'
   workflow_dispatch:
 permissions:
@@ -28,6 +29,9 @@ jobs:
       - name: Strict real restore and semantic mutation negatives
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/structure-proof-tests.ps1 -WithPostgres -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
+      - name: Closed v2 actual split-role schema, capabilities, snapshot restore and mutation refusals
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/split-role-v2-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
   cross-version:
     runs-on: windows-2025
     timeout-minutes: 20
@@ -88,6 +92,9 @@ jobs:
       - name: Actual idle, waiting-lock and long-transaction refusal on 18.7
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/lock-safety-tests.ps1 -WithPostgres -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
+      - name: Preserved v1 reader-only restore and conflict refusals
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/analytics-reader-policy-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
       - name: Existing one-pending and no-migration end-to-end preflight
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/full-preflight.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"

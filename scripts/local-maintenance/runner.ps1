@@ -93,7 +93,8 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
   foreach ($name in $Expected) {
     $match = @($migrations | Where-Object Name -eq $name)
     if ($match.Count -ne 1) { Stop-Maintenance 'EXPECTED_MIGRATION_FILE_MISSING' }
-    $audit = Test-MigrationSql $match[0].Path
+    $splitProfile = if ($Config.PSObject.Properties['splitRolePolicyProfile']) { $Config.splitRolePolicyProfile } else { $null }
+    $audit = Test-MigrationSql $match[0].Path $splitProfile
     $audits += [pscustomobject]@{ name = $name; sha256 = $match[0].Sha256; audit = $audit }
   }
   $snapshot = Get-DatabaseSnapshot $Config $Uri
@@ -114,6 +115,7 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
   $transport = if (Test-SessionPoolerMode $Config) {
     Get-Sha256Text (Get-SessionTransportAttestation $Config | ConvertTo-Json -Compress)
   } else { 'direct' }
+  $roleContract = if ($appState.PSObject.Properties['splitRoleDigest']) { '|split-role-v2|' + $appState.splitRoleDigest } else { '' }
   return [pscustomobject]@{
     migrations = $migrations
     ledger = $ledgerResult
@@ -121,7 +123,7 @@ function Get-CheckedState([object]$Config, [Uri]$Uri, [string]$Repo,
     snapshot = $snapshot
     applicationRole = $appState.role
     fingerprint = Get-Sha256Text ((Get-TargetFingerprint $Uri $snapshot) + '|' +
-      $appUri.Host + '|' + $appState.role + '|' + $transport + '|structure-proof-v1|' + $structureProofDigest)
+      $appUri.Host + '|' + $appState.role + '|' + $transport + '|structure-proof-v1|' + $structureProofDigest + $roleContract)
   }
 }
 

@@ -122,12 +122,29 @@ function Test-SafeCreateTable([string]$Text) {
   return [pscustomobject]@{ Constraints = @($constraints) }
 }
 
-function Test-MigrationSql([string]$Path) {
+function Test-MigrationSql([string]$Path, [object]$SplitRoleProfile = $null) {
   try {
     $utf8 = [Text.UTF8Encoding]::new($false, $true)
     $sql = $utf8.GetString([IO.File]::ReadAllBytes($Path))
   } catch { Stop-Maintenance 'SQL_INVALID_UTF8' }
   if ($sql.Contains([char]0)) { Stop-Maintenance 'SQL_NUL_BYTE' }
+  if ($SplitRoleProfile) {
+    Assert-SplitRoleProfile $SplitRoleProfile
+    Assert-SplitRoleSourcePins
+    $hash=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($hash -ceq '0add7f9706b800330d9fca5e04fa4fe231fc2b5392c6993e596c822814ff7138') {
+      if ($SplitRoleProfile.stage -cne 'runtime-reader') { Stop-Maintenance 'SPLIT_ROLE_V2_MIGRATION_STAGE_CONFLICT' }
+      # Six byte-exact reviewed statements: table/status CHECK, empty-table index,
+      # ENABLE/FORCE RLS, PUBLIC revoke and the exact managed-role revocation DO.
+      # No grant, policy creation, new login, or role-membership provisioning.
+      # This exception never reaches or weakens the generic SQL parser below.
+      return [pscustomobject]@{
+        Sha256=$hash;StatementCount=6;Kinds=@('CREATE_TABLE','CREATE_INDEX','ENABLE_RLS','FORCE_RLS','REVOKE_PUBLIC','REVOKE_MANAGED_EXACT')
+        AddedColumns=@{};BlockingIndexTables=@();CreatedIndexes=@('DocumentCleanupJob_status_notBefore_leaseUntil_idx')
+        CreatedSequences=@();CreatedConstraints=@('DocumentCleanupJob_status_check');Risk='MEDIUM'
+      }
+    }
+  }
   $statements = @(Split-MigrationSql $sql)
   $addedColumns = @{}
   $blockingIndexes = @()

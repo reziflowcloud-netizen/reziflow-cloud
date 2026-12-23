@@ -1,5 +1,15 @@
 # Project State
 
+## Issue57 coordinator7996475341 — closed Runner v2 source candidate
+
+[Closed v2 report](docs/issue57-runner-v2-7996475341-20261223.md) prepares explicit
+pre/post-outbox policy and restricted-role capability contracts on atomic #66,
+with accepted v1 byte-preserved. Exact migration audit is opt-in and hash-pinned;
+reader stays column-only. No install/profile/plan/Production change. Dependent
+publication will follow split-role integration #67; CI and exact head on its PR.
+Future role/grant/profile windows and postmigration attestation remain separate.
+
+
 NOTIFICATIONS â€” PRODUCTION COMPLETE
 
 Development 12 completed on 2026-10-11. Application merge `4adbf2f3e73aa54c38ee7e84e2f4ca266e0454e2`, Production deployment `dpl_He27oNwevfbt1KDc4sB2XyjUV7uU` READY. This documentation follow-up records the verified rollout; application code is unchanged. Canonical evidence: [notifications-production-complete.md](docs/notifications-production-complete.md).

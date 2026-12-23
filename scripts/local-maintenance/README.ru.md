@@ -155,3 +155,17 @@ credentials, URI и пути не публикуются. Неизвестный
 
 Источники: [PostgreSQL statistics visibility/caching](https://www.postgresql.org/docs/17/monitoring-stats.html),
 [table-level lock compatibility](https://www.postgresql.org/docs/17/explicit-locking.html).
+
+## Закрытый v2 — отдельный кандидат Issue #57
+
+Новый `splitRolePolicyProfile` не расширяет reader-only v1. Он проверяет точный
+набор runtime/reader/outbox policies и эффективные права, включая column-only
+MCP reader. Профили `runtime-reader` и `split-outbox` выбираются явно; профиль
+после изменения схемы автоматически не переключается. Конфликты, неизвестные
+policies, расширенные права и несогласованные роли приводят к отказу.
+
+См. [источник, тесты и границы перехода](../../docs/issue57-runner-v2-7996475341-20261223.md).
+Это не установленная версия и не разрешение на PREFLIGHT/APPLY, изменение ролей,
+настроек или Production. Старые защищённые профили и sealed plans не менять и не
+переиспользовать. Будущее применение owner SQL — только отдельным согласованным
+атомарным действием (`psql --single-transaction --set ON_ERROR_STOP=1`).

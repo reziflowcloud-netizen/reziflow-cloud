@@ -1,5 +1,15 @@
 # LegalHub CRM Handoff
 
+## Issue57 coordinator7996475341 — closed Runner v2 source candidate
+
+[Closed v2 report](docs/issue57-runner-v2-7996475341-20261223.md) prepares explicit
+pre/post-outbox policy and restricted-role capability contracts on atomic #66,
+with accepted v1 byte-preserved. Exact migration audit is opt-in and hash-pinned;
+reader stays column-only. No install/profile/plan/Production change. Dependent
+publication will follow split-role integration #67; CI and exact head on its PR.
+Future role/grant/profile windows and postmigration attestation remain separate.
+
+
 ## Atomic deletion candidate on #62 â€” 2026-12-23
 
 Isolated Issue #57 follow-up to #36. Preserve the released demo and case status

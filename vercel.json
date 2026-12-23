@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "git": {
     "deploymentEnabled": {
       "codex/atomic-delete-62-20261223": false,
@@ -29,7 +31,8 @@
       "feature/autosave-leads-clients-tasks": false,
       "codex/lead-multiselect-20261214": false,
       "codex/notification-pagination-20261214": false,
-      "codex/atomic-split-66-20261223": false
+      "codex/atomic-split-66-20261223": false,
+      "codex/runner-v2-66-20261223": false
     }
   }
 }
