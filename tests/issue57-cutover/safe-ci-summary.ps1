@@ -33,6 +33,15 @@ try{
   if($stage -cnotin @('before','after') -or $status -cnotin @('PASS','REFUSED')){throw 'INVALID_STAGE'}
   $phase='UNKNOWN';$name=Field $r 'currentCheck';if($null -ne $name -and $phases.ContainsKey([string]$name)){$phase=$phases[[string]$name]}elseif($status -ceq 'PASS'){$phase='COMPLETE'}
   $safe=[ordered]@{stage=$stage;status=$status;passed=(Count $r 'passed');failedAfterChecks=(Count $r 'failedAfterChecks');phase=$phase;supervisorPausedAtExit=(Flag $r 'supervisorPausedAtExit');remainingWorkerChildren=(Count $r 'remainingWorkerChildren');productionConnections=(Count $r 'productionConnections');providerCalls=(Count $r 'providerCalls');realSecretsRead=(Count $r 'realSecretsRead')}
+  $recovery=Field $r 'recoveryPhase';$code=Field $r 'safeCode';$safe.recoveryPhase='NONE';$safe.safeCode='NONE'
+  if($null -ne $recovery){
+   if($stage -cne 'after' -or $recovery -cnotin @('BACKUP','RESTORE','TARGET','ACL_REFUSAL','ACL_APPLY','PROFILE','CRM','WORKER','SOURCE_QUEUE','COMPLETE')){throw 'INVALID_RECOVERY_PHASE'}
+   if($status -ceq 'PASS' -and $recovery -cne 'COMPLETE'){throw 'INVALID_RECOVERY_COMPLETION'}
+   if($recovery -ceq 'COMPLETE' -and (($status -ceq 'PASS' -and (Count $r 'passed') -ne 7) -or ($status -ceq 'REFUSED' -and (Count $r 'failedAfterChecks') -ne 7) -or $null -ne (Field $r 'currentCheck'))){throw 'INVALID_RECOVERY_COMPLETION'}
+   if($recovery -cne 'COMPLETE' -and ((Count $r 'failedAfterChecks') -ne 6 -or $null -eq (Field $r 'currentCheck'))){throw 'INVALID_RECOVERY_PROGRESS'}
+   $safe.recoveryPhase=$recovery
+  }
+  if($null -ne $code){if($code -cnotin @('ERR_ASSERTION','Error','AssertionError','TypeError','REFUSED','P1000','P1001','P1002','P1003','P1010','P1011','P2003','P2010','P2028','42501','42704','ENOENT','EACCES','EPERM')){throw 'INVALID_SAFE_CODE'};$safe.safeCode=$code}
   $failure=Field $r 'workerFailure'
   if($null -ne $failure){
    if(@($failure.PSObject.Properties.Name).Count -ne 2 -or @($failure.PSObject.Properties.Name|Where-Object {$_ -cnotin @('phase','errorClass')}).Count -ne 0){throw 'INVALID_FAILURE_KEYS'}

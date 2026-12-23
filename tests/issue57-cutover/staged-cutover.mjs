@@ -201,6 +201,7 @@ try{
    for(const mode of ['wrong-key','missing-key']){context.supervisorPaused=false;const r=await workerProcess({artifact:retained,mode}).result;context.supervisorPaused=true;assert.equal(r.completed,0);assert.equal(r.calls,0);const row=await owner.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.equal(row.encryptedPayload,recoveryJob.encryptedPayload);assert.equal(row.lastError,'CLEANUP_FAILED');await owner.documentCleanupJob.update({where:{id:row.id},data:{notBefore:new Date(0)}})}
   })
   await check('paused public database backup/restore and separate key recovery survive worker loss with fresh target/profile proof',async()=>{
+   report.recoveryPhase='BACKUP'
    assert.equal(children.size,0);context.supervisorPaused=true;delete process.env.DOCUMENT_CLEANUP_ENCRYPTION_KEY
    const before=await owner.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.ok(before.encryptedPayload)
    await closeClients();owner=null;activeDb=null;app=null
@@ -209,13 +210,16 @@ try{
    const archive=join(context.root,'synthetic-paused-public.dump')
    native('pg_dump.exe',[...common,'-d',ownerUrl.pathname.slice(1),'--format=custom','--schema=public','--no-owner','--no-acl','--file',archive],'owned queue backup',nativeEnv)
    regular(archive);assert.ok(readFileSync(archive).length>1024);const backupHash=digest(readFileSync(archive))
+   report.recoveryPhase='RESTORE'
    native('createdb.exe',[...common,'-T','template0',name],'owned empty recovery database',nativeEnv)
    assert.equal(digest(readFileSync(archive)),backupHash)
    native('pg_restore.exe',[...common,'-d',name,'--clean','--if-exists','--single-transaction','--exit-on-error','--schema=public','--no-owner','--no-acl',archive],'owned public restore',nativeEnv)
    assert.equal(digest(readFileSync(archive)),backupHash)
+   report.recoveryPhase='TARGET'
    const restoredOwner=new URL(ownerUrl);restoredOwner.pathname='/'+name;const restoredWorker=new URL(workerUrl);restoredWorker.pathname='/'+name
    const recoverDb=newClient(restoredOwner.href);const [binding]=await recoverDb.$queryRaw`SELECT encode(sha256(convert_to(s.system_identifier::text||':'||d.oid::text,'UTF8')),'hex') AS value,current_setting('data_directory') AS directory FROM pg_control_system() s CROSS JOIN pg_database d ON d.datname=current_database()`;assert.notEqual(binding.value,expectedBinding);assert.equal(realpathSync(binding.directory),expectedData)
    const copied=await recoverDb.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.equal(copied.encryptedPayload,before.encryptedPayload);assert.equal(copied.status,'pending')
+   report.recoveryPhase='ACL_REFUSAL'
    const workerProbe=newClient(restoredWorker.href),workerLoad=sourceLoader(retained.root,workerProbe,null,require,ts)
    await identity(workerProbe,workerRole)
    await assert.rejects(workerProbe.$queryRawUnsafe('SELECT id FROM public."DocumentCleanupJob"'),permission)
@@ -225,6 +229,7 @@ try{
    const refusedState=await recoverDb.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}}),queueState=row=>[row.encryptedPayload,row.status,row.attempts,row.notBefore.toISOString(),row.leaseUntil?.toISOString()||null,row.leaseToken,row.lastError,row.updatedAt.toISOString()]
    assert.deepEqual(queueState(refusedState),queueState(copied))
    await workerProbe.$disconnect();clients.delete(workerProbe)
+   report.recoveryPhase='ACL_APPLY'
    const spec=JSON.parse(readFileSync(join(source,'scripts/local-maintenance/split-role-v2-contract.json'),'utf8'))
    let acl='REVOKE CREATE ON SCHEMA public FROM PUBLIC;REVOKE CREATE,TEMPORARY ON DATABASE "'+name+'" FROM PUBLIC;'
    for(const role of [runtimeRole,'transition_reader_qa',workerRole])acl+='GRANT USAGE ON SCHEMA public TO "'+role+'";GRANT CONNECT ON DATABASE "'+name+'" TO "'+role+'";'
@@ -237,6 +242,7 @@ try{
    acl+='GRANT INSERT ON public."DocumentCleanupJob" TO "'+runtimeRole+'";GRANT SELECT ON public."DocumentCleanupJob" TO "'+workerRole+'";GRANT UPDATE("encryptedPayload",status,attempts,"notBefore","leaseUntil","leaseToken","lastError","updatedAt") ON public."DocumentCleanupJob" TO "'+workerRole+'";'
    const aclPath=join(context.root,'recovery-acl.sql');writeFileSync(aclPath,acl,{flag:'wx'})
    native('psql.exe',[...common,'-d',name,'-X','--single-transaction','--set','ON_ERROR_STOP=1','--file',aclPath],'separate transactional recovery ACL fixture',nativeEnv)
+   report.recoveryPhase='PROFILE'
    const restoredRuntime=new URL(runtimeUrl);restoredRuntime.pathname='/'+name
    const envFile=join(context.root,'recovery.env');writeFileSync(envFile,'DIRECT_URL='+restoredOwner.href+'\nDATABASE_URL='+restoredRuntime.href+'\n',{flag:'wx'})
    for(const n of ['recovery-private','recovery-backups'])mkdirSync(join(context.root,n))
@@ -244,16 +250,20 @@ try{
    writeFileSync(join(context.root,'recovery-config.json'),JSON.stringify(config),{flag:'wx'})
    const proof=spawnSync('pwsh.exe',['-NoProfile','-File',join(here,'recovery-proof.ps1'),'-Root',context.root,'-Nonce',context.nonce,'-ExpectedDataDirectory',expectedData,'-ExpectedBinding',binding.value,'-ExpectedPostgresBin',pgBin],{env:baseEnv,encoding:'utf8',timeout:30000,windowsHide:true})
    assert.equal(proof.status,0);assert.equal(JSON.parse(proof.stdout.trim()).event,'OWNED_RECOVERY_POST_PROFILE_PASS')
+   report.recoveryPhase='CRM'
    const recoveredRuntimeDb=newClient(restoredRuntime.href),recoveredApp=send(retained,recoveredRuntimeDb,context.actor,restoredRuntime.href,'restricted')
    await identity(recoveredRuntimeDb,runtimeRole);assert.equal((await recoveredApp.call('clients')).status,200)
    assert.equal((await recoveredApp.call('tasks',{method:'POST',body:{title:'SYNTHETIC restored rollback',assignedToId:context.actor.id,dueDate:'2026-12-23'}})).status,200)
    const recoveredCase=await fixture(recoveredRuntimeDb,context.a);assert.equal((await recoveredApp.call('cases/[id]',{method:'DELETE',params:{id:recoveredCase.item.id}})).status,200)
    const recoveredForeign=await fixture(recoverDb,context.b);assert.equal((await recoveredApp.call('cases/[id]',{method:'DELETE',params:{id:recoveredForeign.item.id}})).status,404)
+   report.recoveryPhase='WORKER'
    const recoveredAttestation=await workerAttestation(recoverDb,binding.value)
    context.supervisorPaused=false;const recovered=await workerProcess({artifact:retained,dbUrl:restoredWorker.href,physicalBinding:binding.value,attestation:recoveredAttestation}).result;context.supervisorPaused=true;assert.equal(recovered.completed,1);assert.equal(recovered.calls,1);assert.equal(children.size,0)
    const done=await recoverDb.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.equal(done.status,'done');assert.equal(done.encryptedPayload,'')
+   report.recoveryPhase='SOURCE_QUEUE'
    owner=newClient(ownerUrl.href);const original=await owner.documentCleanupJob.findUniqueOrThrow({where:{id:recoveryJob.id}});assert.equal(original.status,'pending');assert.equal(original.encryptedPayload,before.encryptedPayload)
    report.recoveryPhysicalTargetDifferent=true;report.originalQueueNotReplayedOrMutatedByRecovery=true;report.queueRecovery='actual PostgreSQL public no-owner/no-ACL backup and restore, separate transactional ACL fixture and fresh post-profile/target proof';report.oldPlanReusedForRecovery=false;report.keyRecovery='new artificial DPAPI CurrentUser key backup read in fresh child';report.productionCrossMachineKeyRecovery='NOT_TESTED'
+   report.recoveryPhase='COMPLETE'
   })
   saveContext();report.independentRollbackArtifact=true;report.source62RestrictedConnections=0;report.workerDelivery='at-least-once; local provider stub, no exactly-once claim';report.supervisorPausedAtExit=context.supervisorPaused
  }

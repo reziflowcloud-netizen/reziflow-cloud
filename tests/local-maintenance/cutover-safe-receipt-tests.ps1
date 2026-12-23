@@ -41,4 +41,15 @@ $r=ConvertTo-CutoverSafeReceipt (Clone $all) 'after';Check ($r.Summary.status -c
 $bad=Clone $all;$bad.disabledCli.guardRefusal=$false;Refuse $bad 'after'
 $bad=Clone $all;$bad.PSObject.Properties.Remove('disabledCli');Refuse $bad 'after'
 $bad=Clone $all;$bad|Add-Member -NotePropertyName workerFailure -NotePropertyValue ([pscustomobject]@{phase='BATCH';errorClass='REFUSED'});Refuse $bad 'after'
+$all|Add-Member -NotePropertyName recoveryPhase -NotePropertyValue 'COMPLETE'
+$r=ConvertTo-CutoverSafeReceipt (Clone $all) 'after';Check ($r.Summary.recoveryPhase -ceq 'COMPLETE' -and $r.Summary.safeCode -ceq 'NONE')
+$bad=Clone $all;$bad.recoveryPhase='PROFILE';Refuse $bad 'after'
+$bad=Clone $all;$bad.recoveryPhase='NEVER_PUBLISH';Refuse $bad 'after'
+$bad=Clone $valid;$bad|Add-Member -NotePropertyName recoveryPhase -NotePropertyValue 'COMPLETE';Refuse $bad
+$trace=Clone $all;$trace.status='REFUSED';$trace.checks=@($trace.checks|Select-Object -First 6);$trace.PSObject.Properties.Remove('passed');$trace|Add-Member -NotePropertyName failedAfterChecks -NotePropertyValue 6;$trace|Add-Member -NotePropertyName currentCheck -NotePropertyValue $all.checks[6].name;$trace|Add-Member -NotePropertyName safeCode -NotePropertyValue 'ERR_ASSERTION';$trace.recoveryPhase='PROFILE'
+$r=ConvertTo-CutoverSafeReceipt (Clone $trace) 'after';Check ($r.Summary.recoveryPhase -ceq 'PROFILE' -and $r.Summary.safeCode -ceq 'ERR_ASSERTION')
+$bad=Clone $trace;$bad.recoveryPhase='COMPLETE';Refuse $bad 'after'
+$bad=Clone $trace;$bad.safeCode='NEVER_PUBLISH';Refuse $bad 'after'
+$late=Clone $all;$late.status='REFUSED';$late.PSObject.Properties.Remove('passed');$late|Add-Member -NotePropertyName failedAfterChecks -NotePropertyValue 7;$late|Add-Member -NotePropertyName safeCode -NotePropertyValue 'Error'
+$r=ConvertTo-CutoverSafeReceipt $late 'after';Check ($r.Summary.recoveryPhase -ceq 'COMPLETE' -and $r.Summary.safeCode -ceq 'Error')
 Write-Output ('CUTOVER_SAFE_RECEIPT_TESTS_PASS count='+$passed+' databaseConnections=0')
