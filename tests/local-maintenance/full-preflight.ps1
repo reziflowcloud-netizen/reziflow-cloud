@@ -1,7 +1,7 @@
 param(
   [switch]$InjectPartialStartStopFailure,
   [string]$InjectedTestId,
-  [string]$PendingMigration = '20261027120000_meta_lead_ads_multitenant',
+  [string]$PendingMigration = '20261210090000_case_comment_revisions',
   [string]$PostgresBin = 'C:\Program Files\PostgreSQL\18\bin'
 )
 if ($PSVersionTable.PSVersion.Major -lt 7) {
@@ -182,7 +182,7 @@ datasource db {
   $sequenceState = [pscustomobject]@{
     audits = @([pscustomobject]@{
         # Exercise the sequence ACL revalidation against the known sequence
-        # migration; the current pending Lead Ads migration creates no sequence.
+        # migration; the selected pending comment revision migration creates no sequence.
         audit = Test-MigrationSql (Join-Path $repo 'prisma/migrations/20261024160000_meta_message_reads/migration.sql')
       })
     snapshot = [pscustomobject]@{ role = 'restore_admin' }

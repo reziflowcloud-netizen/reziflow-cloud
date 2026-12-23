@@ -5,6 +5,8 @@ on:
     paths:
       - 'scripts/local-maintenance/**'
       - 'tests/local-maintenance/**'
+      - 'tests/issue57-role62/**'
+      - 'tests/fixtures/analytics-reader-policy-reviewed.sql'
       - '.github/workflows/local-maintenance-m1.yml'
   workflow_dispatch:
 permissions:
@@ -28,6 +30,9 @@ jobs:
       - name: Strict real restore and semantic mutation negatives
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/structure-proof-tests.ps1 -WithPostgres -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
+      - name: Exact reader-only policy restore and refusal checks
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/local-maintenance/analytics-reader-policy-tests.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
   cross-version:
     runs-on: windows-2025
     timeout-minutes: 20
@@ -91,3 +96,13 @@ jobs:
       - name: Existing one-pending and no-migration end-to-end preflight
         shell: pwsh
         run: pwsh -NoProfile -File tests/local-maintenance/full-preflight.ps1 -PostgresBin "$env:RUNNER_TEMP/pg/pgsql/bin"
+      - name: Released62 least-privilege compatibility and separate Draft36 outbox fixture
+        shell: pwsh
+        env:
+          CHECKPOINT_DISABLE: '1'
+          PRISMA_HIDE_UPDATE_MESSAGE: '1'
+        run: |
+          node node_modules/prisma/build/index.js generate --schema prisma/schema.prisma
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/issue57-role62/run-owned-local.py --postgres-bin "$env:RUNNER_TEMP/pg/pgsql/bin" --node (Get-Command node).Source --dependency-root "$PWD" --output-root "$env:RUNNER_TEMP/issue57-role62"
+          exit $LASTEXITCODE

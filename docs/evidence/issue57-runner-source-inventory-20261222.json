@@ -1,0 +1,545 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Offline source provenance inventory only; not a standalone executable Runner package",
+  "sourceRevision": "7e6ba826f01cb962a8f490ce48d4f278645a1d9e",
+  "previousInstalledRevision": "bb0ef24186462bb4bca8e3ea9b6b1b6500a5d466",
+  "byteConvention": "Exact Git blob bytes; Windows checkout CRLF differences are not drift without canonical comparison",
+  "fileCount": 76,
+  "migrationSqlFiles": 55,
+  "sourceSetSha256": "cb4caf1f5807aae92c782f7e9c0f56ed5da09b6882cb50a7265847190f553236",
+  "sourceSetDigestEncoding": "UTF-8; each sorted path + NUL + lowercase Git-blob SHA256 + LF",
+  "files": [
+    {
+      "path": "APPLY_APPROVED.bat",
+      "bytes": 155,
+      "gitBlobSha1": "89261f1c3f1e6d196b93e2d6e85b969640a16b8d",
+      "sha256": "1d15f950bccc57bdd60436ff9dd17e25c1cd8debe4083a265c18ab6e8401971b",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "PREFLIGHT.bat",
+      "bytes": 159,
+      "gitBlobSha1": "4439c245327da0975d437d7ebc9085cb2d5eaae5",
+      "sha256": "1224ab9fe2177e8ba0eda8147248cdf00d6d0c81b5224230fb50bb988adcf20f",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "REPORT.bat",
+      "bytes": 156,
+      "gitBlobSha1": "fb624b53bc70d6b541e444d325d6e8b164e409bb",
+      "sha256": "56bab7210ea4c568601058eb59ad0b783adf69b2bbb8596ba82cba279328e353",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "STATUS.bat",
+      "bytes": 156,
+      "gitBlobSha1": "3830c6655312089d3f173102ba822068aeb336e4",
+      "sha256": "15ec9b2b07579e402a0442d44bf66fd95a9331c07054fba86cd29319c2dd8fc6",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "certs/supabase-prod-ca-2021.pem",
+      "bytes": 1367,
+      "gitBlobSha1": "3d693669b23c340c57a3457bdc8b6fefe1806cc5",
+      "sha256": "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 91196,
+      "gitBlobSha1": "ff8146264de3d151422ea225fb49c1e84ad32e16",
+      "sha256": "eb6db22292adb924aaa36fbce04d3e7df2205a6b3dd2ea7146601fa84f036eee",
+      "installedSourceState": "changed"
+    },
+    {
+      "path": "package.json",
+      "bytes": 1521,
+      "gitBlobSha1": "83a77a44f6915f57e2c2a3a2a2faa4c6f83241f7",
+      "sha256": "0aad2da7900060ade0f51ba55221902e1f0d545f6ebd9388d07602f91827c32e",
+      "installedSourceState": "changed"
+    },
+    {
+      "path": "prisma/migrations/20260101000000_init/migration.sql",
+      "bytes": 4915,
+      "gitBlobSha1": "a6321fab5d973b0715063709121f645d9f252576",
+      "sha256": "a0e13ff55eae499a6045bdd3e96182ef84134b709074cbbd967ed32c8c07153b",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260102000000_task_priorities/migration.sql",
+      "bytes": 708,
+      "gitBlobSha1": "4dc8977c61c59e955c7c218f618a0856c5ac344f",
+      "sha256": "6d6e9381207dd243dfa7195838930ef9ab886f0535b42bf276e43a8761411ce9",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260103000000_services/migration.sql",
+      "bytes": 1681,
+      "gitBlobSha1": "d9caba2b4d3a1d3674d6b4d55c3f4e613aab37d4",
+      "sha256": "2fbf6164a3ae4199429923c8df1a65e9ff48000273efb695dcbc9b2b397e49c4",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260104000000_case_options/migration.sql",
+      "bytes": 283,
+      "gitBlobSha1": "bc71bb6599489b6eb092fb1cfc5f84de0527414f",
+      "sha256": "4e0b6a6460c557a8aafb4b81b97a3e28193e404278d7aac953ca2a1ac86a9bfd",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260105000000_case_v2/migration.sql",
+      "bytes": 2681,
+      "gitBlobSha1": "9b0e3b1427dd799ad869429d02beb14d62bec75b",
+      "sha256": "e9256f428395f63a2a73eed8f8c3b7b3f88032e15c1de77227117d4325d63071",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260106000000_stay_sub_purpose/migration.sql",
+      "bytes": 109,
+      "gitBlobSha1": "64c2628868fc84613f7766648a75414273613a74",
+      "sha256": "5fc6adea044b0f6edef848e8f70579a38505fee3607bae9cfdc4d12fad5265ad",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260107000000_client_v2/migration.sql",
+      "bytes": 3208,
+      "gitBlobSha1": "6e17c241d7c827f02d84009ad4b242da73374e38",
+      "sha256": "7f3033ab040739363ecdb44da78a3e86e34eddae6bea3700e412d71c06f9e897",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260108000000_fix_sequences/migration.sql",
+      "bytes": 1384,
+      "gitBlobSha1": "92dc2ad1b8b1f14fb93bbe1aae6ede8842a87018",
+      "sha256": "e02339dfdd96db390fb642d1bc78cffb8c949e35f81839df15bbec31a88cb57c",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260109000000_case_number_nullable/migration.sql",
+      "bytes": 128,
+      "gitBlobSha1": "326dd141d1f4e0aff4b337b6252e52b2e9f53d00",
+      "sha256": "8389623d77346f008badc86ba4494888b5c1ae502fde411b287fd362798608b4",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260110000000_organizations/migration.sql",
+      "bytes": 4990,
+      "gitBlobSha1": "546f02d192ce5285fd2ca2a43c99e1e10fd3b9b3",
+      "sha256": "19f43b13a087f4ec87178a521447cfb3034cfec15ded52613a417eeb2add4fad",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260111000000_user_avatars/migration.sql",
+      "bytes": 101,
+      "gitBlobSha1": "f5441611c4d8be5ebe8f35ddb42b8c8f4c627721",
+      "sha256": "3c5de1952213d429b1629bf2f542417eb13b15d55e00669f98b7da39decebe22",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260507000000_add_client_address_sections/migration.sql",
+      "bytes": 137,
+      "gitBlobSha1": "8c5cb983f16020e7d1a6bfc9034383ab78a57be0",
+      "sha256": "ab581abfb0bc7986575830ea564d1be5cff9152b099466d9f9db2b7a6e4785dc",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260507003000_ui_section_settings/migration.sql",
+      "bytes": 855,
+      "gitBlobSha1": "129783096470c0b2a5e2448545ea06be1668fc31",
+      "sha256": "0288b106f1c5759dbac23ad9cadf29f3a632e3e63d990fbaa4fd94c8fce1de2e",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260507013000_custom_sections/migration.sql",
+      "bytes": 2456,
+      "gitBlobSha1": "5fd3b5eddcec68394163e11524769aa937dc4a83",
+      "sha256": "6df245881ef99a1244c7e4aa226ae32262e0a35ff372f2eb2cc9049b2142fde7",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260508000000_add_mos_decision_cabinet_fields/migration.sql",
+      "bytes": 173,
+      "gitBlobSha1": "56aac25c3bd2fd59d896ca86748742613f7c4ad5",
+      "sha256": "2fa1bd300a0dfaf565bfedf6d89402b90cc10b3a7d57a04c5ed89cd2fff2c1f5",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260508010000_add_fingerprints_date/migration.sql",
+      "bytes": 63,
+      "gitBlobSha1": "6b59fa7c07b06322eb514f89706fef6694f51691",
+      "sha256": "c6150d974c6c39835e5d1d8394e7128f8a36dff5985580c10f106ad5d0716b53",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260508020000_add_user_preferences_and_client_family_links/migration.sql",
+      "bytes": 1779,
+      "gitBlobSha1": "7b2a57c9f404f1fd70ce3c632bcf76bfb8835cd4",
+      "sha256": "2d87970431129410a2d969e5c1f43b756c1f52dc17a6dd811688b3bbb886be64",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260509000000_document_templates/migration.sql",
+      "bytes": 841,
+      "gitBlobSha1": "ad333f1a20a41199892eb56a8712c809c22b34e2",
+      "sha256": "e098b4756edd3451f4e7b5b1436a2dac3cff150de907303b41e1437b5ba7640e",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260509001000_multiple_document_templates/migration.sql",
+      "bytes": 185,
+      "gitBlobSha1": "95096bd18af380d16bc26036e4bb97e561f7a9bd",
+      "sha256": "97a4181aa5487089901c97b1fe992253baf994529873967948e9a5aff7de3989",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260510000000_leads/migration.sql",
+      "bytes": 1435,
+      "gitBlobSha1": "799843fc4c87814b8808cf6aeb63d303d1f96a64",
+      "sha256": "97336c2105b87e7971ad0917ee21de4ccf2aecfcb8fe038472ea212518ae67f1",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260510010000_lead_next_contact_note/migration.sql",
+      "bytes": 54,
+      "gitBlobSha1": "c000ffdacde06ce91831e5a5e8c800fd8b534512",
+      "sha256": "a2c55f0167decb145731ac364d412e26d18bb0770ab31824261951f8ae139f40",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260510020000_lead_last_contact_note/migration.sql",
+      "bytes": 54,
+      "gitBlobSha1": "3b80c1c2e404f52eaee8e274b18631bbb6fe24b8",
+      "sha256": "83f3876209b460a572764ecf126d0f1787c1aac0889603b92f427a8fcb995bb7",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260510030000_lead_statuses/migration.sql",
+      "bytes": 715,
+      "gitBlobSha1": "352ef877f74b67bccd12d49c2f78e1e49f72d2cf",
+      "sha256": "6b2e7edd6fab110f83fe9e68332a324cb7727e833bf73e62e301c71a6ba0f9d8",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260510040000_lead_contact_history/migration.sql",
+      "bytes": 1191,
+      "gitBlobSha1": "b48c442e5a98e55f92c538fc5c5fd40b46d4282e",
+      "sha256": "c342b8920897a20514d6258866aac0cbf600df2958f3ff8a92630a3487394fa8",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260510050000_lead_webhook_logs/migration.sql",
+      "bytes": 1050,
+      "gitBlobSha1": "8d2afaf1133b1b95d2a793fc8d7ecad5d203d60b",
+      "sha256": "05712d193db6c5e0d12336552d0158fa8991991a7668b370a206ac89ca017412",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260512090000_lead_qualification_deadline/migration.sql",
+      "bytes": 243,
+      "gitBlobSha1": "a40af6dcc0a1f00f0ebdeeda4a8ab04914140356",
+      "sha256": "1ae5eaf5cff80cd36ff38e45cc1aa05821edd2b459264bfff4950680193c50d6",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260513090000_lead_status_reasons/migration.sql",
+      "bytes": 367,
+      "gitBlobSha1": "8505a51c961a1d04a4970fd45bbe2579575ddb7c",
+      "sha256": "29a1f250d6c1cca39056d5df16600f6fc25f36ca6afef33620703518928eda55",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260513113000_lead_messages/migration.sql",
+      "bytes": 1596,
+      "gitBlobSha1": "b977c2125a0638c8ae31b90771e08e3b933c8aa1",
+      "sha256": "4afe00af531cebb50649be4051d345d8f32bcf3035801ad78dc45daa75e3ba13",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260515090000_contact_phones/migration.sql",
+      "bytes": 1977,
+      "gitBlobSha1": "c2728670525270c4ffb7933ce6a8bcdd43d76a74",
+      "sha256": "51c2ef5f31579a3432973b1ef01068dd122822a35a2b75dc8af63a358b1ccccc",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260515110000_dropbox_documents/migration.sql",
+      "bytes": 457,
+      "gitBlobSha1": "85fb3e10ccc909fa4980b8df826ace090cde0bcb",
+      "sha256": "0844349d155c450a3794600d40e57a2d4bb8d35d16ecf05f9f5815c039b0fe28",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260515113000_dropbox_document_copies/migration.sql",
+      "bytes": 606,
+      "gitBlobSha1": "256521378269cddebfb9baa962e97f0ebc0ed3c8",
+      "sha256": "aaa07a39692863a2b736c4515274f53ffd3bc003365ec6faa2b50faba5fbaaba",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260522090000_work_contract_end_date/migration.sql",
+      "bytes": 80,
+      "gitBlobSha1": "ae1c16ab8c44298c9523c789b01a88636b4e8a37",
+      "sha256": "4427180d24532c55274abb8a37622f1a73f65674b67119dd66d1cf4d87aef80a",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260523120000_billing_referrals/migration.sql",
+      "bytes": 6035,
+      "gitBlobSha1": "ae9cd316da3f3d1e1038aba6f3ae5b01040dafdb",
+      "sha256": "cae1c6d05b449949223e71a5ca121c6b9b496cfa3654861fe821759ccb219027",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260524090000_client_mos_fields/migration.sql",
+      "bytes": 306,
+      "gitBlobSha1": "b591b0c29af9c69ecc02f0446676ec6215643028",
+      "sha256": "c02e408bdf622c09581f5d070f8382e650ce09dac9b8127bfc62f64efa129ed6",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260528193000_client_profession/migration.sql",
+      "bytes": 65,
+      "gitBlobSha1": "89f11ba99d55a33958b488299fa720f9ed7a0f72",
+      "sha256": "dab031fd0190da96fc6f6f974fb1c869ca4880978a185d0837d444465897f845",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260602120000_previous_poland_stays/migration.sql",
+      "bytes": 1047,
+      "gitBlobSha1": "c87902ca9d57b42dd9ef6b5902a48d95b4458622",
+      "sha256": "aa4ee6ebb66de7fab4a96423fda2b830f0401367d9b2d65a6b051bd342d02d87",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260605090000_employee_restricted_access/migration.sql",
+      "bytes": 711,
+      "gitBlobSha1": "1da3b2e083e6e249a3a3d7889d06df757dda6bfe",
+      "sha256": "c0e854d7cf74f9aa5dde7fb692eb9e5672b6e64a4ca4e6aef4faf6dae44b33fc",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260627120000_lead_employee_assignment/migration.sql",
+      "bytes": 479,
+      "gitBlobSha1": "9be4eaa64df44dfef31af87581dc0789eabdc7b4",
+      "sha256": "843a490a983add29a570f14f97fa08e580d3116bb78ce4499dac6dbdbff928ad",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260728120000_case_mos_email/migration.sql",
+      "bytes": 47,
+      "gitBlobSha1": "422b0001c2aa0741f306657425a5686d779ea99b",
+      "sha256": "d58fc36315c356ae14236a537abc92b4d1f9efcf7ede7e0b6be4a14a071b4bda",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260728150000_custom_section_target/migration.sql",
+      "bytes": 64,
+      "gitBlobSha1": "a1b8eac5c0c4e419c5d1d0ec5aa8942aca0515bb",
+      "sha256": "f5c02d8af664d136b85a2490ea590b9a1cb2c9b463890a24425c43fe020ee9aa",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260729170000_custom_date_optional/migration.sql",
+      "bytes": 64,
+      "gitBlobSha1": "565199c03d03a14a29b43abd4b75a8afa01863ba",
+      "sha256": "4f7b0fab7304d3d6d791a8aae48c9a959653e8fe1e3b105ce2bc49ed13f5526c",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260803120000_case_important_places_and_special_payment/migration.sql",
+      "bytes": 257,
+      "gitBlobSha1": "2378a657090b2649f97c492a1ab6fc80b67907bb",
+      "sha256": "8ddf233f6179c8422f56fa37824494b1c80095ce5a3c0202766cb8b7d1399c08",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260821120000_case_personal_appear_time/migration.sql",
+      "bytes": 57,
+      "gitBlobSha1": "fee863c8514a44301601eda8ff59de90c55312a2",
+      "sha256": "5fee944f78dca16939652125e5e9782e34051e01251d0bc79ef46a2062df626d",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260913160000_conference_events/migration.sql",
+      "bytes": 1004,
+      "gitBlobSha1": "d3b85fe6012fc8899c9823878a7febd2cd4b1e4f",
+      "sha256": "277e43b0020427271a5f7dbd45c644703b4869dcbec09dc281756aaceb69430e",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260918190000_staff_identity_and_lead_channel_routes/migration.sql",
+      "bytes": 3740,
+      "gitBlobSha1": "a290e050c074266aaa88007ec862a1f6de2fdebe",
+      "sha256": "681e98fad1c81ad4363bdc7f9f066f64c5b6532c8a84228a66317f54fbfd20f5",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260922140000_staff_routing_v2/migration.sql",
+      "bytes": 2481,
+      "gitBlobSha1": "1d342ec13720bb315d3757a126a9d88a4b1ddce0",
+      "sha256": "602cee5a19fd197268677e1a9098e19c5a19a9e42e7d223663a5ee9c0a24963d",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260923221500_secure_password_reset/migration.sql",
+      "bytes": 1544,
+      "gitBlobSha1": "cd4de175b2019e0fc674fa2b212a0d4622fda813",
+      "sha256": "f0a014a78cc375360dbc7e42d3063ce5fb6627149f0a5165fc60028f58db890b",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20260924113000_case_personal_appearance_note/migration.sql",
+      "bytes": 75,
+      "gitBlobSha1": "9d25814247cad0dc98c0ebe577e09908d0044224",
+      "sha256": "99719812bc8a8e49bdb38255e844680a8ba7dc14333228f64d6cfcb989e2d3da",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20261009120000_notifications_web_push/migration.sql",
+      "bytes": 5381,
+      "gitBlobSha1": "446c523a9933b1ac78e1022b09909d7b3880e6a8",
+      "sha256": "39ba4a64493d4b2361fa92c89903ebe83a0468b2ef0f491afd5ad21b7920d8f3",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20261011120000_notification_organization_opt_in/migration.sql",
+      "bytes": 322,
+      "gitBlobSha1": "a0d11da829e1750c36bacb1ace14d6d67374620e",
+      "sha256": "31597254c91b4c931cc07485521d2f2953689d1290571c4be388ad8b3cdb848e",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20261011180000_document_checklist_v2/migration.sql",
+      "bytes": 2950,
+      "gitBlobSha1": "ad8d1c288543fc936670087aede57a4d6364639f",
+      "sha256": "61a95d4365feb4f40967158653bb5ed63803ebd7eb669bcd47f47d6b3185cfa3",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20261023120000_case_decision_received/migration.sql",
+      "bytes": 179,
+      "gitBlobSha1": "c7bac81bbd7246c2cdd491f9db13f4b2998e01f2",
+      "sha256": "f0e6bf98643972e027c737ecb015b45ab6b8b4479f8aa87fd8a3decbd4d43e03",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20261024160000_meta_message_reads/migration.sql",
+      "bytes": 1365,
+      "gitBlobSha1": "ac4348a3847f729cac3451fde2318a0df784b317",
+      "sha256": "a5a2e83b3549e63a9bc70f3b2fef0ccf7c129426da3f6474e5b4d2a39c734d17",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/migrations/20261027120000_meta_lead_ads_multitenant/migration.sql",
+      "bytes": 2844,
+      "gitBlobSha1": "7d5946d23815c4b78452e7387b28ee666094f6b9",
+      "sha256": "86c5d41a94144af488774dbfbff2a99f21a9a202e749279e49e15e881f2e8633",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "prisma/migrations/20261210090000_case_comment_revisions/migration.sql",
+      "bytes": 1038,
+      "gitBlobSha1": "c38cf1a2bdcb63b45e7b86e162e437343e117df8",
+      "sha256": "13b63e120bc87d3f4858588e08fcf10fdfdb7f724735e619b93adbddd034671a",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "prisma/migrations/migration_lock.toml",
+      "bytes": 127,
+      "gitBlobSha1": "99e4f2009079447bfe87fb47e52dcb038d1aec08",
+      "sha256": "d6bae7899f05da956e1070ba5703455503208ef79e161acb18c93bfe3c6cd236",
+      "installedSourceState": "unchanged"
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "bytes": 38532,
+      "gitBlobSha1": "582b2b8890b8a7ec12f36b9c5703b879b33f7bf3",
+      "sha256": "2c91536c1f0f62e0e839925c1ce0345bc3deaa53d5510cf1f707f657d6a81f12",
+      "installedSourceState": "changed"
+    },
+    {
+      "path": "scripts/local-maintenance/README.ru.md",
+      "bytes": 26512,
+      "gitBlobSha1": "c67b6d523a2617b41fcf2056b1b643e5d2e0f0d6",
+      "sha256": "5fd149e729689238d63ee9071cf22c464a2b8071dda4cc91edeb79f63e54978c",
+      "installedSourceState": "changed"
+    },
+    {
+      "path": "scripts/local-maintenance/analytics-reader-policy-contract.ps1",
+      "bytes": 2702,
+      "gitBlobSha1": "f941dbc735e16715fb608a44f8b70ad63b24aa74",
+      "sha256": "457688fa1ce531198e56dc2b2e1f8bc3f4969a654b97f290a91b3ac30c930d88",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "scripts/local-maintenance/core.ps1",
+      "bytes": 67500,
+      "gitBlobSha1": "81c09ce0165216e6d77a5fe37ea52d7f24a92592",
+      "sha256": "5f77d7535081ee70082b8e1635953d58e9c9a2b10f6cccbd1ae4765648691fb6",
+      "installedSourceState": "changed"
+    },
+    {
+      "path": "scripts/local-maintenance/lock-safety.ps1",
+      "bytes": 4348,
+      "gitBlobSha1": "55031160212824ad3ff067e8216a5fbb6e8a3542",
+      "sha256": "4cdb29466899083cbe800701b05ed38c5a6bcf3ff89344b9a63ac7e0452c57c5",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "scripts/local-maintenance/migration-diagnostics.cjs",
+      "bytes": 2305,
+      "gitBlobSha1": "919dca80227f3dfe19ad6cf6818b9281a957ddd4",
+      "sha256": "f73676c0d29e2cb9fc9383b972c9aaa43c27142034305f25aba52a2c8cbdc25d",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "scripts/local-maintenance/migration-diagnostics.ps1",
+      "bytes": 2296,
+      "gitBlobSha1": "a6b02782d9f333e2df99d6ab1dfdc4eea5ab827a",
+      "sha256": "558c0bc79b9398455a4c5d1a03903e7a1c3a0861f26dd23fd31f6c07a15785b9",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "scripts/local-maintenance/plan.ps1",
+      "bytes": 7429,
+      "gitBlobSha1": "bed645f353bb340e5b2f99ac7c1ea926d4053206",
+      "sha256": "631ad77c1ef5b6652a25bddb8d10311ecdbf6919a4af1e15511d2c6f1019d2ae",
+      "installedSourceState": "changed"
+    },
+    {
+      "path": "scripts/local-maintenance/runner.ps1",
+      "bytes": 26831,
+      "gitBlobSha1": "a649233f230264dfb80a3851e81f4b421ed24ba8",
+      "sha256": "c0d3645d2ef6891e8589319ebded97765ce7b87083d4dad03a3992f9254fb670",
+      "installedSourceState": "changed"
+    },
+    {
+      "path": "scripts/local-maintenance/session-pooler.ps1",
+      "bytes": 17770,
+      "gitBlobSha1": "793ac64d26e0457e9f44399ce79587e7c43168b6",
+      "sha256": "b8a883e0c5b0f4c96f79f5fb942989af6d951178d496a3bd95c36a7ba9ada758",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "scripts/local-maintenance/sql-audit.ps1",
+      "bytes": 9049,
+      "gitBlobSha1": "dc753f0db8cc758746d7b2f70a40e0b9088a98f3",
+      "sha256": "fd56bac1cee515e4ad7a2c46afb30cdb86366ff264224a07be3e3a0f4a69a058",
+      "installedSourceState": "changed"
+    },
+    {
+      "path": "scripts/local-maintenance/structure-proof.ps1",
+      "bytes": 23066,
+      "gitBlobSha1": "46dbefc524cd81b44deaf294cb44dc87d5379eb7",
+      "sha256": "c04d6eb2a33332f7148f0dc433051e97d0e35b17acc4e21760dd636aa4ad65e2",
+      "installedSourceState": "added"
+    },
+    {
+      "path": "scripts/vercel-migrate.js",
+      "bytes": 2355,
+      "gitBlobSha1": "eb2d57e68ac280276c3ef9e87f5bc29ee48eded9",
+      "sha256": "77886c807b0359e42e73f7d96fa613fa3e946c8ee34e4d7c6e921205b5373c4c",
+      "installedSourceState": "changed"
+    }
+  ]
+}

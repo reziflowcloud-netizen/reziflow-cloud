@@ -1,0 +1,191 @@
+{
+  "event": "ISSUE57_ROLE62_LOCAL_RESULTS",
+  "version": 1,
+  "source": "672f3cb2301c27ab1a4963cf912dd6378a14a4a0",
+  "status": "PASS",
+  "driverVersion": "5.22.0",
+  "actualApplicationHandlers": true,
+  "authContextStubbed": true,
+  "loopbackTrustFixture": true,
+  "providerCalls": 0,
+  "productionConnections": 0,
+  "productionChanges": 0,
+  "checks": [
+    {
+      "name": "actual runtime identity, no administrative flags/memberships/ownership",
+      "status": "PASS"
+    },
+    {
+      "name": "bounded own-metadata proposal works with the restricted app client and no privilege expansion",
+      "status": "PASS"
+    },
+    {
+      "name": "installed Runner cluster-control function capability is measured without granting access",
+      "status": "PASS"
+    },
+    {
+      "name": "historical enabled/no-policy baseline refuses restricted role",
+      "status": "PASS"
+    },
+    {
+      "name": "normal core reads/tasks/notifications and sequence nextval under restricted role",
+      "status": "PASS"
+    },
+    {
+      "name": "#62 filtered bulk resolves only organization CaseStatus and preserves tenant scope",
+      "status": "PASS"
+    },
+    {
+      "name": "#62 new CaseStatus SELECT is required; absent grant refuses atomically without broadening profile",
+      "status": "PASS"
+    },
+    {
+      "name": "raw administration/history/migration access refused with reviewed grants unchanged",
+      "status": "PASS"
+    },
+    {
+      "name": "API tenant/admin/archive refusals retain foreign and active Cases",
+      "status": "PASS"
+    },
+    {
+      "name": "known released Client DELETE partial failure reproduced; history DELETE stays denied",
+      "status": "PASS"
+    },
+    {
+      "name": "fileless archived Case delete uses existing history cascades without history DELETE grant",
+      "status": "PASS"
+    },
+    {
+      "name": "released Organization DELETE rolls DB back at history refusal after an external cleanup attempt",
+      "status": "PASS"
+    },
+    {
+      "name": "released Client/Case external cleanup happens before DB commit; simulated late failure exposes remaining file-order blocker",
+      "status": "PASS"
+    },
+    {
+      "name": "outbox absent from released#62 and no implicit runtime grant",
+      "status": "PASS"
+    },
+    {
+      "name": "separate Draft36 outbox initially denies web; existing migration enables+forces RLS",
+      "status": "PASS"
+    },
+    {
+      "name": "separate Draft36 outbox web enqueue-only policy accepts initial same-context job, no returning/read/update/delete",
+      "status": "PASS"
+    },
+    {
+      "name": "separate Draft36 worker has only select/state updates; no CRM/history/ledger/insert/delete/key move",
+      "status": "PASS"
+    }
+  ],
+  "knownBlockers": [
+    {
+      "name": "Released Client DELETE is not atomic under append-only history profile",
+      "observed": "HTTP500; Payment/Comment/CommentRevision removed before forbidden StatusHistory DELETE; Client/Case/history retained",
+      "productionSwitchSafe": false
+    },
+    {
+      "name": "Organization deletion requires direct history DELETE in released source",
+      "observed": "HTTP500 with complete DB rollback and CaseDocument retained, but external cleanup stub called once before the transaction; do not grant history DELETE",
+      "productionSwitchSafe": false
+    },
+    {
+      "name": "Released Client/Case/Organization clean external files before DB commit",
+      "observed": "Synthetic provider stubs invoked before later database refusals on all three paths; no real provider or file was touched",
+      "productionSwitchSafe": false
+    }
+  ],
+  "applicationTables": 52,
+  "directAppendOnlyTables": 3,
+  "boundedOwnMetadata": {
+    "readOnly": true,
+    "identityPrivatelyMatched": true,
+    "statementTimeout": "3s",
+    "lockTimeout": "1s",
+    "membershipCount": 0,
+    "adminOptionCount": 0,
+    "ownedRelations": 0,
+    "ownedSchemas": 0,
+    "ownedFunctions": 0,
+    "administrativeFlagsAbsent": true,
+    "localObservedBackendTls": false,
+    "productionAttested": false
+  },
+  "runnerApplicationClusterProof": {
+    "controlSystemExecuteAllowed": true,
+    "accessGrantedToPass": false,
+    "installedRunnerOrProfileChanged": false,
+    "installedCompatibilityAttested": false
+  },
+  "reviewOnlyRlsPolicySimulated": true,
+  "historicalBaselineTables": 32,
+  "rowTenantIsolationSuppliedByRole": false,
+  "filteredBulkCaseStatusQueryScopePrivatelyVerified": true,
+  "organizationDeleteBeforeCommitProviderStubCalls": 1,
+  "roleSwitchReady": false,
+  "outboxFixtureOnly": true,
+  "releasedSourceMutated": false,
+  "expectedKnownBlockers": 3,
+  "safeHandlerErrorCount": 4,
+  "ownedClusterStopped": true,
+  "retainedOwnedFiles": true,
+  "serverVersion": "18.6",
+  "exactReleasedSourceVerified": true,
+  "sourceGuard": "git diff against672f3cb for src/prisma/certs/package/lock/next.config; dependency package/lock/schema normalized checkout bytes equal; actual generated client5.22",
+  "testFileSha256": {
+    "restricted-role62.mjs": "f813de6a29d89d66a0903813eb6d06dab269fa32085cc8de5957ea67bb9f822e",
+    "run-owned-local.py": "c9bb6edd2a9a1a5148e3f0da2b926c0326f6df664e77c40ebcd2aa5d10f34611",
+    "fixtures/cleanup-role-profile.sql": "64f9f9d39faa5ecc7b136e4207869a90a4ce0fff6ace5b04736848ac10084fac",
+    "fixtures/crm-rls-baseline.json": "a2ba061ef48375ff5e767af06652bb17cf345a60dac7c0f6783fcaa04b0c9fd4",
+    "fixtures/crm-runtime-rls-profile.sql": "618371bde8cb9c7a29fe0a5c172197aaf9d77518b7cc1b62001f350f981eb98c",
+    "fixtures/outbox-draft36.sql": "0add7f9706b800330d9fca5e04fa4fe231fc2b5392c6993e596c822814ff7138",
+    "fixtures/runtime-role-profile.json": "5d79fcf2860f12434d3f029bf4435854729a8663f0128c85a329fe1ddfc85340"
+  },
+  "fixtureProvenance": {
+    "historicalRlsBaseline": {
+      "blob": "ed3ec7d560063526972b39557ea392dcad3c7143",
+      "source": "8425442a972891ed843ef3c944c17b2889da3832"
+    },
+    "outboxProfile": {
+      "blob": "03036c41d2777e4a71e7929722f7928894fb5cc4",
+      "source": "60eeb54fdc4c9675bcc3eec3f85b047896688d35"
+    },
+    "outboxMigration": {
+      "blob": "125c65036a2f5a70d02aad308d6cba51fdd9bc60",
+      "source": "60eeb54fdc4c9675bcc3eec3f85b047896688d35"
+    },
+    "runtimeProfile": {
+      "blob": "f093cd373f9677ca6a05c4d9b58206a874f17b3d",
+      "source": "8425442a972891ed843ef3c944c17b2889da3832"
+    },
+    "exactRuntimePolicy": {
+      "blob": "f3d325a262e2e5ee4155d74d1f61655be21b08a3",
+      "source": "8425442a972891ed843ef3c944c17b2889da3832"
+    }
+  },
+  "evidenceLimits": [
+    "New loopback PostgreSQL18.6 only; no17.12/18.7 execution in this local receipt",
+    "Authentication request context stubbed; provider effects stubbed; not HTTP/vendor/login/TLS attestation",
+    "Conservative reviewed DML profile, not a proof of minimum column grants",
+    "Shared DB role is not per-tenant RLS; actual route predicates remain necessary",
+    "Outbox exact SQL capability fixture separate from released#62; no worker/storage/encryption execution or migration release",
+    "No installed Runner or driver rerun; accepted existing10/10 CI reused by parent",
+    "Role switch NO-GO; tests deliberately reproduce known unsafe deletion outcomes without widening history rights"
+  ],
+  "maintenanceRunnerDecision": {
+    "newRuntimeAndOutboxPoliciesAcceptedByInstalledRunner": false,
+    "scriptsEqualToReviewedOperator": true,
+    "productionFunctionCapabilityKnown": false,
+    "installedPackageOrProfileChanged": false,
+    "applicationTargetFunctionAvailableOnOwnedFixture": true,
+    "newProtectedProfileAndFreshSealedPlanRequiredForChangedRoleOrPolicy": true,
+    "separateReviewedCompatibilityWindowRequired": true,
+    "freshRunnerOrDriverRun": false,
+    "automaticGrantOrAdminCredentialSubstitution": false,
+    "installedPolicyContract": "exact seven analytics-reader policies only; no runtime/outbox policy support",
+    "acceptedExistingCiReused": true,
+    "installedSource": "7e6ba826f01cb962a8f490ce48d4f278645a1d9e"
+  }
+}

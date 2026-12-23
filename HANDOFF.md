@@ -1,11 +1,202 @@
 # LegalHub CRM Handoff
 
+## Issue57 coordinator7989027213 — offline C1/MCP preparation, 2026-12-23
+
+[Single decision/recovery packet](docs/issue57-client-release-recovery-20261222.md)
+now selects#62 672f3cb2301c27ab1a4963cf912dd6378a14a4a0. Separate inactive DPAPI
+source/recovery record prepared/readback PASS from existing protected metadata
+and coordinator alias/READY confirmation; old56 proposal byte-unchanged, no
+credential copied/approved and no fresh provider call. [Receipt](docs/evidence/issue57-c1-inactive-62-recovery-20261223.json).
+Existing install receipts do NOT establish current Vercel actor/input. [R1 protocol](docs/issue57-c1-current-process-proposal-20261223.md)
+is bounded own-metadata only, NOT executed; safe current-process invocation is
+unestablished and a new build cannot retroactively attest an old captured input.
+
+[New local restricted-role evidence](docs/issue57-c1-role62-local-20261223.md):
+17/17 PG18.6 checks PASS including62 scoped bulk CaseStatus, metadata bounds,
+history refusals and separate exact Draft36 outbox web/worker capabilities. Known
+Client partial DB loss, Organization history refusal and external cleanup before
+commit on all3 deletion paths keep role switch NO-GO. No history grant widened.
+[Installed Runner compatibility](docs/issue57-c1-runner-role-compatibility-20261223.md)
+requires a separately reviewed closed runtime/outbox contract/profile/restore
+candidate; existing7e6 install/guards unchanged. pg_control_system works locally
+without GRANT; Production capability UNKNOWN, no default denial inferred.
+
+[Original session review](docs/issue57-c1-install-session-review-20261223.md):
+exact client-result anchor2026-12-22T16:07:49.206Z retained; exact SQL start/end and
+individual metadata were not retained. Provider retention UNKNOWN; both origins
+unattributed. Bounded R2 retention/continuity request prepared, no fresh snapshot/
+log read or repeated owner question. [Source63/64 review](docs/issue57-c1-source-63-64-review-20261223.md)
+reuses existing5/5+6/6 CI;119/116 build-only,64 unwired and privacy unchanged.
+MCP-only [Draft65](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/65)
+HEAD a3e3e18f22acf1a266d6d43eb1bc6b58a3e7b324 depends on64. All15 Analytics blobs
+and62 core/status/schema/CA preserved;13 UI edits are nullable navigation only.
+Shared-demo denial added at5 MCP boundaries; no normal CRM permission change.
+Local build/OAuth9/9/source+demo2/2/private restore/actual Next adapter PASS;
+Linux-only HTTPS intentionally not run on Windows, exact CI tracked on Draft65.
+Historical private bindings redacted before first publication; default OFF and
+auto-deploy OFF. New MCP client inventory is not inherited119/116 runtime proof.
+
+No Production/provider/access/env/roles/grants/migration/deploy/Enforcement/merge
+or cost change; no Preview/installed-driver/Stripe rerun. C1/E1/pilot unexecuted,
+MCP OFF. Future-build recovery stays separate from immutable deployment rollback.
+Earlier snapshot/source-pin/pending-bootstrap sections below are historical.
+
 ## Case status filter candidate — 2026-12-23
 
 Existing case rows may store a default translation absent from the tenant's
 status catalog. Resolve only unambiguous built-in aliases for list counts,
 filters, bulk validation and the new-case form. No data rewrite or migration.
 See CASE_STATUS_PASS in framework browser CI. Release requires owner approval.
+
+## Issue57 actual Next hosted candidate PASS; Production unchanged — 2026-12-23
+
+Owner reset resolved new synthetic credential synchronization after the desktop
+clipboard launcher path was fixed and copying verified. [Actual hosted report](docs/issue57-next-rehearsal-20261223.md)
+and [sanitized receipt](docs/evidence/issue57-c1-next-hosted-20261223.json): Draft61
+c321806 on released#56, actual normal password login3/18HTTPS requests, own fixture
+sets A10/2/2 and B5/1/1, nested/override isolation and secure-cookie/CSRF/private/
+platform guards PASS. Actual shared Prisma5.22 cold/warm/controlled reconnect
+confirmed on SAME server instance, Linux CA path/hash matched, strict frontend
+TLS true; observed Pooler backend TLS FALSE remains explicit. Candidate proof
+only; no Production attestation. Test-only Draft61 NEVER MERGE/promote.
+
+Separate new Free/Nano project only:55 migrations, fresh restricted52-model DML
+actor(no admin/membership/ownership/ledger/DDL), two active synthetic tenants plus
+one retained migration bootstrap organization. No Production secret/fallback.
+[Credential logging test](docs/evidence/issue57-c1-password-log-safety-20261223.json)
+PASS for success/inner failure/cancellation; provider logging/grants unchanged.
+Preview/access retired;19 branch settings removed, original33 metadata unchanged,
+old authorized URL404 before expiry, new app actor NOLOGIN; separate DB PAUSED
+confirmed in the dashboard and recorded in receipt. No new paid service. At teardown#56
+remained current/READY. A later independent PR62 release is now READY at main
+672f3cb2301c27ab1a4963cf912dd6378a14a4a0; this executor did not merge/deploy it.
+Critical connection inputs unchanged; sealed#56 C1 source/recovery selection needs
+rebinding before any#62 C1 release. MCP OFF, this executor Production SQL/env/roles/grants/SSL/
+schedules/migrations/deployment/PREFLIGHT/APPLY unchanged. Stripe0.
+
+[Single C1/recovery packet](docs/issue57-client-release-recovery-20261222.md) keeps
+actor/provenance and two historical connection origins unresolved. C1 and E1
+not executed; immutable rollback is distinct from recovery of future builds.
+Prior installation, H1, driver4/4/vendor/history not repeated; accepted regression
+scope preserved. Earlier bootstrap/refusal/pending-runtime sections below are
+historical and superseded by this actual receipt.
+
+## Issue57 isolated project created; bootstrap blocked - 2026-12-23
+
+New synthetic Free/Nano project in Ireland observed Healthy, Data API disabled,
+no repository connection. [Bootstrap receipt](docs/evidence/issue57-c1-synthetic-bootstrap-20261223.json).
+Protected bootstrap/session passwords are locally consistent but authentication
+is refused on both the verified Session Pooler and same-target Direct path with
+strict certificate/hostname checks. No password guessing, weaker TLS or fallback.
+No schema/role/grant/fixture operation attempted, no Preview values/deployment or
+endpoint lifetime started. Secure owner credential synchronization for this new
+synthetic project is required; no Production credential is requested or borrowed.
+Draft61 c321806 actual-Next build/CI evidence remains valid, hosted test pending.
+Root prepared private setup/fixture/HTTP harnesses with bounded calls, closed ACL,
+fixed new-project/source checks and no raw secret/error output. Completed H1,
+installation, driver matrix/vendor/history/Stripe tests not repeated. Production
+and SSL unchanged; MCP OFF. Earlier not-created statements below are historical.
+
+## Issue57 C1 decision evidence - 2026-12-23
+
+Coordinator7984636065: completed driver4/4/installation/H1 accepted and not
+repeated. [Single C1 decision/recovery packet](docs/issue57-client-release-recovery-20261222.md)
+now records the sealed LOCAL actor as ADMINISTRATIVE, not least privilege:
+createRole/createDb/replication/bypassRls true, superuser false; matches prior
+LOCAL identity, deployed Vercel actor unknown. No blind credential substitution.
+[Role review](docs/evidence/issue57-c1-role-review-20261223.json) uses existing
+sealed results only, no DB query. [Operator reconciliation](docs/issue57-residual-client-closure-20261222.md)
+covers schedules/startup/launchers/pgAdmin safe metadata and dated HTTPS job
+records; two old connections remain unattributed, no repeated owner questions.
+[Actual Next rehearsal preparation](docs/issue57-next-rehearsal-20261223.md):
+Draft61 test-onlyc321806 on released#56, NEVER MERGE; private bounded actual app
+client observer, no public diagnostics. Separate Free synthetic organization $0,
+new project form prepared but not created; mandatory initial credential entry
+pending. Fresh bootstrap password DPAPI-sealed; no Production secret borrowed.
+No Preview deployed, endpoint lifetime not started, no hosted PASS claimed.
+CA canonical Linux LF70072358 differs from Windows CRLF1dcaafbf with identical
+DER; no rotation. Production/main remains e1d5406; no env/SSL/roles/grants/
+schedule/migration/deployment/PREFLIGHT/APPLY/MCP change. Stripe0.
+
+## Issue57 authenticated installed drivers - 2026-12-22
+
+Coordinator7970323681 owner personal-use declarations reconciled against existing
+operator records: [known, retired and unresolved clients](docs/issue57-residual-client-closure-20261222.md).
+No repeat owner questions; two prior unattributed connections remain unresolved.
+
+[Actual matrix](docs/evidence/issue57-authenticated-drivers-20261222.json): installed
+libpq18.6/Prisma5.22 PASS on approved Direct5432 and Transaction6543, role/session/
+prior physical binding, READ ONLY and one controlled reconnect per driver/path.
+Direct backend TLS true, Pooler backend false; no business rows or persistent
+writes. Installed source7e6ba826/profile/environment/CA unchanged. [Report](docs/issue57-authenticated-driver-check-20261222.md).
+[Inactive exact CRM candidate/recovery](docs/issue57-client-release-recovery-20261222.md)
+prepared: sourcee1d5406, DATABASE_URL strict TLS/pgbouncer only; preserve local
+input/limits, leave Vercel DIRECT_URL untouched. No captured Vercel input/actor
+or actual Next CA path attestation; C1/E1 remain separate unexecuted decisions.
+No Production settings/SSL/roles/grants/migrations/PREFLIGHT/APPLY or Stripe calls.
+Installation/metadata checks complete; earlier NOT VERIFIED driver notes historical.
+
+
+## Issue57 Runner installed locally - 2026-12-22
+
+[Actual installation](docs/issue57-runner-installed-20261222.md) and
+[sanitized receipt](docs/evidence/issue57-runner-installed-20261222.json): full
+source7e6ba826, protected reader-only v1 profile and explicit desktop/four-wrapper
+selection PASS; previousbb0ef241/profile retained unchanged. Canonical76/55 proof,
+Node24.14/Prisma5.22, package/profile ACL and offline STATUS0 verified. STATUS
+reads historical PREFLIGHT_BLOCKED, current DB UNKNOWN. Installation moved to an
+existing second disk after initial ENOSPC; operational directories unchanged.
+After initial unavailability/manual network restoration, unchanged Direct TCP
+and strict auth-free TLS1.3 PASS (Node SSLRequest, no identity/password/SQL/fallback).
+Live compatibility NOT VERIFIED. [Residual client closure](docs/issue57-residual-client-closure-20261222.md)
+requires only two workload categories; authoritative installed Vercel DB-input
+receipt not found in reviewed scope. Client/recovery and SSL plan prepared;
+Production/SSL/migrations/Vercel/roles unchanged, MCP OFF/reader NOLOGIN, Stripe0.
+Earlier not-installed statements below are historical.
+
+
+## Issue57 final offline SSL preparation - 2026-12-22
+
+[Canonical status](docs/issue57-local-progress-20261222.md) now separates observed,
+proposed and unavailable client evidence. [Client closure contract](docs/issue57-client-evidence-contract-20261222.md)
+and [Sensitive-input/recovery plan](docs/issue57-client-release-recovery-20261222.md)
+prevent treating local settings or H1 as deployed CRM proof. Runner is pinned to
+full clean source7e6ba826, with76 canonical files/55 migrations independently
+hash-verified; [installation/recovery window](docs/issue57-runner-install-window-20261222.md)
+is prepared, not executed. [Pilot evidence contract](docs/issue57-pilot-evidence-contract-20261222.md)
+corrects URL-routing digest versus physical DB binding ambiguity; no actual
+manifest/pins/consent generated. Read-only provider metadata still shows#56 READY,
+33 settings and no H1 branch entries. No new DB/vendor/H1/Stripe tests, Production
+or installed Runner changes. SSL NO-GO: actual CRM configuration/active-client
+closure and separate Runner/client/Enforcement decisions remain.
+
+
+## Issue57 H1 actual hosted TLS and cleanup - 2026-12-22
+
+Owner-authorized single protected Preview PASS at exact Draft60 source
+0a42d49ebe94f51744a40bd2787e5fc86f957dac; [Linux18 checks](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51112516524) PASS.
+Actual Prisma5.22 pinned CA at /var/task/certs/supabase-prod-ca-2021.pem, strict
+options, private role/binding and backend TLS, cold/warm/reconnect3/3; wrong
+bearer401, authorized200. Own metadata only, no CRM data. Endpoint deleted/access
+link revoked; old authorized URL404, all18 temporary branch entries removed,
+original33 IDs/scopes/types unchanged. Teardown17:12Z within the allowed60 minutes.
+[Sanitized evidence](docs/evidence/issue57-h1-hosted-tls-20261222.json) and
+[full hosted result/limits](docs/issue57-hosted-tls-validation-20261222.md).
+Production READY remains e1d5406fa388dfe35dba02bdfa94ad2962baa7b9, login200.
+SSL/Production/installed Runner unchanged; MCP OFF/reader NOLOGIN; Stripe calls0.
+Issue57 remains open: deployed CRM Sensitive/CA attestation, external-client
+closure and separate Runner/client/Enforcement windows still required. Older
+preparation-only statements below describe the state before this completed H1.
+
+
+## Issue57 SSL preparation continuation - 2026-12-22
+
+[Canonical updated report](docs/issue57-local-progress-20261222.md). Coordinator/PR59 reconciled: current59 c01f536bd8e1de0ddb9a6bfd6af18dadc5aebb62,119handlers/116shared-Prisma CA traces, five Linux/regression jobs PASS. MCP reference54 03e2f5cb5db17d446003cf82643a149eaaadba5c, all five workflows PASS. Minimal reader-only Runner candidate/profile prepared; local reader18/18, structure129/129 and transport39/39 checks PASS, not installed. Inactive standalone hosted canary, safe packaging and redacted TLS diff prepared; no endpoint/deployment/credential installation. Preview inherits nine real environment entries, which must be neutralized. Owner external-client inventory uncertain; momentary aggregate is not closure. SSL NO-GO pending actual hosted/deployed attestation, client closure and separate Runner/client/Enforcement windows. Main/Production remain #56; MCP OFF/reader NOLOGIN. Stripe not rerun. [Hosted plan](docs/issue57-hosted-tls-validation-20261222.md), [Runner](docs/issue57-runner-client-readiness-20261222.md). Earlier sections are historical.
+
+## Earlier Issue57 recovery/identity cycle - 2026-12-22
+
+[Current operator status and release sequence](docs/issue57-local-progress-20261222.md). Actual main/READY Production: e1d5406fa388dfe35dba02bdfa94ad2962baa7b9 (#56); no new application release. Encrypted Google Drive archive, exact downloaded-copy comparison, source-free fresh protected restore and owner recovery custody PASS; no actual second-machine drill claimed. Authorized narrow database preparation executed: private runtime/publisher LOGIN verified; CRM reader prepared at 31 columns/7 tables/7 policies, still NOLOGIN with no password installed. MCP OFF. CRM Session and Transaction Pooler backend TLS are false despite strict client TLS; deployed Sensitive client settings remain unattested. [TLS gate and separate change-window sequence](docs/issue57-tls-gate-20261222.md). MCP reference #54 exact68fd63e2ee09aa7b09a1eeb6257f35b902631846 fixes catalog predicate ordering; all five exact-head workflows PASS. Independent release/disclosure pins, manifest, provider privacy/retention and live pilot gates remain. Staged single-pilot release approval persists; shared-demo protection must survive. Stripe actual Sandbox activation and key retirement PASS; exactly one payment, do not repeat. Do not close #57 or replay interrupted operations. Older sections below are historical.
+
 
 ## Password demo isolation candidate — 2026-12-22
 

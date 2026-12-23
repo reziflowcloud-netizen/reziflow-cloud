@@ -1059,7 +1059,12 @@ datasource db {
       'exact approved Unicode literal bytes remain accepted'
   } finally { [IO.File]::WriteAllBytes($unicodeFile, $convertedUnicode) }
 
-  $productionFiles = @(Get-MigrationFiles $repo)
+  $currentMigrationFiles = @(Get-MigrationFiles $repo)
+  # This is the historical October ledger fixture, not today's complete chain.
+  # Later additive migrations must not be relabelled as rows in that snapshot.
+  $historicalLastMigration = '20261027120000_meta_lead_ads_multitenant'
+  $productionFiles = @($currentMigrationFiles | Where-Object Name -CLE $historicalLastMigration)
+  Assert ($productionFiles.Count -eq 54) 'historical October fixture retains its exact 54-file boundary'
   $historical = @($productionFiles | Where-Object Name -eq '20261011180000_document_checklist_v2')[0]
   Assert ('95254cd60c62e2013b2f92696a012ab6698bfd0452b272f6d22049bcbdcbbe0b' -in
       $historical.AllowedAppliedSha256) 'historical mixed-EOL exact checksum'
@@ -1077,6 +1082,15 @@ datasource db {
   $productionShape = Compare-MigrationLedger $productionFiles $productionShapeLedger @($pendingLeadAds)
   Assert ($productionShape.AppliedCount -eq 53 -and @($productionShape.Pending).Count -eq 1) `
     'offline reconstructed 53-row checksum pattern with new pending migration'
+  # Independently cover every later file as well; the frozen fixture is not a
+  # permission to omit current migrations from checksum/ledger verification.
+  $laterLedger = @($currentMigrationFiles | Where-Object Name -CGT $historicalLastMigration | ForEach-Object {
+    [pscustomobject]@{name=$_.Name;checksum=$_.ApprovedSha256;applied=$true;failed=$false}
+  })
+  $currentShape = Compare-MigrationLedger $currentMigrationFiles @($productionShapeLedger + $laterLedger) @($pendingLeadAds)
+  Assert ($currentShape.AppliedCount -eq ($currentMigrationFiles.Count - 1) -and
+      @($currentShape.Pending).Count -eq 1 -and $currentShape.Pending[0] -ceq $pendingLeadAds) `
+    'entire current migration chain remains checked separately from historical snapshot'
   $extraLfLedger = @($productionShapeLedger | ForEach-Object { $_.PSObject.Copy() })
   @($extraLfLedger | Where-Object name -eq $historical.Name)[0].checksum =
     'e46065067be1b22c70e88b04b9b4f2becbec33e30e12d8aaabe1c65c6b24e179'

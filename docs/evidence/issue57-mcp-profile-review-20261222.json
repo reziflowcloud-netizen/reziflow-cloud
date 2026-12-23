@@ -1,0 +1,22 @@
+{
+  "kind": "review only; no role or grant changes executed",
+  "sourceRevision": "70ccd44ee38632b0151d5e38ca778385f8ddf3bb",
+  "files": [
+    {
+      "path": "scripts/security/mcp-crm-reader.sql",
+      "sha256": "a26228b05c64a9992d1e9157b355cdf956ccbd9ccd30bdc679221fd7124ac690"
+    },
+    {
+      "path": "scripts/security/crm-analytics-reader-rls-profile.sql",
+      "sha256": "7d40442c19f9a3d5963046ceeb0f97a4f93629f7dcabd966940a8c3cd4e83bc3"
+    }
+  ],
+  "readerTables": 7,
+  "readerSelectColumns": 31,
+  "readerSelectPolicies": 7,
+  "unrelatedCrmRuntimeRoleChanged": false,
+  "historyPolicyChanged": false,
+  "outboxChanged": false,
+  "runnerInstalled": false,
+  "crmSslChanged": false
+}

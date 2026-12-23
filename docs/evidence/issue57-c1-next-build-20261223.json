@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "event": "C1_NEXT_ADAPTER_LINUX_BUILD_VERIFIED",
+  "source": "c3218065c9435a7a71ff1681518f30d2f2c22d13",
+  "base": "e1d5406fa388dfe35dba02bdfa94ad2962baa7b9",
+  "workflowRun": 51286231238,
+  "job": 158425785772,
+  "canonicalSourceInputsEqual": true,
+  "actualLinuxBaseBytesEqual": true,
+  "equivalence": [
+    {
+      "path": "package.json",
+      "sha256": "0aad2da7900060ade0f51ba55221902e1f0d545f6ebd9388d07602f91827c32e",
+      "canonicalGitBlobEqual": true,
+      "baseBytesEqual": true
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "eb6db22292adb924aaa36fbce04d3e7df2205a6b3dd2ea7146601fa84f036eee",
+      "canonicalGitBlobEqual": true,
+      "baseBytesEqual": true
+    },
+    {
+      "path": "next.config.js",
+      "sha256": "56888f210a3edb56ab45f39d351651c842d5580c7bb706ba472b83bb8f97bc9e",
+      "canonicalGitBlobEqual": true,
+      "baseBytesEqual": true
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "sha256": "2c91536c1f0f62e0e839925c1ce0345bc3deaa53d5510cf1f707f657d6a81f12",
+      "canonicalGitBlobEqual": true,
+      "baseBytesEqual": true
+    },
+    {
+      "path": "certs/supabase-prod-ca-2021.pem",
+      "sha256": "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7",
+      "canonicalGitBlobEqual": true,
+      "baseBytesEqual": true
+    }
+  ],
+  "testOnlyDeltas": [
+    {
+      "path": ".github/workflows/c1-next-rehearsal.yml",
+      "sha256": "e1d53d409b9759f5374d89cf91b6e749b8c2e08d1a2541c1ddaae936094bac37"
+    },
+    {
+      "path": ".github/workflows/framework-readiness.yml",
+      "sha256": "18d8da19b63b20b72304f2627714f84d4670ee8a4794a600dbe396da6da0894f"
+    },
+    {
+      "path": ".github/workflows/meta-lead-ads-release-candidate.yml",
+      "sha256": "832af04c44b2ea6eb992ebd652942689eeed3a740a137822e8371fc379dadf2f"
+    },
+    {
+      "path": "docs/issue57-next-rehearsal-adapter-20261223.md",
+      "sha256": "86b93b3586a167f2892aa7ce813f9cce11fe5703f2f44be3df92207da65e28a5"
+    },
+    {
+      "path": "scripts/security/c1-next-source-equivalence.mjs",
+      "sha256": "4c663b3e501ef2d383c2251908f23beaccb0ce5979e32ac9f759e41ceeebc77d"
+    },
+    {
+      "path": "src/app/api/auth/login/route.ts",
+      "sha256": "501259c741e1261bdf926197ed7f94d11243906b5b78c6d2dddc23f9d24d4a1b"
+    },
+    {
+      "path": "src/lib/c1Rehearsal.ts",
+      "sha256": "ded6b7261f871ede522ad570a2cd1134bbe4f2ac472e4cc0dd02668bc5c928f9"
+    },
+    {
+      "path": "src/lib/c1RehearsalPolicy.ts",
+      "sha256": "ec4546a9c0ab6e2e84e2f4d9e12e0cebe61acdb7535941a12ccfae512111c8da"
+    },
+    {
+      "path": "src/lib/prisma.ts",
+      "sha256": "5837d47aa1712d0653e59cdf269c42b8692313adb917b0b96776abb97fb0ee91"
+    },
+    {
+      "path": "src/middleware.ts",
+      "sha256": "6cbc871b88484fa200036d67d468531a88683eaaa78c93f5490e4617522e02cb"
+    },
+    {
+      "path": "tests/security/c1-next-rehearsal.test.mjs",
+      "sha256": "5607fa4b0136f9b9f2fdb0801066338cb0740029cff846ce3153065defa8423a"
+    },
+    {
+      "path": "vercel.json",
+      "sha256": "92f6cafa4cca50aa476bcfed66f1c1270b43380d74d26388738133e12e2e1aaa"
+    }
+  ],
+  "reviewedDeltaCount": 12,
+  "focusedPolicyTestsPassed": 5,
+  "typeScriptPassed": true,
+  "nextBuildPassed": true,
+  "artifactExclusionPassed": true,
+  "actualLoginCaTracePassed": true,
+  "actualAppObserverBundled": true,
+  "ordinaryFrameworkBrowserJob": "SKIPPED-exact-private-test-branch-not-a-PASS",
+  "inheritedMultiselectBrowserStep": "SKIPPED-exact-private-test-branch-not-a-PASS",
+  "syntheticWebhookJob": "PASS",
+  "databaseConnected": false,
+  "hostedPreviewExecuted": false,
+  "productionAttested": false
+}

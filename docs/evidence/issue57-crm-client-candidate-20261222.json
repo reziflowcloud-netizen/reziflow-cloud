@@ -1,0 +1,45 @@
+{
+  "event": "CRM_CLIENT_REPLACEMENT_DECISION_PREPARED",
+  "preparedUtc": "2026-12-22T22:49:27.8665543Z",
+  "crmSourceRevision": "e1d5406fa388dfe35dba02bdfa94ad2962baa7b9",
+  "proposedVercelKey": "DATABASE_URL",
+  "mode": "transaction",
+  "port": 6543,
+  "changes": [
+    {
+      "name": "sslmode",
+      "previous": "absent",
+      "proposed": "require"
+    },
+    {
+      "name": "sslaccept",
+      "previous": "absent",
+      "proposed": "strict"
+    },
+    {
+      "name": "sslcert",
+      "previous": "absent",
+      "proposed": "/var/task/certs/supabase-prod-ca-2021.pem"
+    },
+    {
+      "name": "pgbouncer",
+      "previous": "absent",
+      "proposed": "true"
+    }
+  ],
+  "hostCredentialDatabasePreserved": true,
+  "unrelatedQueryValuesPreserved": true,
+  "connectionLimitsChanged": false,
+  "leaveVercelDirectUrlUntouched": true,
+  "localActorAuthenticated": true,
+  "deployedActorEqualityEstablished": false,
+  "deployedInputEqualityEstablished": false,
+  "crmRuntimeCaPathAttested": false,
+  "configurationInstalled": false,
+  "readyForDeployment": false,
+  "protectedPacketPrepared": true,
+  "secretOutput": false,
+  "schemaVersion": 1,
+  "inputProvenance": "Protected existing LOCAL application input; not the captured Vercel input",
+  "diagnosticLimitsPromoted": false
+}
