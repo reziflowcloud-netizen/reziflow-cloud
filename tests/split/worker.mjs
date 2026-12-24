@@ -29,7 +29,11 @@ try{
   const app=next({dev:false,dir:resolve('tests/split'),hostname:'127.0.0.1',port:input.port})
   await app.prepare()
   const handler=app.getRequestHandler()
-  const server=createServer(input.endpoint,(req,res)=>{
+  const server=createServer({...input.endpoint,ca:input.tls.ca,requestCert:true,rejectUnauthorized:true},(req,res)=>{
+    if(req.socket.getPeerCertificate().subject.CN!=='proxy'||req.headers.forwarded||
+       Object.keys(req.headers).some(k=>k.startsWith('x-forwarded-'))){
+      res.writeHead(403);res.end();return
+    }
     if(!req.url.startsWith('/api/legalhub/')){res.writeHead(404);res.end();return}
     handler(req,res)
   })

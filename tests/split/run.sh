@@ -21,7 +21,7 @@ for db in crm private; do
   initdb -D "$root/$db" -U synthetic --auth-local=trust --auth-host=scram-sha-256 --no-locale -E UTF8 >/dev/null
 done
 openssl req -new -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=FixtureCA -keyout "$root/ca.key" -out "$root/ca.crt" 2>/dev/null
-for role in postgres gateway authority worker; do
+for role in postgres gateway authority worker proxy; do
   openssl req -new -nodes -newkey rsa:2048 -subj "/CN=$role" -keyout "$root/$role.key" -out "$root/$role.csr" 2>/dev/null
   printf 'subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth,clientAuth\n' > "$root/ext"
   openssl x509 -req -in "$root/$role.csr" -CA "$root/ca.crt" -CAkey "$root/ca.key" -CAcreateserial -days 1 -extfile "$root/ext" -out "$root/$role.crt" 2>/dev/null

@@ -133,7 +133,7 @@ async function run(){
   const hits=new Set()
   await listen(createServer(cert('gateway'),(req,res)=>{
     const index=active
-    const upstream=forward({hostname:'127.0.0.1',port:3451+index,method:req.method,path:req.url,headers:req.headers,ca,agent:false},r=>{
+    const upstream=forward({hostname:'127.0.0.1',port:3451+index,method:req.method,path:req.url,headers:req.headers,ca,...cert('proxy'),agent:false},r=>{
       if(r.headers['x-synthetic-next']!==workers[index].pid){res.writeHead(502);res.end();r.resume();return}
       hits.add(index)
       res.writeHead(r.statusCode,r.headers);r.pipe(res)
@@ -253,6 +253,9 @@ async function run(){
   assert.equal(journal.filter(r=>r.tool==='analytics_summary'&&r.outcome==='allowed').length,2)
   assert.equal(journal.filter(r=>r.tool==='analytics_catalog'&&r.outcome==='allowed').length,1)
   assert.ok(journal.some(r=>r.tool==='analytics_summary'&&r.outcome==='denied'))
+  step('transaction')
+  const {proveTransactions}=await import('./transaction.mjs')
+  await proveTransactions(owner,boot)
   console.log('SPLIT_NEXT_PASS instances=2 private=2 idlePeer=1 publisher=0 crmPool=0 stopped=true')
 }
 try{await run()}catch(error){
