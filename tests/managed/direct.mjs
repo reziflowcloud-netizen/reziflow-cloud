@@ -45,7 +45,7 @@ let authority
 let phase='prepare',active=0,checks=0
 const step=name=>{phase=name;console.log('STAGE '+name)}
 async function worker(input){
-  const child=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','PATH=/usr/bin:/bin','HOME=/nonexistent','NEXT_TELEMETRY_DISABLED=1','NODE_ENV=production','NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),process.execPath,'tests/durable/worker.mjs'],{stdio:['pipe','pipe','pipe']})
+  const child=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt','SSL_CERT_DIR=/etc/ssl/certs','PATH=/usr/bin:/bin','HOME=/nonexistent','NEXT_TELEMETRY_DISABLED=1','NODE_ENV=production','NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),process.execPath,'tests/durable/worker.mjs'],{stdio:['pipe','pipe','pipe']})
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   const exit=once(child,'exit')
   child.stderr.on('data',()=>{})

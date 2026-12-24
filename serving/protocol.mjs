@@ -12,7 +12,7 @@ export const request=z.strictObject({
   scope:hash, nonce:hash, time:z.number().int(), client:z.string().min(1).max(128),
   phase:z.enum(['view','approve','grant']), handle:hash, binding:hash, version:z.number().int().nonnegative().nullable(),
 })
-const response=z.strictObject({challenge:hash,version:z.number().int().nonnegative(),time:z.number().int()})
+const response=z.strictObject({challenge:hash,witness:hash.optional(),version:z.number().int().nonnegative(),time:z.number().int()})
 export function seal(body,key) {
   const data=JSON.stringify(body)
   return JSON.stringify([data,sign(null,Buffer.from(data),key).toString('base64url')])
@@ -28,7 +28,7 @@ export function read(packet,key,schema) {
 export function distinctKeys(signing,peer){
   if(signing.asymmetricKeyType!=='ed25519'||peer.asymmetricKeyType!=='ed25519'||createPublicKey(signing).equals(peer))deny()
 }
-export function decisionClient(config,transport,privateKey,authorityKey) {
+export function decisionClient(config,transport,privateKey,authorityKey,witness) {
   distinctKeys(privateKey,authorityKey)
   const scope=scopeOf(config), {pin,clients,issuer,consent}=structuredClone(config)
   async function check(phase,client,handle,binding,version=null) {
@@ -39,7 +39,7 @@ export function decisionClient(config,transport,privateKey,authorityKey) {
       const packet=await Promise.race([transport(seal(body,privateKey)),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),3000)})])
       const result=read(packet,authorityKey,response)
-      if(result.challenge!==digest(body)||Date.now()-body.time>3000) deny()
+      if((config.pilot&&(!witness||witness!==result.witness))||result.challenge!==digest(body)||Date.now()-body.time>3000) deny()
       return {id:pin.id,organizationId:pin.organizationId,sessionVersion:result.version}
     } catch {deny()} finally {clearTimeout(timer)}
   }

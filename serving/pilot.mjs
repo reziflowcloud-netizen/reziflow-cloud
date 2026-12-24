@@ -39,7 +39,7 @@ export function buildDigest(){
     .update(readFileSync(new URL('./package.json',import.meta.url)))
     .update(readFileSync(new URL('./generated-private/schema.prisma',import.meta.url))).digest('hex')
 }
-const baseNames=['HOME','NODE_ENV','PATH','NODE_EXTRA_CA_CERTS','NEXT_TELEMETRY_DISABLED']
+const baseNames=['SSL_CERT_FILE','SSL_CERT_DIR','HOME','NODE_ENV','PATH','NODE_EXTRA_CA_CERTS','NEXT_TELEMETRY_DISABLED']
 const liveNames=['MCP_ENABLED','MCP_SERVING_CONFIG','VERCEL','VERCEL_ENV','VERCEL_PROJECT_ID','VERCEL_DEPLOYMENT_ID','VERCEL_REGION']
 function environment(){
   const names=Object.keys(process.env).sort()
@@ -72,7 +72,8 @@ export function approve(input){
       c.issuer!=='https://127.0.0.1:3443/api/legalhub'||c.crmOrigin!=='https://localhost:3444')deny()
   }else if(process.env.VERCEL!=='1'||a.project!==process.env.VERCEL_PROJECT_ID||
     a.deployment!==process.env.VERCEL_DEPLOYMENT_ID||process.env.MCP_ENABLED!=='true')deny()
-  const ticket=Object.freeze({assertFresh(){fresh(a);fresh(b);if(environment()!==b.environment)deny()}})
+  const witness=digest([b.crmAuthority.id,b.crmAuthority.name,b.crmBuild,b.crmInputs])
+  const ticket=Object.freeze({witness,assertFresh(){fresh(a);fresh(b);if(environment()!==b.environment)deny()}})
   verified.set(ticket,t)
   return ticket
 }

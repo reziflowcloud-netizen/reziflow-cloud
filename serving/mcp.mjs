@@ -43,7 +43,7 @@ export function start(input){
   const {config:c,attestation}=structuredClone(input)
   const {pin,issuer,crmOrigin}=c
   const ticket=input.policy!==undefined||c.pilot!==undefined||input.proof!==undefined?approve(input):null
-  const base=decisionClient(c,packet=>ask(crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority))
+  const base=decisionClient(c,packet=>ask(crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority),ticket?.witness)
   const url=new URL(input.privateUrl)
   for(const [k,v] of Object.entries({connection_limit:'1',sslmode:'require',sslaccept:'strict',connect_timeout:'2',pool_timeout:'2',socket_timeout:'5'})){
     if(url.searchParams.getAll(k).length!==1||url.searchParams.get(k)!==v)deny()

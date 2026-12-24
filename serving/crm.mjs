@@ -1,4 +1,5 @@
-import {createPrivateKey,createPublicKey} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {createHash,createPrivateKey,createPublicKey} from 'node:crypto'
 import {verifyToken} from '../src/lib/authToken.ts'
 import {withPilotEligibility} from '../src/lib/mcp/pilotEligibility.ts'
 import {createAnalyticsService} from '../src/lib/analytics/service.ts'
@@ -11,13 +12,29 @@ export function crmHandler(db,input){
   const signing=createPrivateKey(input.signing),peer=createPublicKey(input.peer)
   distinctKeys(signing,peer)
   const {catalog}=createAnalyticsService(db,null)
+  const build=c.pilot?createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex'):null
   const eligible=actor=>withPilotEligibility(actor,c.pin,async principal=>{
     if(!c.pilot)return catalog(principal)
     // Only the pinned personal admin, including every refresh and tool decision.
-    const match=await db.user.findFirst({where:{id:principal.id,organizationId:principal.organizationId,
-      restrictedAccess:false,role:'admin',sessionVersion:principal.sessionVersion,
-      organization:{status:'active'}},select:{id:true}})
-    if(!Number.isInteger(principal.sessionVersion)||!match)deny()
+    if(!Number.isInteger(principal.sessionVersion)||principal.sessionVersion<0)deny()
+    return db.$transaction(async tx=>{
+      await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY')
+      await tx.$executeRawUnsafe("SET LOCAL statement_timeout='1000ms'")
+      const [role]=await tx.$queryRaw`SELECT r.oid::text AS id,r.rolname::text AS name
+        FROM pg_catalog.pg_roles r WHERE r.rolname=current_user AND current_user=session_user
+        AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolinherit)
+        AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid)
+        AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles a ON m.member=a.oid
+          WHERE m.roleid=r.oid AND (a.rolsuper OR a.rolbypassrls OR m.inherit_option OR m.set_option))`
+      if(!role)deny()
+      const match=await tx.user.findFirst({where:{id:principal.id,organizationId:principal.organizationId,
+        restrictedAccess:false,role:'admin',sessionVersion:principal.sessionVersion,
+        organization:{status:'active'}},select:{id:true}})
+      if(!match)deny()
+      const inputs=digest([c,process.env.AUTHORITY_DATABASE_URL,process.env.JWT_SECRET,
+        createPublicKey(signing).export({format:'pem',type:'spki'})])
+      return digest([role.id,role.name,build,inputs])
+    },{maxWait:400,timeout:1800})
   })
   const key=(...parts)=>digest([scope,...parts])
   const approval=client=>key('approval',client)
@@ -47,9 +64,9 @@ export function crmHandler(db,input){
         ON CONFLICT(key) DO UPDATE SET version=excluded.version,expires=excluded.expires`
       return rows[0].version
     })
-    await eligible({...c.pin,sessionVersion:version})
+    const witness=await eligible({...c.pin,sessionVersion:version})
     if(Math.abs(Date.now()-q.time)>3000)deny()
-    return seal({challenge:digest(q),version,time:Date.now()},signing)
+    return seal({challenge:digest(q),version,time:Date.now(),...(c.pilot?{witness}:{})},signing)
   }
   return async(req,res)=>{
     res.setHeader('Cache-Control','no-store')
