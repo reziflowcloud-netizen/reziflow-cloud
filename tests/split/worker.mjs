@@ -24,6 +24,13 @@ try{
   assert.equal(raw.user,undefined)
   stage='adapter'
   const {serve,store}=splitHandler(raw,input)
+  stage='role'
+  const [identity]=await raw.$queryRaw`SELECT current_user::text AS name`
+  assert.equal(identity.name,'fixture_runtime')
+  stage='ledger'
+  assert.equal(await store.enabled(input.config.pin.organizationId),true)
+  stage='quota'
+  await store.quota('fixture-start',4)
   process[Symbol.for('legalhub.split.fixture')]=serve
   stage='prepare'
   const app=next({dev:false,dir:resolve('tests/split'),hostname:'127.0.0.1',port:input.port})
@@ -66,7 +73,7 @@ try{
   await raw.$disconnect()
   await app.close()
   process.exit(0)
-}catch{
-  console.log('WORKER_REFUSED '+stage)
+}catch(error){
+  console.log('WORKER_REFUSED '+stage+' '+(/^P[0-9]{4}$/.test(error.code||error.errorCode)?error.code||error.errorCode:error.constructor.name))
   process.exit(1)
 }

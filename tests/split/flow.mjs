@@ -162,6 +162,10 @@ async function run(){
     const c=await context(),verifier=nonce(),state=nonce()
     const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,scope:'analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
     const start=await c.get(issuer+'/oauth/authorize?'+params,{maxRedirects:0})
+    if(start.status()!==303){
+      const reason=await start.json().catch(()=>({}))
+      console.log('HANDSHAKE',start.status(),['REQUEST_UNAVAILABLE','server_error','invalid_request'].includes(reason.error)?reason.error:'other')
+    }
     assert.equal(start.status(),303)
     const url=new URL(start.headers().location,issuer),uid=url.pathname.split('/').pop()
     assert.equal(url.origin,new URL(issuer).origin)
