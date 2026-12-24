@@ -34,6 +34,11 @@ export async function assertSplitFixtureSession(db:Db,config:HostedConfig){
     config.profile.capacity.privateRoleLimit!==2)refused()
   await checkSession(db,'private',config)
 }
+export async function assertServingBackend(db:Db,config:HostedConfig){
+  if(config.profile.capacity.privateRoleLimit!==2||config.privateRole!==config.profile.private.role||
+     config.privateRole===config.profile.publisher.role)refused()
+  await checkSession(db,'private',config)
+}
 async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig){
   try{
     await db.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')

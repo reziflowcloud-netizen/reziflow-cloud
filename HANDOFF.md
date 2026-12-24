@@ -1,5 +1,9 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8043356535 - durable split candidate #87, OFF
+
+Dependent on #86. See serving/README.md for artifact boundaries, state privileges and the shared private capacity prerequisite. Synthetic PostgreSQL and HTTPS only. No live route or operational change. Next action is operator verification of an isolated managed route and runtime identities.
+
 ## Issue57 /8041852969 - split loopback candidate #86, default OFF
 
 Based on #85. Run tests/split/run.sh in the disposable Linux CI environment. CRM owns session and access decisions over authenticated HTTPS. Two isolated Next workers read sealed releases with one private session each. No live rollout. Durable cross-revision consent/replay handling, managed role checks, key custody and fleet-wide capacity remain prerequisites.

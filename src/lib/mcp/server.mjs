@@ -16,16 +16,20 @@ const principalOf=row=>({id:row.actor,organizationId:row.organization,sessionVer
 
 // Node OAuth core: dedicated synthetic server and the default-disabled hosted
 // adapter share all authorization checks. There are no provider model requests.
-export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/** @type {any[]} */([]),cookieKeys,jwks,store,analytics,trustedProxySecret,pathPrefix='',ingressGuard,ingressScope,syntheticPilot:pilot=undefined}){
+export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/** @type {any[]} */([]),cookieKeys,jwks,store,analytics,trustedProxySecret,pathPrefix='',ingressGuard,ingressScope,syntheticPilot:fixture=undefined,servingAuthority=undefined}){
   const app=express();app.disable('x-powered-by')
   if(!enabled){app.use((_req,res)=>res.sendStatus(404));return {app}}
   const base=new URL(issuer)
   if(!['','/api/legalhub'].includes(pathPrefix)||base.origin+pathPrefix!==issuer||base.username||base.password||!(base.protocol==='https:'||(syntheticHttp&&base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname))))throw new Error('Canonical HTTPS issuer required')
   const origin=base.origin
+  if(servingAuthority && (fixture||syntheticHttp||base.protocol!=='https:'||!ingressGuard||
+    servingAuthority.issuer!==issuer||servingAuthority!==analytics||!store.requireConsent||
+    servingAuthority.syntheticOnly!==true||servingAuthority.splitLoopback))throw Error('INVALID_AUTHORITY')
+  const pilot=fixture??servingAuthority
   const synthetic=Boolean(pilot)||analytics?.syntheticData===true
   const label='SYNTHETIC ONLY - NOT LIVE CRM DATA'
   if(analytics?.syntheticOnly && !pilot)throw Error('PILOT_REFUSED')
-  if(pilot!==undefined){
+  if(fixture!==undefined){
     const split=issuer==='https://127.0.0.1:3443/api/legalhub'&&pathPrefix==='/api/legalhub'&&
       pilot?.splitLoopback===true&&typeof ingressGuard==='function'&&!syntheticHttp&&!process.env.VERCEL
     if(pilot?.syntheticOnly!==true||(!split&&(!syntheticHttp||base.hostname!=='127.0.0.1'||base.protocol!=='http:'||pathPrefix))||
@@ -94,7 +98,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     return row
   }
   async function session(req,details){
-    if(pilot)return pilot.login(req.headers['x-pilot-ticket'],details.uid,details.params.client_id,req.method==='POST')
+    if(pilot)return pilot.login(servingAuthority&&req.method==='POST'?req.body.ticket:req.headers['x-pilot-ticket'],details.uid,details.params.client_id,req.method==='POST')
     const cookiePrefix=hostedProfileSessionCookieName()+'='
     const raw=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookiePrefix))?.slice(cookiePrefix.length)
     const payload=raw&&await verifyToken(raw)
@@ -107,7 +111,11 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   app.get('/.well-known/oauth-protected-resource',(_req,res)=>res.json({resource,authorization_servers:[issuer],scopes_supported:[scope],bearer_methods_supported:['header']}))
   const consentAdapter=new (store.adapter())('Consent')
   app.get('/consent/:uid',async(req,res,next)=>{try{
-    const details=await provider.interactionDetails(req,res),principal=await session(req,details)
+    const details=await provider.interactionDetails(req,res)
+    if(servingAuthority&&!req.headers['x-pilot-ticket']&&details.uid===req.params.uid){
+      return res.redirect(303,servingAuthority.consentUrl(details.uid,details.params.client_id))
+    }
+    const principal=await session(req,details)
     if(details.uid!==req.params.uid||details.params.resource!==resource||!String(details.params.scope).split(' ').includes(scope))throw new AnalyticsError(400,'INVALID_AUTHORIZATION')
     if(!await store.enabled(principal.organizationId))throw new AnalyticsError(403,'INTEGRATION_DISABLED')
     const csrf=randomBytes(32).toString('base64url')
@@ -126,8 +134,15 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
     if(req.headers.origin!==origin)throw new AnalyticsError(403,'CSRF_REJECTED')
     const ordinary=pilot?null:await session(req)
-    const details=await provider.interactionDetails(req,res),principal=ordinary??await session(req,details),pending=await consentAdapter.find(details.uid)
-    if(details.uid!==req.params.uid||!pending||pending.consumed||!safeEqual(req.body.csrf,pending.csrf)||JSON.stringify(pending.principal)!==JSON.stringify(principal)||details.params.resource!==resource)throw new AnalyticsError(403,'CSRF_REJECTED')
+    const details=await provider.interactionDetails(req,res),pending=await consentAdapter.find(details.uid)
+    if(details.uid!==req.params.uid||!pending||pending.consumed||!safeEqual(req.body.csrf,pending.csrf)||details.params.resource!==resource)throw new AnalyticsError(403,'CSRF_REJECTED')
+    // A denied or forged form must never activate durable CRM approval.
+    if(servingAuthority&&req.body.decision!=='allow'){
+      await consentAdapter.consume(details.uid)
+      return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
+    }
+    const principal=ordinary??await session(req,details)
+    if(JSON.stringify(pending.principal)!==JSON.stringify(principal))throw new AnalyticsError(403,'CSRF_REJECTED')
     await consentAdapter.consume(details.uid)
     if(req.body.decision!=='allow')return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
     const accountId=await store.connect(principal,details.params.client_id)
@@ -158,7 +173,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
       })}catch(error){try{await store.journal(row.id,name,'denied')}catch{}return {isError:true,content:[{type:'text',text:error instanceof AnalyticsError?error.code:'ANALYTICS_UNAVAILABLE'}]}}
     })
     register('analytics_catalog',catalogInput,catalogOutput,async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
-    register('analytics_summary',summaryInput,summaryOutput,(principal,input,tx)=>pilot?.splitLoopback?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
+    register('analytics_summary',summaryInput,summaryOutput,(principal,input,tx)=>(servingAuthority||pilot?.splitLoopback)?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})
     res.on('close',()=>{void transport.close();void server.close()})
     await server.connect(transport);await transport.handleRequest(req,res,req.body)

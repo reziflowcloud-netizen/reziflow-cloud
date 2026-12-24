@@ -53,6 +53,9 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   assert.equal(expected['src/lib/mcp/hostedProfileAttestation.ts'],'2261fd8ec707504f6689fab58252a6c0ea3525ce')
   expected['src/lib/mcp/hostedProfileAttestation.ts']='fb66fe5befca66fe1b3cf72de53242bb6bdb527f'
   expected[core]='e9dcc9c31250805b3c74b3def70229c06723fc1e'
+  // 8043356535: distinct serving authority and private-only backend entry.
+  expected[core]='0ea2fe8835eae53e2a98d494d16eef3df037b473'
+  expected['src/lib/mcp/hostedProfileAttestation.ts']='db7520645464aac3f255415b3c43845c3b1b38d5'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
