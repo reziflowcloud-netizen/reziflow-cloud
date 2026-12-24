@@ -1,0 +1,75 @@
+import {createHash,randomBytes,sign,verify} from 'node:crypto'
+import {z} from 'zod'
+import {AnalyticsError,ANALYTICS_CATALOG} from '../src/lib/analytics/policy.ts'
+import {summaryOutput} from '../src/lib/mcp/schemas.mjs'
+import {isMcpDemo} from '../src/lib/mcp/demoPolicy.ts'
+
+export const nonce=()=>randomBytes(32).toString('hex')
+export const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex')
+export const deny=()=>{throw new AnalyticsError(403,'PILOT_REFUSED')}
+const hash=z.string().regex(/^[0-9a-f]{64}$/)
+export const request=z.strictObject({
+  scope:hash, nonce:hash, time:z.number().int(), client:z.string().min(1).max(128),
+  phase:z.enum(['view','approve','grant']), handle:hash, binding:hash, version:z.number().int().nonnegative().nullable(),
+})
+const response=z.strictObject({challenge:hash,version:z.number().int().nonnegative(),time:z.number().int()})
+export function seal(body,key) {
+  const data=JSON.stringify(body)
+  return JSON.stringify([data,sign(null,Buffer.from(data),key).toString('base64url')])
+}
+export function read(packet,key,schema) {
+  if(typeof packet!=='string'||packet.length>4096) deny()
+  const [data,signature]=z.tuple([z.string(),z.string()]).parse(JSON.parse(packet))
+  if(!verify(null,Buffer.from(data),key,Buffer.from(signature,'base64url'))) deny()
+  const value=schema.parse(JSON.parse(data))
+  if(Math.abs(Date.now()-value.time)>3000) deny()
+  return value
+}
+export function decisionClient(config,transport,privateKey,authorityKey) {
+  const scope=scopeOf(config), {pin,clients,issuer,consent,release}=structuredClone(config)
+  async function check(phase,client,handle,binding,version=null) {
+    let timer
+    try {
+      if(!clients.includes(client)||isMcpDemo(pin)) deny()
+      const body=request.parse({scope,nonce:nonce(),time:Date.now(),phase,client,handle,binding,version})
+      const packet=await Promise.race([transport(seal(body,privateKey)),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),3000)})])
+      const result=read(packet,authorityKey,response)
+      if(result.challenge!==digest(body)||Date.now()-body.time>3000) deny()
+      return {id:pin.id,organizationId:pin.organizationId,sessionVersion:result.version}
+    } catch {deny()} finally {clearTimeout(timer)}
+  }
+  return Object.freeze({
+    syntheticOnly:true,issuer,consent,pin:Object.freeze(pin),
+    login:(ticket,uid,client,post)=>check(post?'approve':'view',client,ticket,digest(uid)),
+    async grant(row,client) {
+      if(!row||row.revoked!==false||row.organization!==pin.organizationId||row.actor!==pin.id||
+         row.client!==client||!row.id) deny()
+      const current=await check('grant',client,digest(row.id),digest([row.id,row.session,client]),row.session)
+      if(current.sessionVersion!==row.session) deny()
+    },
+    catalog:()=>ANALYTICS_CATALOG,
+  })
+}
+export function scopeOf(c){
+  const {issuer,crmOrigin,pin,clients,callbacks,release,consent}=c
+  const m=new URL(issuer),a=new URL(crmOrigin)
+  if(c.enabled!==true||m.protocol!=='https:'||a.protocol!=='https:'||
+     m.origin+'/api/legalhub'!==issuer||a.origin!==crmOrigin||m.hostname===a.hostname||
+     !Number.isSafeInteger(pin.id)||pin.id<=0||!pin.organizationId||isMcpDemo(pin)||
+     !clients.length||clients.length!==callbacks.length||new Set(clients).size!==clients.length||
+     !hash.safeParse(release).success||!consent)deny()
+  callbacks.forEach(uri=>{
+    const u=new URL(uri)
+    if(u.protocol!=='https:'||u.username||u.password||u.hash||u.href!==uri)deny()
+  })
+  return digest(['bridge-v1',issuer,issuer+'/mcp',crmOrigin+'/decision',pin.organizationId,pin.id,clients,callbacks,consent,release])
+}
+
+export function trusted(req,origin){
+  const h=req.headers
+  return h.host===new URL(origin).host && !h.forwarded &&
+    (!h['x-forwarded-host']||h['x-forwarded-host']===h.host)&&
+    (req.socket.encrypted===true&&!h['x-forwarded-proto']||
+      process.env.VERCEL==='1'&&h['x-forwarded-proto']==='https'&&h['x-forwarded-host']===h.host)
+}
