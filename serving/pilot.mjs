@@ -1,5 +1,6 @@
 import {createHash,createPublicKey,verify} from 'node:crypto'
 import {readFileSync} from 'node:fs'
+import {physicalTargetHash} from '../src/lib/mcp/hostedProfile.mjs'
 import {z} from 'zod'
 import {scopeOf,digest,deny} from './protocol.mjs'
 
@@ -20,7 +21,7 @@ const release=z.strictObject({...stamps,project:ref,deployment:ref,source:z.stri
   clientOrder:z.tuple([z.literal('ChatGPT'),z.literal('Claude')]),minimumCell:z.literal(5),
   approvedRelease:hash,inputs:hash,versions,target})
 const custody=z.strictObject({...stamps,releaseDigest:hash,versions,bindings:hash,environment:hash,
-  effectiveRole:role,crmAuthority:role,crmTarget:hash,crmBuild:hash,crmInputs:hash,
+  effectiveRole:role,crmAuthority:role,crmTarget:hash,crmDb:z.strictObject({name:z.string().min(1),oid:id,cluster:id}),crmBuild:hash,crmInputs:hash,
   privateOnly:z.literal(true),privilegedMaterial:z.literal(false),sharedCredentials:z.literal(false),
   controlPlaneOnly:z.literal(true),noAdminRetrieval:z.literal(true),personalAdmin:z.literal(true)})
 const fresh=p=>{
@@ -62,6 +63,7 @@ export function approve(input){
      digest(a.versions)!==digest(versions.parse(refs))||b.releaseDigest!==digest(proof.release.body)||
      b.bindings!==digest([privateUrl,encryption,signing,authority,cookies,jwks])||
      b.environment!==environment()||digest(b.effectiveRole)!==digest(t.runtime)||
+     b.crmDb.cluster===t.system||physicalTargetHash(b.crmDb.name,b.crmDb.oid,b.crmDb.cluster)!==b.crmTarget||
      b.crmTarget===attestation.profile.private.targetHash||b.crmBuild===a.build||
      [t.manager.name,t.grantor.name,t.runtime.name,t.publisher.name].includes(b.crmAuthority.name)||
      cookies.length!==1||cookies[0]===encryption||Buffer.from(encryption,'base64').length!==32||
@@ -72,7 +74,7 @@ export function approve(input){
       c.issuer!=='https://127.0.0.1:3443/api/legalhub'||c.crmOrigin!=='https://localhost:3444')deny()
   }else if(process.env.VERCEL!=='1'||a.project!==process.env.VERCEL_PROJECT_ID||
     a.deployment!==process.env.VERCEL_DEPLOYMENT_ID||process.env.MCP_ENABLED!=='true')deny()
-  const witness=digest([b.crmAuthority.id,b.crmAuthority.name,b.crmBuild,b.crmInputs])
+  const witness=digest([b.crmAuthority.id,b.crmAuthority.name,b.crmDb.name,b.crmDb.oid,b.crmBuild,b.crmInputs])
   const ticket=Object.freeze({witness,assertFresh(){fresh(a);fresh(b);if(environment()!==b.environment)deny()}})
   verified.set(ticket,t)
   return ticket

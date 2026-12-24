@@ -1,5 +1,12 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8045541344 - TestRezidents candidate #91, OFF
+
+See serving/README.md for installation gates and rollback. Synthetic CI only.
+Two cooperating private transactions across revisions, no physical cap guarantee.
+Private-only residual management risk accepted conditionally. CRM installer still
+requires independent provisioning. No deployment, live authorization or DB changes.
+
 ## Issue57 /8044915754 - isolated managed review #90, OFF
 
 See serving/review/README.md. No live trust anchor, role changes or deployment.

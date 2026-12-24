@@ -28,7 +28,7 @@ BEGIN
          OR has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE,TRIGGER')))
      OR NOT EXISTS(SELECT FROM public."User" u JOIN public."Organization" o ON o.id=u."organizationId"
         WHERE u.id=actor_id AND actor_id>0 AND o.id=org AND o.status='active'
-        AND u.role IN ('owner','admin') AND NOT u."restrictedAccess")
+        AND u.role='admin' AND NOT u."restrictedAccess")
   THEN RAISE EXCEPTION 'bridge prerequisites refused'; END IF;
 END $guard$;
 CREATE SCHEMA bridge;

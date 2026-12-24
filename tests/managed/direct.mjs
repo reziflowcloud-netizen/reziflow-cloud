@@ -131,7 +131,7 @@ async function run(){
     FROM pg_roles WHERE rolname='fixture_decider' AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls`
   const [dbPin]=await crm.$queryRaw`SELECT current_database() AS name,oid::text AS oid,
     (SELECT system_identifier::text FROM pg_control_system()) AS cluster FROM pg_database WHERE datname=current_database()`
-  boot.crmEvidence={role:authorityRole,target:physicalTargetHash(dbPin.name,dbPin.oid,dbPin.cluster),
+  boot.crmEvidence={role:authorityRole,dbPin,target:physicalTargetHash(dbPin.name,dbPin.oid,dbPin.cluster),
     inputs:digest([config,crmUrl('fixture_decider'),process.env.JWT_SECRET,boot.authority])}
   await crm.$disconnect()
   await prepare(boot,owner)

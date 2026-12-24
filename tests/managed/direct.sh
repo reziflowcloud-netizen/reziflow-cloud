@@ -67,10 +67,7 @@ openssl rand -hex 32 > "$root/publisher"
   echo 'GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO fixture_runtime,fixture_publisher;'
 } | psql -X -v ON_ERROR_STOP=1 -v runtime_role=fixture_runtime -v publisher_role=fixture_publisher -h "$root/ledger" -p 25432 -U synthetic private_fixture >"$root/setup.log"
 export NODE_EXTRA_CA_CERTS="$PWD/tests/durable/public-ca.crt"
-if ! timeout 90 node tests/managed/direct.mjs; then
-  grep -nE 'function (assertPilotGraph|assertTestRezidentsBackend|checkSession|validateProjection)|if \(row\?\.ok|verified.get|if \(!t \|\||await assertPilotGraph|if \(!slot|if \(!publisher' serving/out/mcp/index.mjs | cut -c1-90
-  exit 1
-fi
+timeout 90 node tests/managed/direct.mjs
 python3 tests/managed/measure.py "$root/private.log"
 
 if grep -Eq 'assertIsolatedReview|UNPROVEN_ADMIN_CUSTODY' serving/out/mcp/index.mjs; then exit 1; fi

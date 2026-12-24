@@ -20,8 +20,9 @@ export function crmHandler(db,input){
     return db.$transaction(async tx=>{
       await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY')
       await tx.$executeRawUnsafe("SET LOCAL statement_timeout='1000ms'")
-      const [role]=await tx.$queryRaw`SELECT r.oid::text AS id,r.rolname::text AS name
-        FROM pg_catalog.pg_roles r WHERE r.rolname=current_user AND current_user=session_user
+      const [role]=await tx.$queryRaw`SELECT r.oid::text AS id,r.rolname::text AS name,
+        current_database()::text AS dbname,d.oid::text AS dboid
+        FROM pg_catalog.pg_roles r,pg_catalog.pg_database d WHERE d.datname=current_database() AND r.rolname=current_user AND current_user=session_user
         AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolinherit)
         AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid)
         AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles a ON m.member=a.oid
@@ -33,7 +34,7 @@ export function crmHandler(db,input){
       if(!match)deny()
       const inputs=digest([c,process.env.AUTHORITY_DATABASE_URL,process.env.JWT_SECRET,
         createPublicKey(signing).export({format:'pem',type:'spki'})])
-      return digest([role.id,role.name,build,inputs])
+      return digest([role.id,role.name,role.dbname,role.dboid,build,inputs])
     },{maxWait:400,timeout:1800})
   })
   const key=(...parts)=>digest([scope,...parts])

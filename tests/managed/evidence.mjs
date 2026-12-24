@@ -38,7 +38,7 @@ export async function provision(input,change={},override={}){
     inputs:digest([config,attestation,policy]),versions,target,...change})
   const custody=receipt('custody',{...stamps,releaseDigest:digest(release.body),versions,
     bindings:digest([privateUrl,encryption,signing,authority,cookies,jwks]),environment,
-    effectiveRole:target.runtime,crmAuthority:input.crmEvidence.role,crmTarget:input.crmEvidence.target,
+    effectiveRole:target.runtime,crmAuthority:input.crmEvidence.role,crmDb:input.crmEvidence.dbPin,crmTarget:input.crmEvidence.target,
     crmBuild:createHash('sha256').update(readFileSync('serving/out/crm/index.mjs')).digest('hex'),
     crmInputs:input.crmEvidence.inputs,privateOnly:true,privilegedMaterial:false,sharedCredentials:false,
     controlPlaneOnly:true,noAdminRetrieval:true,personalAdmin:true,...override})
@@ -60,6 +60,7 @@ export async function verifyInstallation(boot,owner){
   await check(false,{build:'a'.repeat(64)})
   await check(false,{target:{...target,grantor:target.manager}})
   await check(false,{}, {privilegedMaterial:true})
+  await check(false,{}, {crmTarget:"f".repeat(64)})
   await check(false,{}, {effectiveRole:target.manager})
   await check(false,{}, {noAdminRetrieval:false})
   for(const [bad,restore] of [

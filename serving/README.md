@@ -7,6 +7,48 @@ generated-private directory including the native engine for the target runtime, 
 dependencies and public CA only. Never copy the checkout, CRM client or CRM environment into
 the worker. The replacement build changes the exported revision identity only.
 
+## TestRezidents candidate #91 (supersedes earlier admission notes)
+
+OFF. Default admission still rejects memberships. The private-only exception
+requires TestRezidents.private.v1 with two independent signatures (pilot.mjs).
+The trusted manager could regrant access. No such exception applies to CRM.
+Two common transaction slots precede protected private work across revisions.
+Keep tenant serialization, direct role limit 2 and one connection per worker.
+Busy requests can fail with 503. Never replay a POST. Neither slots nor role
+limits guarantee a bound on physical connections. Retire nonparticipating
+revisions before serving. Keep #88 OFF.
+
+Installation after separate authorization:
+
+1. Obtain a platform-provisioned standalone CRM installer with no managed
+   incoming edge, no memberships, LOGIN CREATEROLE, no superuser, BYPASSRLS,
+   CREATEDB or replication. Require CREATE on database, pg_control_system and
+   only the identity columns checked in review/target.sql. A managed child
+   retains a management edge. Stop if unavailable. Rehearse review/install.sql
+   and rollback.sql with exact independent pins before any live operation.
+   Use schema bridge and the dedicated authority for the CRM decision path.
+2. Separately approve the pinned personal admin, two client registrations and
+   callbacks, synthetic projection digest, k=5 and complementary suppression.
+   Publish under maintenance, disable publisher login and verify zero sessions.
+3. Independently provision public verification roots in release-anchors.mjs.
+   Build immutable handlers without review flags. Obtain release and custody
+   receipts from separate external controls per pilot.mjs. Bind commit, artifact,
+   deployment, environment, role OIDs, physical DB targets, opaque versions and
+   complete input inventories (including shared, build and integration sources).
+   Verify TLS destinations and session identities independently for every pool.
+   Audit retrieval and impersonation rights. Re-provision untraceable inputs
+   only on approval. Application claims alone are insufficient. CI signatures
+   are loopback only. Refresh receipts and replace workers before expiry
+   (maximum 15 minutes). No automatic renewal is installed.
+4. Require start(input).preflight() on the exact artifact and a matching
+   signed CRM decision. Keep external traffic disabled until separate approval.
+   Collect distinct consent per client, test tools and independent revocation.
+
+Rollback: block ingress and disable both handlers, revoke grants, drain workers,
+verify no sessions and matching pins, quarantine bridge via reviewed rollback
+only if unchanged. Preserve data, evidence and the previous OFF deployment.
+On drift stop for operator review. No automatic live rollback.
+
 ## Integration contract
 
 - CRM Node request handler on the existing login origin at /bridge and /decision.
