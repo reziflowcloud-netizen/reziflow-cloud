@@ -22,7 +22,12 @@ try{
   const {endpoint,tls,port,revision:requestedRevision,...payload}=input
   const {start,revision}=requestedRevision===2?await import('../../serving/out/replacement/index.mjs'):await import('../../serving/out/mcp/index.mjs')
   assert.equal(revision,requestedRevision===2?'replacement':'mcp')
-  const {serve,store,raw}=start(payload)
+  const {serve,store,raw,preflight}=start(payload)
+  if(payload.policy&&port<=3452){
+    stage='installation'
+    await preflight()
+    stage='ready'
+  }
   assert.equal(raw.user,undefined)
   const server=createServer({...endpoint,ca:tls.ca,requestCert:true,rejectUnauthorized:true},(req,res)=>{
     if(req.socket.getPeerCertificate().subject.CN!=='proxy'||req.headers.forwarded||
@@ -74,6 +79,8 @@ try{
 
   process.exit(0)
 }catch(error){
+  const site=(error.stack||'').split('\n').filter(l=>l.includes('index.mjs:')).slice(0,5).map(l=>l.match(/index.mjs:(\d+)/)?.[1]).join(',')
+  stage+=' '+site+' '+(/^[0-9A-Z]{5}$/.test(error.meta?.code)?error.meta.code:'')
   console.log('WORKER_REFUSED '+stage+' '+(/^P[0-9]{4}$/.test(error.code||error.errorCode)?error.code||error.errorCode:error.constructor.name))
   process.exit(1)
 }
