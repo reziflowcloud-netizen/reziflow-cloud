@@ -25,12 +25,62 @@ pg=pathlib.Path(a.pg_bin).resolve()
 exe=lambda name:str(pg/(name+('.exe' if os.name=='nt' else '')))
 env={k:v for k,v in os.environ.items() if k.upper() in {'PATH','SYSTEMROOT','WINDIR','TEMP','TMP','LOCALAPPDATA','USERPROFILE','APPDATA','COMSPEC','HOME'}}
 env.update({'NEXT_TELEMETRY_DISABLED':'1','DATABASE_URL':'postgresql://synthetic@127.0.0.1:1/never_connect','MCP_HOSTED_TEST_ROOT':str(root)})
-root.mkdir()
-if os.name=='nt':
-    # Access-only ACL update; no owner/audit mutation or elevation.
-    acl_script="$ErrorActionPreference='Stop'; $r=$env:LH_FIXTURE_ROOT; $u=[Security.Principal.WindowsIdentity]::GetCurrent().User; $d=[IO.DirectoryInfo]::new($r); $o=[IO.FileSystemAclExtensions]::GetAccessControl($d,[Security.AccessControl.AccessControlSections]::Owner); if($o.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $u.Value){exit 8}; $a=[IO.FileSystemAclExtensions]::GetAccessControl($d,[Security.AccessControl.AccessControlSections]::Access); $a.SetAccessRuleProtection($true,$false); foreach($x in @($a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))){$a.RemoveAccessRuleSpecific($x)}; $a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($u,'FullControl','ContainerInherit,ObjectInherit','None','Allow')); [IO.FileSystemAclExtensions]::SetAccessControl($d,$a); $b=[IO.FileSystemAclExtensions]::GetAccessControl($d,[Security.AccessControl.AccessControlSections]::Access); $q=@($b.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])); if(-not $b.AreAccessRulesProtected -or $q.Count -ne 1 -or $q[0].IdentityReference.Value -ne $u.Value -or $q[0].FileSystemRights -ne [Security.AccessControl.FileSystemRights]::FullControl -or $q[0].AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow){exit 9}"
+# Atomically create the absent leaf with its owner and protected DACL. Do not
+# take ownership of an inherited Administrators-owned root on a hosted runner.
+# Native exclusive creation refuses an existing/racing leaf without mutation.
+acl_script=r"""
+$ErrorActionPreference='Stop'
+$r=$env:LH_FIXTURE_ROOT
+$u=[Security.Principal.WindowsIdentity]::GetCurrent().User
+$d=[IO.DirectoryInfo]::new($r)
+if($d.Exists -or [IO.File]::Exists($r)){exit 8}
+for($p=$d.Parent;$null -ne $p;$p=$p.Parent){
+  if(-not $p.Exists -or ($p.Attributes -band [IO.FileAttributes]::ReparsePoint)){exit 8}
+}
+$a=[Security.AccessControl.DirectorySecurity]::new()
+$a.SetOwner($u)
+$a.SetAccessRuleProtection($true,$false)
+$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($u,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class LegalHubFixtureDirectory8027132641 {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct SecurityAttributes {
+    public int nLength;
+    public IntPtr lpSecurityDescriptor;
+    [MarshalAs(UnmanagedType.Bool)] public bool bInheritHandle;
+  }
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  public static extern bool CreateDirectoryW(string path, ref SecurityAttributes attributes);
+}
+'@
+$bytes=$a.GetSecurityDescriptorBinaryForm()
+$memory=[Runtime.InteropServices.Marshal]::AllocHGlobal($bytes.Length)
+try {
+  [Runtime.InteropServices.Marshal]::Copy($bytes,0,$memory,$bytes.Length)
+  $sa=[LegalHubFixtureDirectory8027132641+SecurityAttributes]::new()
+  $sa.nLength=[Runtime.InteropServices.Marshal]::SizeOf($sa)
+  $sa.lpSecurityDescriptor=$memory
+  $sa.bInheritHandle=$false
+  if(-not [LegalHubFixtureDirectory8027132641]::CreateDirectoryW($r,[ref]$sa)){exit 8}
+} finally {[Runtime.InteropServices.Marshal]::FreeHGlobal($memory)}
+$d.Refresh()
+if(-not $d.Exists -or ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)){exit 9}
+$b=[IO.FileSystemAclExtensions]::GetAccessControl($d,[Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Access)
+$q=@($b.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
+$expectedInheritance=[Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit
+if($b.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $u.Value -or -not $b.AreAccessRulesProtected -or $q.Count -ne 1 -or $q[0].IdentityReference.Value -ne $u.Value -or $q[0].FileSystemRights -ne [Security.AccessControl.FileSystemRights]::FullControl -or $q[0].AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow -or $q[0].IsInherited -or $q[0].InheritanceFlags -ne $expectedInheritance -or $q[0].PropagationFlags -ne [Security.AccessControl.PropagationFlags]::None){exit 9}
+"""
+try:
     subprocess.run(['pwsh','-NoProfile','-NonInteractive','-Command',acl_script],env={**env,'LH_FIXTURE_ROOT':str(root)},check=True,timeout=20,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-else:root.chmod(0o700)
+except (subprocess.SubprocessError,OSError):
+    print(json.dumps({'status':'REFUSED','phase':'private-root-create','rawOutput':False}),flush=True)
+    sys.exit(1)
+assert root.is_dir() and not root.is_symlink() and not bool(getattr(root.lstat(),'st_file_attributes',0) & 0x400),'PRIVATE_ROOT_IDENTITY_REFUSED'
+assert root.resolve(strict=True)==root and root.parent.resolve(strict=True)==root.parent,'PRIVATE_ROOT_PARENT_CHANGED_REFUSED'
+assert all(x.is_dir() and not x.is_symlink() and not bool(getattr(x.lstat(),'st_file_attributes',0) & 0x400) for x in [root.parent,*root.parent.parents]),'PRIVATE_ROOT_ANCESTOR_CHANGED_REFUSED'
 (root/'HOSTED_PROFILE_SYNTHETIC_8027132641').write_text('hosted-profile-synthetic-only-v1',encoding='utf-8')
 data=root/'data'
 with socket.socket() as s:
