@@ -2,13 +2,14 @@ import {createPrivateKey,createPublicKey} from 'node:crypto'
 import {verifyToken} from '../src/lib/authToken.ts'
 import {withPilotEligibility} from '../src/lib/mcp/pilotEligibility.ts'
 import {createAnalyticsService} from '../src/lib/analytics/service.ts'
-import {scopeOf,trusted,request,read,seal,digest,nonce,deny} from './protocol.mjs'
+import {distinctKeys,scopeOf,trusted,request,read,seal,digest,nonce,deny} from './protocol.mjs'
 
 // Mounted on the CRM origin behind its normal login. No password endpoint here.
 export function crmHandler(db,input){
   if(input?.config?.enabled!==true)return (_,res)=>{res.writeHead(404);res.end()}
   const c=structuredClone(input.config),scope=scopeOf(c)
   const signing=createPrivateKey(input.signing),peer=createPublicKey(input.peer)
+  distinctKeys(signing,peer)
   const {catalog}=createAnalyticsService(db,null)
   const eligible=actor=>withPilotEligibility(actor,c.pin,catalog)
   const key=(...parts)=>digest([scope,...parts])

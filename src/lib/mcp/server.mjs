@@ -134,8 +134,15 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
     if(req.headers.origin!==origin)throw new AnalyticsError(403,'CSRF_REJECTED')
     const ordinary=pilot?null:await session(req)
-    const details=await provider.interactionDetails(req,res),principal=ordinary??await session(req,details),pending=await consentAdapter.find(details.uid)
-    if(details.uid!==req.params.uid||!pending||pending.consumed||!safeEqual(req.body.csrf,pending.csrf)||JSON.stringify(pending.principal)!==JSON.stringify(principal)||details.params.resource!==resource)throw new AnalyticsError(403,'CSRF_REJECTED')
+    const details=await provider.interactionDetails(req,res),pending=await consentAdapter.find(details.uid)
+    if(details.uid!==req.params.uid||!pending||pending.consumed||!safeEqual(req.body.csrf,pending.csrf)||details.params.resource!==resource)throw new AnalyticsError(403,'CSRF_REJECTED')
+    // A denied or forged form must never activate durable CRM approval.
+    if(servingAuthority&&req.body.decision!=='allow'){
+      await consentAdapter.consume(details.uid)
+      return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
+    }
+    const principal=ordinary??await session(req,details)
+    if(JSON.stringify(pending.principal)!==JSON.stringify(principal))throw new AnalyticsError(403,'CSRF_REJECTED')
     await consentAdapter.consume(details.uid)
     if(req.body.decision!=='allow')return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
     const accountId=await store.connect(principal,details.params.client_id)

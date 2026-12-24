@@ -1,7 +1,7 @@
 import {createHash,randomBytes,sign,verify} from 'node:crypto'
 import {z} from 'zod'
 import {AnalyticsError,ANALYTICS_CATALOG} from '../src/lib/analytics/policy.ts'
-import {summaryOutput} from '../src/lib/mcp/schemas.mjs'
+import {createPublicKey} from 'node:crypto'
 import {isMcpDemo} from '../src/lib/mcp/demoPolicy.ts'
 
 export const nonce=()=>randomBytes(32).toString('hex')
@@ -25,8 +25,12 @@ export function read(packet,key,schema) {
   if(Math.abs(Date.now()-value.time)>3000) deny()
   return value
 }
+export function distinctKeys(signing,peer){
+  if(signing.asymmetricKeyType!=='ed25519'||peer.asymmetricKeyType!=='ed25519'||createPublicKey(signing).equals(peer))deny()
+}
 export function decisionClient(config,transport,privateKey,authorityKey) {
-  const scope=scopeOf(config), {pin,clients,issuer,consent,release}=structuredClone(config)
+  distinctKeys(privateKey,authorityKey)
+  const scope=scopeOf(config), {pin,clients,issuer,consent}=structuredClone(config)
   async function check(phase,client,handle,binding,version=null) {
     let timer
     try {

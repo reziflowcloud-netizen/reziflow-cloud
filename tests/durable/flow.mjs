@@ -82,6 +82,9 @@ async function run(){
     actors.push({actor,password,email,bundle})
   }
   const {actor,bundle}=actors[0],{id,organizationId}=actor
+  const email=randomUUID()+'@example.invalid',password=nonce()
+  const other=await crm.user.create({data:{organizationId,role:'admin',name:'Other',email,password:await bcrypt.hash(password,4)}})
+  const sibling={email,password,actor:{id:other.id,organizationId,sessionVersion:other.sessionVersion}}
   await publisher.$disconnect()
   await owner.$executeRawUnsafe('ALTER ROLE fixture_publisher NOLOGIN')
   const config={crmOrigin,callbacks:clients.map(()=>callback),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
@@ -162,6 +165,9 @@ async function run(){
   }
   const decision=await login(actors[0]),foreign=await login(actors[1])
   assert.equal((await foreign(nonce())).status(),403)
+  const unapproved=await login(sibling)
+  assert.equal((await unapproved(nonce())).status(),403)
+  assert.throws(()=>start({...boot,authority:instanceKeys.publicKey.export({type:'spki',format:'pem'})}))
   await decider.$disconnect()
   const http=await context()
   assert.equal((await http.post(crmOrigin+'/decision',{data:'unsigned'})).status(),403)
