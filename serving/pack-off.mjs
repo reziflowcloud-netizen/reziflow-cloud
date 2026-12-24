@@ -39,7 +39,19 @@ for(const name of ['index.mjs','generated-private']) cpSync(join(src,name),join(
 const engines = readdirSync(join(fn,'generated-private')).filter(n=>n.endsWith('.node'))
 assert(engines.includes('libquery_engine-rhel-openssl-3.0.x.so.node'))
 for(const e of engines) if(e!=='libquery_engine-rhel-openssl-3.0.x.so.node') rmSync(join(fn,'generated-private',e))
-write(join(fn,'.vc-config.json'),{runtime:'nodejs24.x',handler:'index.mjs',launcherType:'Nodejs',shouldAddHelpers:false})
+// Preview-only entry: even accidental enablement must never reach live configuration.
+writeFileSync(join(fn,'off.mjs'),`import handle from './index.mjs'
+export default function off(req,res) {
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('X-LegalHub-Pilot','off-v1')
+  if (process.env.MCP_ENABLED || process.env.MCP_SERVING_CONFIG) {
+    res.writeHead(404)
+    return res.end()
+  }
+  return handle(req,res)
+}
+`,{flag:'wx'})
+write(join(fn,'.vc-config.json'),{runtime:'nodejs24.x',handler:'off.mjs',launcherType:'Nodejs',shouldAddHelpers:false})
 write(join(out,'config.json'),{version:3,routes:[{src:'^/api/legalhub(?:/.*)?$',dest:'/mcp',check:true},{src:'/.*',status:404}]})
 const files = readdirSync(out,{recursive:true}).sort()
 const digest=createHash('sha256')

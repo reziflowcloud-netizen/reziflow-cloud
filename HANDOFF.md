@@ -2,7 +2,7 @@
 
 ## Issue57 / isolated MCP packaging — OFF
 
-The dependent packaging job assembles a Build Output v3 candidate outside the checkout and tests its disabled HTTP handler. No upload or deployment. The isolated Vercel project was created empty. No secrets, production bridge, hosted database budget, managed-role exception or vendor acceptance are implied. Keep both live flags OFF. See #87 below for the remaining controls.
+The dependent packaging job assembles a Build Output v3 candidate outside the checkout and tests its disabled HTTP handler. CI retains only the OFF tarball for 3 days. Verify X-LegalHub-Pilot: off-v1 on an authorized preview. No automatic deployment. The isolated Vercel project was created empty. No secrets, production bridge, hosted database budget, managed-role exception or vendor acceptance are implied. Keep both live flags OFF. See #87 below for the remaining controls.
 
 ## Issue57 /8043356535 - durable split candidate #87, OFF
 
