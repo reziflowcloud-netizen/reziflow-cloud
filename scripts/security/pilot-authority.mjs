@@ -1,6 +1,6 @@
 // CRM side only. A trusted login verifier produces the actor. No caller-supplied lookup.
 import {createAnalyticsService} from '../../src/lib/analytics/service.ts'
-import {isMcpDemo} from '../../src/lib/mcp/demoPolicy.ts'
+import {withPilotEligibility} from '../../src/lib/mcp/pilotEligibility.ts'
 import {deny,digest,nonce,pilotScope,read,request,seal} from './pilot-decision.mjs'
 
 export function syntheticAuthority(config,db,verifyLogin,privateKey,pilotKey) {
@@ -12,8 +12,7 @@ export function syntheticAuthority(config,db,verifyLogin,privateKey,pilotKey) {
     if(map.size>=1024) deny()
   }
   async function eligible(actor) {
-    if(!actor||isMcpDemo(actor)||actor.id!==pin.id||actor.organizationId!==pin.organizationId) deny()
-    await catalog(actor) // existing fresh read-only role/status/restriction/version decision
+    await withPilotEligibility(actor,pin,catalog)
   }
   return {
     async login(proof,uid,client,post=false) {

@@ -1,5 +1,9 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8038509428 - Next HTTP synthetic CRM metrics, default OFF
+
+Dependent on #84. Shared eligibility plus actual Next login/settings/OAuth and tenant-pinned Analytics release tests. The two-process local gate has synthetic-only limits. No live Vercel admission, independent custody, managed role approval or provider connection inferred. See PR CI and combined Issue evidence.
+
 ## Issue57 /8038223521 - signed eligibility interface, OFF
 
 Dependent on #83. Local disposable PostgreSQL fixture --pilot-flow passes 16 new checks within 55. Synthetic loopback only, two in-process trust roles. No live identity custody, host, tenant installation or vendor claim. Prior managed-role STOP unchanged. See dependent PR and combined Issue result for exact CI.
