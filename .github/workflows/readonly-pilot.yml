@@ -2,7 +2,7 @@ name: Isolated read-only pilot guards
 on:
   pull_request:
     branches: [main, 'codex/pilot-settings-regression-20261224', 'codex/readonly-pilot-8009095144', 'codex/mcp-only-64-20261223']
-    paths: ['tests/mcp-https-edge.mjs', 'tests/mcp-reduction-scope.mjs', 'tests/fixtures/mcp-reduction-source-blobs.json', 'src/app/login/page.tsx', 'src/lib/hostedProfileLoginReturn.ts', 'tests/security/**', 'tests/conference-demo-session.test.mjs', 'src/app/api/organization-settings/route.ts', 'src/lib/mcp/**', 'src/lib/auth.ts', 'src/lib/prisma.ts', 'src/app/api/auth/login/route.ts', 'src/middleware.ts', 'tests/mcp-isolated-pilot.mjs', '.github/workflows/readonly-pilot.yml']
+    paths: ['docs/issue57-8027132641-*', '.github/workflows/hosted-profile.yml', 'tests/mcp-https-edge.mjs', 'tests/mcp-reduction-scope.mjs', 'tests/fixtures/mcp-reduction-source-blobs.json', 'src/app/login/page.tsx', 'src/lib/hostedProfileLoginReturn.ts', 'tests/security/**', 'tests/conference-demo-session.test.mjs', 'src/app/api/organization-settings/route.ts', 'src/lib/mcp/**', 'src/lib/auth.ts', 'src/lib/prisma.ts', 'src/app/api/auth/login/route.ts', 'src/middleware.ts', 'tests/mcp-isolated-pilot.mjs', '.github/workflows/readonly-pilot.yml']
 permissions:
   contents: read
 jobs:

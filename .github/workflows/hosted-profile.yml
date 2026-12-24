@@ -2,7 +2,7 @@ name: Dedicated MCP hosted-profile proof (synthetic transport)
 on:
   pull_request:
     branches: [main, 'codex/pilot-settings-regression-20261224']
-    paths: ['docs/issue57-8027132641-*', 'src/**', 'scripts/run-hosted-profile-fixture.py', 'scripts/readonly_pilot_job.py', 'scripts/security/mcp-web-auth-reader.sql', 'tests/hosted-profile-*.mjs', 'tests/mcp-hosted-profile-*.mjs', 'tests/fixtures/hosted-profile-*.mjs', 'tests/run-hosted-profile-integration.mjs', 'package*.json', '.github/workflows/hosted-profile.yml']
+    paths: ['.github/workflows/readonly-pilot.yml', 'docs/issue57-8027132641-*', 'src/**', 'scripts/run-hosted-profile-fixture.py', 'scripts/readonly_pilot_job.py', 'scripts/security/mcp-web-auth-reader.sql', 'tests/hosted-profile-*.mjs', 'tests/mcp-hosted-profile-*.mjs', 'tests/fixtures/hosted-profile-*.mjs', 'tests/run-hosted-profile-integration.mjs', 'package*.json', '.github/workflows/hosted-profile.yml']
 permissions:
   contents: read
 jobs:
