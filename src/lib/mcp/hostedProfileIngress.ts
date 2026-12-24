@@ -1,5 +1,6 @@
 import packagedBuildIdentity from './generatedBuildIdentity.mjs'
 import {applicationBuildIdentityDocument} from './applicationBuildIdentity.mjs'
+import {installationCredentialScopeDocument,resolveHostedInstallation} from './hostedInstallation.mjs'
 
 // Dedicated hosted profile ingress. No Node-only imports: middleware runs at the edge.
 export const HOSTED_PROFILE_MODE='dedicated-readonly-v1'
@@ -25,8 +26,18 @@ export async function hostedProfileEdgeConfig(env:Env=process.env,buildIdentity=
     if(new TextEncoder().encode(raw).length>32768||!/^[a-f0-9]{64}$/.test(digest))throw Error()
     const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('')
     if(actual!==digest)throw Error()
-    const profile=JSON.parse(raw),ingress=parseHostedIngress(profile.ingress),issuer=new URL(profile.issuer)
-    if(![2,3].includes(profile.version)||issuer.protocol!=='https:'||issuer.username||issuer.password||issuer.pathname!=='/api/legalhub'||issuer.search||issuer.hash||issuer.href!==profile.issuer||profile.projectId!==ingress.projectId||profile.deploymentId!==ingress.deploymentId||profile.environment!==ingress.environment)throw Error()
+    let profile=JSON.parse(raw)
+    if(profile.version===4){
+      if(env.MCP_HOSTED_TEST_TRANSPORT_SECRET)throw Error()
+      const built=applicationBuildIdentityDocument(buildIdentity,env,digest)
+      const builtHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(built.json))),x=>x.toString(16).padStart(2,'0')).join('')
+      if(builtHash!==built.sha256)throw Error()
+      const scopeHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(installationCredentialScopeDocument(profile)))),x=>x.toString(16).padStart(2,'0')).join('')
+      if(scopeHash!==profile.capacity.credentialScopeSha256)throw Error()
+      profile=resolveHostedInstallation(profile,built)
+    }
+    const ingress=parseHostedIngress(profile.ingress),issuer=new URL(profile.issuer)
+    if(![2,3,4].includes(profile.version)||issuer.protocol!=='https:'||issuer.username||issuer.password||issuer.pathname!=='/api/legalhub'||issuer.search||issuer.hash||issuer.href!==profile.issuer||profile.projectId!==ingress.projectId||profile.deploymentId!==ingress.deploymentId||profile.environment!==ingress.environment)throw Error()
     const testTransport=Boolean(env.MCP_HOSTED_TEST_TRANSPORT_SECRET)
     if(testTransport){
       if(env.VERCEL||env.MCP_DATA_MODE!=='synthetic'||env.MCP_HOSTED_TEST_TRANSPORT_SECRET!.length<48||!env.MCP_HOSTED_TEST_ROOT||issuer.hostname!=='127.0.0.1'||Number(issuer.port)<=1024)throw Error()

@@ -1,0 +1,109 @@
+name: MCP tenant isolation and qualified verification
+on:
+  pull_request:
+    branches: [main, 'codex/mcp-verified-window-8031920168']
+    paths: ['src/**', 'scripts/**', 'tests/**', 'package*.json', 'docs/issue57-8034198789-*', '.github/workflows/mcp-803419-preparation.yml']
+permissions:
+  contents: read
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      MCP_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Reviewed source preservation and focused authentication/profile/identity checks
+        run: node --test tests/mcp-eligibility-source.mjs tests/mcp-reduction-scope.mjs tests/mcp-qualified-verification.mjs tests/mcp-hosted-installation.mjs tests/mcp-verified-window-unit.mjs tests/mcp-crm-pilot-profiles.mjs tests/mcp-application-build-binding.mjs tests/mcp-hosted-profile-config.mjs tests/hosted-profile-ingress.mjs tests/security/hardening.test.mjs tests/conference-demo-session.test.mjs tests/security/organization-settings-response.test.mjs
+      - name: Standalone strict TLS and canonical metadata helper only
+        run: node tests/mcp-https-edge.mjs
+  build:
+    needs: guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      JWT_SECRET: public-synthetic-build-only-not-serving-key-8031920168
+      MCP_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual ordinary MCP OFF application build
+        run: npm run build
+      - run: node tests/framework-artifacts.mjs
+      - run: node scripts/check-mcp-build-identity-artifacts.mjs
+      - name: Actual server-bound synthetic identity build; MCP stays OFF
+        env:
+          VERCEL: '1'
+          VERCEL_ENV: preview
+          VERCEL_PROJECT_ID: prj_syntheticBinding80319201
+          VERCEL_DEPLOYMENT_ID: dpl_syntheticBinding80319201
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          MCP_BUILD_BINDING_MODE: vercel-hosted-v1
+          MCP_BUILD_BINDING_PROJECT_ID: prj_syntheticBinding80319201
+          MCP_BUILD_BINDING_ENVIRONMENT: preview
+          MCP_BUILD_BINDING_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
+          MCP_BUILD_BINDING_POLICY_SHA256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        run: npm run build
+      - run: node tests/framework-artifacts.mjs
+      - run: node scripts/check-mcp-build-identity-artifacts.mjs
+  synthetic-postgres:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      MCP_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: node --test tests/mcp-qualified-verification.mjs tests/mcp-verified-window-unit.mjs tests/mcp-crm-pilot-profiles.mjs
+      - name: Parse approved adapter only; never execute/read profiles in CI
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/security/Invoke-ApprovedMcpMetadata803419.ps1'),[ref]$tokens,[ref]$errors)|Out-Null
+          if($errors.Count){throw 'APPROVED_ADAPTER_PARSE_REFUSED'}
+          'APPROVED_ADAPTER_PARSE_PASS_NO_EXECUTION'
+      - name: Full new Windows stdin / Prisma / TLS fixture and CRM role rollback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $candidate=Get-ChildItem -LiteralPath 'C:\Program Files\PostgreSQL' -Directory|Where-Object {$_.Name -in @('17','18')}|Sort-Object {[int]$_.Name} -Descending|Select-Object -First 1
+          if(-not $candidate){throw 'EXISTING_POSTGRES_TOOLS_REQUIRED'}
+          $pgBin=Join-Path $candidate.FullName 'bin'
+          $openssl='C:\Program Files\Git\usr\bin\openssl.exe'
+          if(-not(Test-Path -LiteralPath $openssl)){throw 'EXISTING_OPENSSL_REQUIRED'}
+          $windowRoot=Join-Path $env:RUNNER_TEMP ('legalhub-verified-' + [Guid]::NewGuid().ToString('N'))
+          python scripts/run-qualified-window-fixture.py --root $windowRoot --pg-bin $pgBin --openssl $openssl
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          $crmRoot=Join-Path $env:RUNNER_TEMP ('legalhub-crm-profiles-' + [Guid]::NewGuid().ToString('N'))
+          python scripts/run-crm-profile-fixture.py --root $crmRoot --pg-bin $pgBin --openssl $openssl
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}

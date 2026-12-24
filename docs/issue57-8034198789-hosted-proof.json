@@ -1,0 +1,67 @@
+{
+  "task": "8034198789",
+  "baseHead": "cab0e291d5c6ade773228280d32955ceb1b8bc35",
+  "scope": "offline actual Node/Edge v4 installation configuration and public official documentation only",
+  "status": "FOCUSED_CONFIG_PASS_ACTUAL_HOSTING_UNKNOWN_OFF",
+  "sourceSha256": {
+    "src/lib/mcp/hostedProfile.mjs": "f3c8c8c113dfc49f5c9b18fa236901167ad9003047690d83c8d9d8280d8092fe",
+    "src/lib/mcp/hostedProfileIngress.ts": "a8fb1e136887969d139855402c81d1c7a40e2adda6831a502ebec0e35a2473f5",
+    "src/lib/mcp/hostedInstallation.mjs": "e0c7f7c0fa2f325c110190af3cccd1afafd458544e9120b924b25dddaeb01f0a",
+    "tests/mcp-hosted-installation.mjs": "41c2c68c910306f9ec412a976487a0a1ad9d16f983d42b7ab6be9dea2254e244"
+  },
+  "tests": {
+    "final": {
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 729.675,
+      "includes": [
+        "4 new v4 actual Node+Edge tests",
+        "4 existing build-identity tests",
+        "5 existing v2/v3 hosted configuration tests",
+        "5 existing ingress/admission/login-return tests"
+      ]
+    },
+    "initial": {
+      "tests": 18,
+      "pass": 17,
+      "fail": 1,
+      "cause": "Test compared JSON object member order after Zod parse; corrected deep equality; no contract bypass."
+    },
+    "typeScript": "Initial whole-tree check REFUSED at crmPilotProfiles.ts transport union narrowing after >=3 comparison; DB owner notified, final combined check pending."
+  },
+  "version4": {
+    "rawTemplateDeploymentIds": false,
+    "capacityBindingKind": "project-credential-set-v1",
+    "capacityReceiptDerivedOrRewritten": false,
+    "effectiveDeploymentFrom": "independently verified packaged actual build identity in both Node and Edge",
+    "credentialScopeHash": "canonical project, purpose roles, physical target and route hashes, pool widths, publisher0",
+    "singleNamedPilot": true,
+    "nodeStrictFullSchema": true,
+    "edgeIngressAndCapacityShapeOnly": true,
+    "defaultOff": true,
+    "legacyV2V3ReceiptMeaningUnchanged": true
+  },
+  "actualBuild": "Not repeated while root approved-driver verification pins are active; final combined actual Next build and artifact checks required in exact-head CI. Existing build hook is unchanged.",
+  "privateProfilesRead": false,
+  "networkCalls": 0,
+  "externalTargets": 0,
+  "platformConfigurationRead": false,
+  "providersCalled": false,
+  "processesStartedBeyondBoundedNodeTestsAndTsc": false,
+  "productionChanges": 0,
+  "remainingFacts": [
+    "Authoritative all-revision admission including old credentialed v2/v3 revisions/helpers is not qualified.",
+    "Available retained/nonpilot backend allocations/headroom and route backend TLS are not inferred from servermax or rolelimits.",
+    "Isolated effective Vercel build/runtime inputs, exact selected route and actual deployment remain unverified.",
+    "No serving activation or real ChatGPT/Claude success claimed."
+  ],
+  "officialSources": [
+    "https://vercel.com/docs/environment-variables/system-environment-variables",
+    "https://vercel.com/docs/functions/limitations",
+    "https://supabase.com/docs/guides/database/connecting-to-postgres",
+    "https://supabase.com/docs/guides/database/connecting-to-postgres/pooling-and-limits"
+  ],
+  "independentSourceReview": "PASS no blocking finding;4/4 sourcehashes matched; strict v4 rawtemplate/receipt unchanged, actual Node+Edge packagedidentity/runtime proof, oldv2/v3 preserved; final combined actual build/TypeScript remain root gates. Reviewer ran no tests/live/profile/replays."
+}

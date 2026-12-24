@@ -88,10 +88,10 @@ with socket.socket() as s:
 assert port>1024 and port!=5432
 password=secrets.token_urlsafe(48)
 pw=root/'init-password';pw.write_text(password,encoding='utf-8')
-steps=[];started=False;phase='initial';status='REFUSED';begin=time.monotonic();job_stopped=True
+steps=[];started=False;phase='initial';status='REFUSED';begin=time.monotonic();job_stopped=True;profile_summary=None
 
 def run(label,args,timeout=90,cwd=repo,extra=None,input=None,cleanup=False):
-    global phase,job_stopped
+    global phase,job_stopped,profile_summary
     phase=label
     assert cleanup or time.monotonic()-begin<1650,'FIXTURE_WINDOW_EXPIRED'
     limit=timeout if cleanup else min(timeout,max(1,1650-(time.monotonic()-begin)))
@@ -136,6 +136,18 @@ def run(label,args,timeout=90,cwd=repo,extra=None,input=None,cleanup=False):
     exit_code=child.returncode if child else None
     ok=exit_code==0 and not execution_error and not timed_out and complete and not overflow[0] and job_stopped
     steps.append({'name':label,'exit':exit_code,'timedOut':timed_out,'outputReaderComplete':complete,'outputOverflow':overflow[0],**({'ownedProcessJobStopped':job_stopped} if job else {})})
+    if ok and label=='actual-crm-profiles':
+        records=[]
+        for line in captured.splitlines():
+            try:
+                value=json.loads(line)
+                if value.get('event')=='CRM_PROFILE_INTEGRATION_PASS':records.append(value)
+            except (ValueError,AttributeError):pass
+        assert len(records)==1,'CRM_PROFILE_SUMMARY_REQUIRED'
+        value=records[0]
+        assert type(value.get('checks')) is int and 1<=value['checks']<=128 and value.get('schemaMigrations')==55 and value.get('authColumns')==16 and value.get('readerColumns')==31 and value.get('authReaderSamePhysicalCrm') is True and value.get('privateDistinct') is True and value.get('actualVendorCalls')==0 and value.get('liveTargets')==0,'CRM_PROFILE_SUMMARY_REFUSED'
+        profile_summary={'event':'CRM_PROFILE_SCOPE_PROOF_PASS','checks':value['checks'],'schemaMigrations':55,'authColumns':16,'readerColumns':31,'authReaderSamePhysicalCrm':True,'privateDistinct':True,'actualVendorCalls':0,'liveTargets':0}
+        print(json.dumps(profile_summary),flush=True)
     print(json.dumps({'step':label,'status':'PASS' if ok else 'REFUSED'}),flush=True)
     if not ok:raise RuntimeError('LOCAL_FIXTURE_STEP_REFUSED')
 
@@ -219,7 +231,7 @@ finally:
         except Exception:pass
     work_status=status
     status='PASS' if work_status=='PASS' and stopped and child_stopped and time.monotonic()-begin<1800 else 'REFUSED'
-    result={'status':status,'workStatus':work_status,'phase':work_phase,'steps':steps,'freshSyntheticOnly':True,'expectedSchemaMigrationCount':55,'clusterStopped':stopped,'ownedPrismaProcessStopped':child_stopped,'privateRoot':True,'externalCalls':0,'storageDeliveries':0,'runnerCalls':0,'productionAccess':False,'publicIngressTested':False,'localStrictTlsPostgres':True,'crmProfileSetupRollback':True,'globalE1Tested':False,'elapsedSeconds':round(time.monotonic()-begin,3)}
+    result={'status':status,'workStatus':work_status,'phase':work_phase,'steps':steps,'freshSyntheticOnly':True,'expectedSchemaMigrationCount':55,'clusterStopped':stopped,'ownedPrismaProcessStopped':child_stopped,'privateRoot':True,'externalCalls':0,'storageDeliveries':0,'runnerCalls':0,'productionAccess':False,'publicIngressTested':False,'localStrictTlsPostgres':True,'crmProfileSetupRollback':True,'globalE1Tested':False,'profileProof':profile_summary,'elapsedSeconds':round(time.monotonic()-begin,3)}
     (root/'sanitized-result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
     print(json.dumps(result),flush=True)
     sys.exit(0 if status=='PASS' and stopped and child_stopped and time.monotonic()-begin<1800 else 1)

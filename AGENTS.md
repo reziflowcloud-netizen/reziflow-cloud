@@ -104,6 +104,29 @@ and RU/UA/PL translations. Make targeted changes with evidence of need.
 - No Production mutation, live auth SQL/roles/grants, provider/model/tunnel calls,
   deployment/merge/env/SSL, expense, Stripe, Runner/R1/R2 or storage replay/activation.
 
+## Coordinator8034198789 — corrected verification and DB tenant isolation
+- Owner confirmed the full consolidated scope, incorporating8033986546. Preserve
+  old803192 UNKNOWN/P2024 and earlier closed windows unchanged. New corrected
+  verification has its own durable record; no reopening/replay or blind retries.
+- Reuse valid full-chain synthetic proofs. Corrected Prisma acquisition5s with
+  strict CA/hostname, bounded connect/query and sanitized callback counters.
+- Existing approved identities/selected targets only: own technical TLS/role/
+  physical target/effective rights/RLS and approved aggregate-budget metadata.
+  No unrelated-session inspection, broad inventory or app/owner substitution.
+- Exact organization plus owner-designated private personal email may jointly
+  select ONLY principal/organization ID and status. Bind parameters; no fuzzy
+  search/enumeration/demo lookup, other fields/password/hash/business/session/
+  OAuth data. Keep actual IDs/selector private; ambiguity blocks dependent work.
+- Offline fix immutable DB tenant/named-auth policies, effective grants/RLS/OR
+  composition, matching rollback and serving checks. Real synthetic restricted
+  sessions without application predicates must deny foreign/demo rows and writes.
+  Keep ordinary/demo CRM login unchanged and deny demo MCP; do not widen reader.
+- Finish existing-hosted/budget/build-binding preparation; no always-on owner-PC
+  assumption. Parallel independent work; missing identity does not block it.
+- No live roles/grants/policies/credentials, Production mutation, client data,
+  merge/deployment/provider calls/activation/infrastructure/cost/Stripe/storage
+  replay/Runner/R1/R2. This verification is not rollout authorization.
+
 ## Verify and finish
 - Use isolated synthetic tenants and disposable DBs. Check target first. Reuse
   relevant .github/workflows and tests. Verify success and refusal across roles

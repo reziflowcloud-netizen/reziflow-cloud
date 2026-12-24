@@ -1,6 +1,6 @@
--- REVIEW-ONLY, separately approved dedicated CRM principal procedure.
--- Never a migration, startup hook or authority to run live SQL. No credentials.
--- Existing CRM data, history, global RLS, PUBLIC rights and all other roles stay intact.
+-- REVIEW-ONLY owner procedure. Never a migration, startup hook or live authority.
+-- Static row literals bind this delta to one tenant/named actor. No client GUC.
+-- Require existing RLS; no global RLS/PUBLIC/ordinary CRM changes or credentials.
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL search_path=pg_catalog,pg_temp;
@@ -8,6 +8,8 @@ SET LOCAL statement_timeout='5000ms';
 SET LOCAL lock_timeout='500ms';
 SELECT set_config('legalhub.pilot.expected_database', :'expected_database', true);
 SELECT set_config('legalhub.pilot.expected_target', :'expected_crm_target_sha256', true);
+SELECT set_config('legalhub.pilot.organization', :'pilot_organization_id', true);
+SELECT set_config('legalhub.pilot.actor', :'pilot_actor_id', true);
 SELECT set_config('legalhub.pilot.auth_role', :'auth_role', true);
 SELECT set_config('legalhub.pilot.auth_limit', :'auth_connection_limit', true);
 DO $guard$
@@ -39,21 +41,35 @@ BEGIN
  END LOOP;
 END $guard$;
 DO $owned_delta$
-DECLARE expected_role text; principal_oid oid; policy_row record; BEGIN
- expected_role=current_setting('legalhub.pilot.auth_role');
- SELECT oid INTO principal_oid FROM pg_roles WHERE rolname=expected_role;
- IF EXISTS((SELECT n.nspname::text,c.relname::text,a.attname::text FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE a.attnum>0 AND NOT a.attisdropped AND c.relkind IN('r','p','v','m','f') AND n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%' AND has_column_privilege(expected_role,c.oid,a.attnum,'SELECT')) EXCEPT (VALUES ('public','User','id'),('public','User','password'),('public','User','email'),('public','User','name'),('public','User','role'),('public','User','restrictedAccess'),('public','User','avatarUrl'),('public','User','organizationId'),('public','User','sessionVersion'),('public','Organization','id'),('public','Organization','name'),('public','Organization','status'),('public','Organization','plan'),('public','Organization','billingStatus'),('public','Organization','trialEndsAt'),('public','Organization','currentPeriodEndsAt'))) OR EXISTS((VALUES ('public','User','id'),('public','User','password'),('public','User','email'),('public','User','name'),('public','User','role'),('public','User','restrictedAccess'),('public','User','avatarUrl'),('public','User','organizationId'),('public','User','sessionVersion'),('public','Organization','id'),('public','Organization','name'),('public','Organization','status'),('public','Organization','plan'),('public','Organization','billingStatus'),('public','Organization','trialEndsAt'),('public','Organization','currentPeriodEndsAt')) EXCEPT (SELECT n.nspname::text,c.relname::text,a.attname::text FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE a.attnum>0 AND NOT a.attisdropped AND c.relkind IN('r','p','v','m','f') AND n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%' AND has_column_privilege(expected_role,c.oid,a.attnum,'SELECT'))) THEN RAISE EXCEPTION 'CRM_PILOT_ROLLBACK_RIGHTS_DRIFT'; END IF;
- SELECT * INTO policy_row FROM pg_policy WHERE polrelid='public."User"'::regclass AND polname='legalhub_crm_pilot_auth_v1';
- IF NOT FOUND OR policy_row.polcmd<>'r' OR policy_row.polroles<>ARRAY[principal_oid] OR NOT policy_row.polpermissive OR pg_get_expr(policy_row.polqual,policy_row.polrelid)<>format('(CURRENT_USER = %L::name)',expected_role) THEN RAISE EXCEPTION 'CRM_PILOT_ROLLBACK_POLICY_DRIFT'; END IF;
- SELECT * INTO policy_row FROM pg_policy WHERE polrelid='public."Organization"'::regclass AND polname='legalhub_crm_pilot_auth_v1';
- IF NOT FOUND OR policy_row.polcmd<>'r' OR policy_row.polroles<>ARRAY[principal_oid] OR NOT policy_row.polpermissive OR pg_get_expr(policy_row.polqual,policy_row.polrelid)<>format('(CURRENT_USER = %L::name)',expected_role) THEN RAISE EXCEPTION 'CRM_PILOT_ROLLBACK_POLICY_DRIFT'; END IF;
+DECLARE kind text; tab text; role_name text; role_oid oid; table_oid oid; expected_expr text; policy_row record; mode text; expected_name text;
+BEGIN
+ IF length(current_setting('legalhub.pilot.organization')) NOT BETWEEN 1 AND 128 OR current_setting('legalhub.pilot.actor')!~'^[1-9][0-9]{0,9}$' OR current_setting('legalhub.pilot.actor')::bigint>2147483647 THEN RAISE EXCEPTION 'CRM_PILOT_SCOPE_INPUT_REFUSED'; END IF;
+kind='auth'; role_name=current_setting('legalhub.pilot.'||kind||'_role'); SELECT oid INTO role_oid FROM pg_roles WHERE rolname=role_name;
+IF EXISTS((SELECT n.nspname::text,c.relname::text,a.attname::text FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE a.attnum>0 AND NOT a.attisdropped AND c.relkind IN('r','p','v','m','f') AND n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%' AND has_column_privilege(role_name,c.oid,a.attnum,'SELECT')) EXCEPT (VALUES ('public','User','id'),('public','User','password'),('public','User','email'),('public','User','name'),('public','User','role'),('public','User','restrictedAccess'),('public','User','avatarUrl'),('public','User','organizationId'),('public','User','sessionVersion'),('public','Organization','id'),('public','Organization','name'),('public','Organization','status'),('public','Organization','plan'),('public','Organization','billingStatus'),('public','Organization','trialEndsAt'),('public','Organization','currentPeriodEndsAt'))) OR EXISTS((VALUES ('public','User','id'),('public','User','password'),('public','User','email'),('public','User','name'),('public','User','role'),('public','User','restrictedAccess'),('public','User','avatarUrl'),('public','User','organizationId'),('public','User','sessionVersion'),('public','Organization','id'),('public','Organization','name'),('public','Organization','status'),('public','Organization','plan'),('public','Organization','billingStatus'),('public','Organization','trialEndsAt'),('public','Organization','currentPeriodEndsAt')) EXCEPT (SELECT n.nspname::text,c.relname::text,a.attname::text FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE a.attnum>0 AND NOT a.attisdropped AND c.relkind IN('r','p','v','m','f') AND n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%' AND has_column_privilege(role_name,c.oid,a.attnum,'SELECT'))) THEN RAISE EXCEPTION 'CRM_PILOT_RIGHTS_DRIFT'; END IF;
+IF EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%' AND ((c.relkind IN('r','p','v','m','f') AND (has_any_column_privilege(role_name,c.oid,'INSERT,UPDATE') OR has_table_privilege(role_name,c.oid,'DELETE,TRUNCATE'))) OR CASE WHEN c.relkind='S' THEN has_sequence_privilege(role_name,c.oid,'USAGE,SELECT,UPDATE') ELSE false END)) THEN RAISE EXCEPTION 'CRM_PILOT_WRITE_RIGHTS_DRIFT'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosecdef AND n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_temp_%' AND has_function_privilege(role_oid,p.oid,'EXECUTE')) THEN RAISE EXCEPTION 'CRM_PILOT_CALLABLE_DEFINER_REFUSED'; END IF;
+FOREACH tab IN ARRAY ARRAY['User','Organization'] LOOP
+ table_oid=to_regclass(format('public.%I',tab));
+IF NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=table_oid AND relkind='r' AND relrowsecurity AND relowner<>role_oid) THEN RAISE EXCEPTION 'CRM_PILOT_RLS_REFUSED'; END IF;
+IF (SELECT count(*) FROM pg_policy p WHERE p.polrelid=table_oid AND (0=ANY(p.polroles) OR role_oid=ANY(p.polroles)))<>2 THEN RAISE EXCEPTION 'CRM_PILOT_POLICY_SET_DRIFT'; END IF;
+expected_expr=CASE WHEN tab='Organization' THEN format('((CURRENT_USER = %L::name) AND (id = %L::text))',role_name,current_setting('legalhub.pilot.organization'))
+    WHEN kind='auth' THEN format('((CURRENT_USER = %L::name) AND ("organizationId" = %L::text) AND (id = %s))',role_name,current_setting('legalhub.pilot.organization'),current_setting('legalhub.pilot.actor')::integer)
+    ELSE format('((CURRENT_USER = %L::name) AND ("organizationId" = %L::text))',role_name,current_setting('legalhub.pilot.organization')) END;
+ FOREACH mode IN ARRAY ARRAY['allow','fence'] LOOP
+  expected_name='legalhub_crm_pilot_'||kind||'_'||mode||'_v2';
+  SELECT * INTO policy_row FROM pg_policy WHERE polrelid=table_oid AND polname=expected_name;
+  IF NOT FOUND OR policy_row.polcmd<>'r' OR policy_row.polroles<>ARRAY[role_oid] OR policy_row.polpermissive<>(mode='allow') OR policy_row.polwithcheck IS NOT NULL OR pg_get_expr(policy_row.polqual,policy_row.polrelid)<>expected_expr THEN RAISE EXCEPTION 'CRM_PILOT_POLICY_DRIFT'; END IF;
+ END LOOP;
+END LOOP;
 END $owned_delta$;
 ALTER ROLE :"auth_role" NOLOGIN;
-DROP POLICY legalhub_crm_pilot_auth_v1 ON public."User";
+DROP POLICY legalhub_crm_pilot_auth_allow_v2 ON public."User";
+DROP POLICY legalhub_crm_pilot_auth_fence_v2 ON public."User";
 REVOKE SELECT ("id","password","email","name","role","restrictedAccess","avatarUrl","organizationId","sessionVersion") ON public."User" FROM :"auth_role";
-DROP POLICY legalhub_crm_pilot_auth_v1 ON public."Organization";
+DROP POLICY legalhub_crm_pilot_auth_allow_v2 ON public."Organization";
+DROP POLICY legalhub_crm_pilot_auth_fence_v2 ON public."Organization";
 REVOKE SELECT ("id","name","status","plan","billingStatus","trialEndsAt","currentPeriodEndsAt") ON public."Organization" FROM :"auth_role";
 REVOKE EXECUTE ON FUNCTION pg_catalog.pg_control_system() FROM :"auth_role";
 REVOKE USAGE ON SCHEMA public FROM :"auth_role";
--- No DROP ROLE, DROP OWNED, data/history operation, session termination or PUBLIC change.
+-- Remove only the exact owned delta; no data/history/PUBLIC/global RLS changes.
 COMMIT;
