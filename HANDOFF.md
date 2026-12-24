@@ -1,5 +1,9 @@
 # LegalHub CRM Handoff
 
+## Issue57 / isolated MCP packaging — OFF
+
+The dependent packaging job assembles a Build Output v3 candidate outside the checkout and tests its disabled HTTP handler. No upload or deployment. The isolated Vercel project was created empty. No secrets, production bridge, hosted database budget, managed-role exception or vendor acceptance are implied. Keep both live flags OFF. See #87 below for the remaining controls.
+
 ## Issue57 /8043356535 - durable split candidate #87, OFF
 
 Dependent on #86. See serving/README.md for artifact boundaries, state privileges and the shared private capacity prerequisite. Synthetic PostgreSQL and HTTPS only. No live route or operational change. Next action is operator verification of an isolated managed route and runtime identities.

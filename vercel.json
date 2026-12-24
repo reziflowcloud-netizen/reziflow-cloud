@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/mcp-off-package-20261224": false,
       "codex/durable-split-8043356535": false,
       "codex/split-authority-8041852969": false,
       "codex/next-metrics-8038509428": false,
