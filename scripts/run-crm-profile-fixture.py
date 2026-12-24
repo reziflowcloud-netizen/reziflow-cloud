@@ -13,6 +13,7 @@ p.add_argument('--root',required=True)
 p.add_argument('--pg-bin',required=True)
 p.add_argument('--openssl',required=True)
 
+p.add_argument('--pilot-flow',action='store_true')
 a=p.parse_args()
 assert os.name=='nt','WINDOWS_LOCAL_FIXTURE_REQUIRED'
 repo=pathlib.Path(__file__).resolve().parents[1]
@@ -138,12 +139,18 @@ def run(label,args,timeout=90,cwd=repo,extra=None,input=None,cleanup=False):
     steps.append({'name':label,'exit':exit_code,'timedOut':timed_out,'outputReaderComplete':complete,'outputOverflow':overflow[0],**({'ownedProcessJobStopped':job_stopped} if job else {})})
     if ok and label=='actual-crm-profiles':
         records=[]
+        pilot_checks=set()
         for line in captured.splitlines():
             try:
                 value=json.loads(line)
                 if value.get('event')=='CRM_PROFILE_INTEGRATION_PASS':records.append(value)
+                if value.get('event')=='CRM_PROFILE_CHECK' and value.get('status')=='PASS' and value.get('name','').startswith('pilot-'):
+                    pilot_checks.add(value['name'])
             except (ValueError,AttributeError):pass
         assert len(records)==1,'CRM_PROFILE_SUMMARY_REQUIRED'
+        if a.pilot_flow:
+            assert len(pilot_checks)==16 and 'pilot-journal-no-release-on-revocation' in pilot_checks,'PILOT_FLOW_INCOMPLETE'
+            print('PILOT_AUTHORITY_SYNTHETIC_PASS checks=16 vendorCalls=0',flush=True)
         value=records[0]
         assert type(value.get('checks')) is int and 1<=value['checks']<=128 and value.get('schemaMigrations')==55 and value.get('authColumns')==16 and value.get('readerColumns')==31 and value.get('authReaderSamePhysicalCrm') is True and value.get('privateDistinct') is True and value.get('actualVendorCalls')==0 and value.get('liveTargets')==0,'CRM_PROFILE_SUMMARY_REFUSED'
         profile_summary={'event':'CRM_PROFILE_SCOPE_PROOF_PASS','checks':value['checks'],'schemaMigrations':55,'authColumns':16,'readerColumns':31,'authReaderSamePhysicalCrm':True,'privateDistinct':True,'actualVendorCalls':0,'liveTargets':0}
@@ -183,6 +190,7 @@ try:
     run('create-db',[exe('createdb'),'analytics_qa'],20,root,libpq)
     params=urlencode({'sslmode':'require','sslaccept':'strict','sslcert':str(root/'ca.crt'),'connection_limit':'2','connect_timeout':'5','pool_timeout':'5','socket_timeout':'5'})
     url=f'postgresql://synthetic:{quote(password)}@127.0.0.1:{port}/analytics_qa?{params}'
+    if a.pilot_flow:env['MCP_PILOT_FLOW_TEST']='1'
     env['ANALYTICS_QA_URL']=url
     env['MCP_HOSTED_PSQL']=exe('psql')
     env['NODE_EXTRA_CA_CERTS']=str(root/'ca.crt')

@@ -1,0 +1,62 @@
+name: Pilot authority and signed synthetic transport
+on:
+  pull_request:
+    branches: ['codex/mcp-offline-8036761874']
+    paths: ['src/**', 'scripts/**', 'tests/**', 'package*.json', '.github/workflows/mcp-803822-pilot.yml']
+permissions:
+  contents: read
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      MCP_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Reviewed source preservation and focused authentication/profile/identity checks
+        run: node --test tests/mcp-offline-803676.mjs tests/mcp-eligibility-source.mjs tests/mcp-reduction-scope.mjs tests/mcp-qualified-verification.mjs tests/mcp-hosted-installation.mjs tests/mcp-verified-window-unit.mjs tests/mcp-crm-pilot-profiles.mjs tests/mcp-application-build-binding.mjs tests/mcp-hosted-profile-config.mjs tests/hosted-profile-ingress.mjs tests/security/hardening.test.mjs tests/conference-demo-session.test.mjs tests/security/organization-settings-response.test.mjs
+      - run: npx tsc --noEmit
+      - name: Standalone strict TLS and canonical metadata helper only
+        run: node tests/mcp-https-edge.mjs
+  synthetic-postgres:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      MCP_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: node --test tests/mcp-qualified-verification.mjs tests/mcp-verified-window-unit.mjs tests/mcp-crm-pilot-profiles.mjs
+      - name: Actual OAuth, live eligibility, revoke race and isolated synthetic tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $candidate=Get-ChildItem -LiteralPath 'C:\Program Files\PostgreSQL' -Directory|Where-Object {$_.Name -in @('17','18')}|Sort-Object {[int]$_.Name} -Descending|Select-Object -First 1
+          if(-not $candidate){throw 'EXISTING_POSTGRES_TOOLS_REQUIRED'}
+          $pgBin=Join-Path $candidate.FullName 'bin'
+          $openssl='C:\Program Files\Git\usr\bin\openssl.exe'
+          if(-not(Test-Path -LiteralPath $openssl)){throw 'EXISTING_OPENSSL_REQUIRED'}
+          $crmRoot=Join-Path $env:RUNNER_TEMP ('legalhub-crm-profiles-' + [Guid]::NewGuid().ToString('N'))
+          python scripts/run-crm-profile-fixture.py --root $crmRoot --pg-bin $pgBin --openssl $openssl --pilot-flow
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}

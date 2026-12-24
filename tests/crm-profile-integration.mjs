@@ -70,7 +70,7 @@ try {
  const orgA=await db.organization.create({data:{name:'Artificial named pilot',slug:'crm-profile-a-'+randomUUID()}})
  const orgB=await db.organization.create({data:{name:'Artificial other tenant',slug:'crm-profile-b-'+randomUUID()}})
  const demo=await db.organization.create({data:{name:'Artificial demo',slug:'crm-profile-demo-'+randomUUID()}})
- const passHash=await bcrypt.hash(randomBytes(20).toString('hex'),4)
+ const password=randomBytes(20).toString('hex'),passHash=await bcrypt.hash(password,4)
  const [admin,foreign,demoActor]=await Promise.all([
   db.user.create({data:{email:'named-'+randomUUID()+'@example.invalid',name:'Artificial named administrator',password:passHash,role:'admin',organizationId:orgA.id}}),
   db.user.create({data:{email:'foreign-'+randomUUID()+'@example.invalid',name:'Artificial unrelated administrator',password:passHash,role:'admin',organizationId:orgB.id}}),
@@ -258,6 +258,11 @@ try {
  const full=await snapshot(),rollbackFault=join(root,'late-rollback-error.sql');writeFileSync(rollbackFault,readFileSync(rollback,'utf8').replace(/COMMIT;\s*$/,'SELECT 1/0;\nCOMMIT;\n'),{flag:'wx'});psql(rollbackFault,vars,false);assert.equal(await snapshot(),full);pass('rollback-late-db-error-atomic')
  await rejectDelegation(roles.reader,rollback)
  psql(rollback,vars);assert.equal(await columnCount(roles.auth),0);assert.equal(await columnCount(roles.reader),0);assert.equal(await roleLogin(roles.auth),false);assert.equal(await roleLogin(roles.reader),false);assert.equal(await db.user.count(),rowsBefore);assert.equal(await businessSnapshot(),dataBeforeRollback);pass('rollback-restores-inactive-rights-without-data-history-change')
+ if(process.env.MCP_PILOT_FLOW_TEST==='1'){
+  const {pilotFlow}=await import('./pilot-authority-flow.mjs')
+  const runtime=new PrismaClient({datasourceUrl:urls.private,log:[]})
+  try{await withEnv({DATABASE_URL:'postgresql://synthetic@127.0.0.1:1/never_connect'},()=>pilotFlow(db,ledger,runtime,admin,foreign,password,pass))}finally{await runtime.$disconnect()}
+ }
  console.log(JSON.stringify({event:'CRM_PROFILE_INTEGRATION_PASS',checks:checks.length,schemaMigrations:55,authColumns:16,readerColumns:31,authReaderSamePhysicalCrm:true,privateDistinct:true,servingRawAuthClients:1,servingRawReaderClients:1,oldOrdinaryAuthFilesChanged:false,actualVendorCalls:0,liveTargets:0,profileConnectionMeaning:'synthetic-existing-profile-only-not-live-NOLOGIN-proof'}))
 } finally {
  await Promise.allSettled([clients?.auth,clients?.reader,clients?.private,ledger,db].filter(Boolean).map(c=>c.$disconnect()))

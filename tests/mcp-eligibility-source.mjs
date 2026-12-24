@@ -38,6 +38,11 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
     assert.match(entry.after, /^[a-f0-9]{40}$/); assert.ok(entry.reason.length > 30);
     expected[path] = entry.after;
   }
+  // #83 67cca4b5cb39dee854ad2ae4a1a7474fd2ae150d -> 8038223521
+  // Only the shared OAuth core gains an explicit loopback synthetic authority seam.
+  const core = 'src/lib/mcp/server.mjs';
+  assert.equal(expected[core], 'a9b881f5bf776f69aafca0af60bf7e5fb0674984');
+  expected[core] = '06b90bf83796723150f7f15f881c7fe92de2bdc5';
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
