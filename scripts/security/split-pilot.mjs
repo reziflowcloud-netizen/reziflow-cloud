@@ -59,6 +59,7 @@ export function splitHandler(raw,input){
   if(process.env.MCP_SPLIT_FIXTURE!=='8041852969'||config.enabled!==true||
      config.issuer!=='https://127.0.0.1:3443/api/legalhub'||process.env.VERCEL||
      Object.keys(process.env).some(k=>/DATABASE_URL|DIRECT_URL|CRM|JWT_SECRET|ANALYTICS_QA_URL/.test(k)))deny()
+  if(attestation.profile.private.role!==attestation.privateRole)deny()
   const db=privateFacade(raw,attestation)
   const {pin,consent}=config
   const store=new HostedMcpPrivateStore(db,input.encryption,{requireConsent:true,consentPins:new Map([
