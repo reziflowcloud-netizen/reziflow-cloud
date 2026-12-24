@@ -1,5 +1,9 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8036761874 - offline preparation, pilot OFF
+
+See docs/issue57-8036761874.md. Nine role terms, private operator bootstrap and fleet budget modeled. Synthetic PG32 passed. Prior live STOP preserved, subterm and real pins unknown. Coordinator owns Supabase. No replay or activation.
+
 ## Issue57 /8034198789 — DB tenant isolation fixed; live role safety STOP (2026-12-24)
 
 Owner confirmed the consolidated read-only scope and supplied the exact private personal administrator selector. New803419 record, no old P2024/window replay. One private Prisma request succeeded strict client/backend TLS, expected role and READ ONLY, then STOP at composite narrow-role safety check;1.636s, callback1/own metadata1, no physical/extra ACL/RLS qualification or inferred subflag. Approved complete CRM auth/reader profiles remain missing; exact principal lookup not executed, IDs/status UNKNOWN. No fallback or live change.

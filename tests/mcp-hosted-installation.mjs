@@ -61,3 +61,28 @@ test('v4 artifact/template/runtime/source substitutions refuse and ingress proof
   const proof=headers.get('x-legalhub-hosted-proof'),stamp=headers.get('x-legalhub-hosted-stamp');assert.equal(await verifyHostedProfileNodeProof(ea,a.env,'GET','/login',ea.host,proof,stamp),true);assert.equal(await verifyHostedProfileNodeProof(eb,b.env,'GET','/login',eb.host,proof,stamp),false);
  }finally{f.close();}
 });
+import {checkOfflineBudget} from '../scripts/security/mcp-offline-budget.mjs'
+test('offline fleet envelope covers overlap, route limits, helpers and shared server reserves',()=>{
+ const f=fixture()
+ try{
+  const p=f.p,c=p.capacity
+  const side=k=>({cluster:c[k+'ClusterHash'],route:c[k+'RouteHash'],serverMax:40,reserved:3,
+    otherPeak:24,helpers:1,routeAvailable:5})
+  const e={scope:c.credentialScopeSha256,reference:c.reference,allRevisions:true,publisherOverlap:false,
+    enforcedMax:2,oldPeak:1,newPeak:1,crm:side('crm'),private:side('private')}
+  const check=edit=>checkOfflineBudget(p,{...e,...edit})
+  assert.equal(check({}),'MODEL_FITS_ONLY')
+  for(const edit of [{allRevisions:false},{publisherOverlap:true},{crm:undefined},{oldPeak:-1}])
+    assert.equal(check(edit),'EVIDENCE_REFUSED')
+  assert.equal(check({oldPeak:2}),'ADMISSION_REFUSED')
+  assert.equal(check({scope:'1'.repeat(64)}),'ADMISSION_REFUSED')
+  assert.equal(check({crm:{...e.crm,routeAvailable:4}}),'ROUTE_REFUSED')
+  assert.equal(check({crm:{...e.crm,otherPeak:25}}),'HEADROOM_REFUSED')
+  assert.equal(check({crm:{...e.crm,serverMax:41}}),'TARGET_REFUSED')
+  assert.equal(checkOfflineBudget(p,e,Date.now()+86400000),'EVIDENCE_REFUSED')
+  c.privateClusterHash=e.private.cluster=e.crm.cluster
+  assert.equal(check({}),'HEADROOM_REFUSED')
+  e.crm.otherPeak=e.private.otherPeak=11
+  assert.equal(check({}),'MODEL_FITS_ONLY')
+ }finally{f.close()}
+})

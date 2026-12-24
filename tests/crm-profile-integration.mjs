@@ -64,7 +64,6 @@ try {
  await db.$executeRawUnsafe('CREATE DATABASE hosting_private_qa')
  ledger=new PrismaClient({datasourceUrl:privateTarget.href,log:[]});const privatePhysical=await physical(ledger)
  assert.notEqual(crmPhysical.hash,privatePhysical.hash)
- for(const [kind,name] of Object.entries(roles))await db.$executeRawUnsafe(`CREATE ROLE "${name}" ${['auth','reader','publisher'].includes(kind)?'NOLOGIN':'LOGIN'} CONNECTION LIMIT ${kind==='private'?2:1} PASSWORD '${passwords[kind]}' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
  const baseline=JSON.parse(readFileSync('tests/fixtures/crm-rls-baseline.json','utf8'))
  for(const table of baseline.tables){assert.match(table,/^[A-Za-z_][A-Za-z0-9_]*$/);await db.$executeRawUnsafe(`ALTER TABLE public."${table}" ENABLE ROW LEVEL SECURITY`)}
  const orgA=await db.organization.create({data:{name:'Artificial named pilot',slug:'crm-profile-a-'+randomUUID()}})
@@ -76,6 +75,11 @@ try {
   db.user.create({data:{email:'foreign-'+randomUUID()+'@example.invalid',name:'Artificial unrelated administrator',password:passHash,role:'admin',organizationId:orgB.id}}),
   db.user.create({data:{email:'demo-'+randomUUID()+'@example.invalid',name:'Artificial demo visitor',password:passHash,role:'employee',organizationId:demo.id}}),
  ])
+ const {exerciseOffline}=await import('./mcp-offline-postgres.mjs')
+ await exerciseOffline(db,target,PrismaClient,{operator:'synthetic',target:crmPhysical.hash,nonce:randomBytes(32).toString('hex'),
+  demoHash:sha(demo.id+':'+demoActor.id),selector:{organizationName:orgA.name,email:admin.email}},
+  {organizationId:orgA.id,principalId:admin.id},pass)
+ for(const [kind,name] of Object.entries(roles))await db.$executeRawUnsafe(`CREATE ROLE "${name}" ${['auth','reader','publisher'].includes(kind)?'NOLOGIN':'LOGIN'} CONNECTION LIMIT ${kind==='private'?2:1} PASSWORD '${passwords[kind]}' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
  const vars=['expected_database=analytics_qa','expected_crm_target_sha256='+crmPhysical.hash,'auth_role='+roles.auth,'reader_role='+roles.reader,'auth_connection_limit=1','reader_connection_limit=1','pilot_organization_id='+orgA.id,'pilot_actor_id='+admin.id]
  await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${roles.auth}"`)
  const preexistingMetadata=await snapshot();psql('scripts/security/mcp-crm-pilot-setup.sql',vars,false);assert.equal(await snapshot(),preexistingMetadata)
