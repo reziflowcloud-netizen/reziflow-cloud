@@ -60,11 +60,11 @@ async function loginAttempt(url){const probe=new PrismaClient({datasourceUrl:url
 async function withEnv(env,run){const prior={...process.env};try{for(const k of Object.keys(process.env))delete process.env[k];Object.assign(process.env,plainSystem,env);return await run()}finally{for(const k of Object.keys(process.env))delete process.env[k];Object.assign(process.env,prior)}}
 try {
  const [m]=await db.$queryRaw`SELECT count(*)::int AS n FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;assert.equal(m.n,55)
+ psql('tests/fixtures/mcp-managed-creator.sql',[]);pass('managed-creator-shape-and-regrant-rollback')
  const crmPhysical=await physical(db)
  await db.$executeRawUnsafe('CREATE DATABASE hosting_private_qa')
  ledger=new PrismaClient({datasourceUrl:privateTarget.href,log:[]});const privatePhysical=await physical(ledger)
  assert.notEqual(crmPhysical.hash,privatePhysical.hash)
- for(const [kind,name] of Object.entries(roles))await db.$executeRawUnsafe(`CREATE ROLE "${name}" ${['auth','reader','publisher'].includes(kind)?'NOLOGIN':'LOGIN'} CONNECTION LIMIT ${kind==='private'?2:1} PASSWORD '${passwords[kind]}' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
  const baseline=JSON.parse(readFileSync('tests/fixtures/crm-rls-baseline.json','utf8'))
  for(const table of baseline.tables){assert.match(table,/^[A-Za-z_][A-Za-z0-9_]*$/);await db.$executeRawUnsafe(`ALTER TABLE public."${table}" ENABLE ROW LEVEL SECURITY`)}
  const orgA=await db.organization.create({data:{name:'Artificial named pilot',slug:'crm-profile-a-'+randomUUID()}})
@@ -76,6 +76,11 @@ try {
   db.user.create({data:{email:'foreign-'+randomUUID()+'@example.invalid',name:'Artificial unrelated administrator',password:passHash,role:'admin',organizationId:orgB.id}}),
   db.user.create({data:{email:'demo-'+randomUUID()+'@example.invalid',name:'Artificial demo visitor',password:passHash,role:'employee',organizationId:demo.id}}),
  ])
+ const {exerciseOffline}=await import('./mcp-offline-postgres.mjs')
+ await exerciseOffline(db,target,PrismaClient,{operator:'synthetic',target:crmPhysical.hash,nonce:randomBytes(32).toString('hex'),
+  demoHash:sha(demo.id+':'+demoActor.id),selector:{organizationName:orgA.name,email:admin.email}},
+  {organizationId:orgA.id,principalId:admin.id},pass)
+ for(const [kind,name] of Object.entries(roles))await db.$executeRawUnsafe(`CREATE ROLE "${name}" ${['auth','reader','publisher'].includes(kind)?'NOLOGIN':'LOGIN'} CONNECTION LIMIT ${kind==='private'?2:1} PASSWORD '${passwords[kind]}' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
  const vars=['expected_database=analytics_qa','expected_crm_target_sha256='+crmPhysical.hash,'auth_role='+roles.auth,'reader_role='+roles.reader,'auth_connection_limit=1','reader_connection_limit=1','pilot_organization_id='+orgA.id,'pilot_actor_id='+admin.id]
  await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${roles.auth}"`)
  const preexistingMetadata=await snapshot();psql('scripts/security/mcp-crm-pilot-setup.sql',vars,false);assert.equal(await snapshot(),preexistingMetadata)
@@ -98,6 +103,19 @@ try {
  const source=readFileSync(setup,'utf8');const fault=join(root,'late-setup-error.sql')
  assert.match(source,/COMMIT;\s*$/);writeFileSync(fault,source.replace(/COMMIT;\s*$/,'SELECT 1/0;\nCOMMIT;\n'),{flag:'wx'})
  psql(fault,vars,false);assert.equal(await snapshot(),before);pass('setup-late-db-error-atomic')
+ async function rejectDelegation(role,file){
+  const before=await snapshot()
+  await db.$executeRawUnsafe('CREATE ROLE fixture_delegate CREATEROLE NOLOGIN NOINHERIT')
+  await db.$executeRawUnsafe(`GRANT "${role}" TO fixture_delegate WITH ADMIN TRUE, INHERIT FALSE, SET FALSE`)
+  try {
+   psql(file,vars,false)
+   assert.equal(await snapshot(),before)
+  } finally {
+   await db.$executeRawUnsafe('DROP ROLE fixture_delegate')
+  }
+  pass('reject-delegation-'+file.split('/').pop())
+ }
+ await rejectDelegation(roles.auth,setup)
  psql(setup,vars);assert.equal(await columnCount(roles.auth),16);assert.equal(await columnCount(roles.reader),31)
  assert.equal(await roleLogin(roles.auth),false);assert.equal(await roleLogin(roles.reader),false);pass('setup-exact16-31-staged-nologin')
  const staged=await snapshot();psql(setup,vars,false);assert.equal(await snapshot(),staged);pass('preexisting-rights-refused-without-mutation')
@@ -210,6 +228,7 @@ try {
  const readerBaseline=await snapshot(),upgradeFault=join(root,'late-upgrade-error.sql')
  writeFileSync(upgradeFault,readFileSync(upgrade,'utf8').replace(/COMMIT;\s*$/,'SELECT 1/0;\nCOMMIT;\n'),{flag:'wx'})
  psql(upgradeFault,vars,false);assert.equal(await snapshot(),readerBaseline)
+ await rejectDelegation(roles.reader,upgrade)
  psql(upgrade,vars);assert.equal(await columnCount(roles.reader),31);assert.equal(await roleLogin(roles.reader),false)
  const [legacyCount]=await db.$queryRaw`SELECT count(*)::int AS n FROM pg_policies WHERE schemaname='public' AND policyname='legalhub_reader_v1'`;assert.equal(legacyCount.n,7)
  await db.$executeRawUnsafe(`ALTER ROLE "${roles.reader}" LOGIN`)
@@ -218,6 +237,7 @@ try {
   assert.ok((await upgraded.$queryRaw`SELECT id,"organizationId" FROM public."Lead"`).every(r=>r.organizationId===orgA.id))
   await withEnv(env,async()=>{const cfg=hostedProfileConfig();await guardedHostedClient(upgraded,'reader',cfg).$queryRaw`SELECT id FROM public."Lead"`})
  }finally{await upgraded.$disconnect()}
+ await rejectDelegation(roles.reader,stop)
  psql(stop,vars);assert.equal(await columnCount(roles.reader),31);assert.equal(await roleLogin(roles.reader),false)
  const [fences]=await db.$queryRaw`SELECT count(*)::int AS n FROM pg_policies WHERE schemaname='public' AND policyname='legalhub_crm_pilot_reader_fence_v2'`;assert.equal(fences.n,7)
  // The fixture owns this artificial baseline; remove it only to resume testing
@@ -229,11 +249,14 @@ try {
  await db.$executeRawUnsafe(`REVOKE UPDATE (role) ON public."User" FROM "${roles.auth}"`)
  pass('matching-rollback-refuses-effective-write-rights-drift')
  const rowsBefore=await db.user.count(),dataBeforeRollback=await businessSnapshot()
+ await rejectDelegation(roles.auth,'scripts/security/mcp-crm-pilot-auth-rollback.sql')
  psql('scripts/security/mcp-crm-pilot-auth-rollback.sql',vars);assert.equal(await columnCount(roles.auth),0);assert.equal(await columnCount(roles.reader),31)
  const readerStable=await db.$queryRaw`SELECT attrelid::text,attnum FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid WHERE c.relnamespace='public'::regnamespace AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege(${roles.reader},c.oid,a.attnum,'SELECT') ORDER BY attrelid,attnum`
+ await rejectDelegation(roles.auth,'scripts/security/mcp-crm-pilot-auth-setup.sql')
  psql('scripts/security/mcp-crm-pilot-auth-setup.sql',vars);assert.equal(await columnCount(roles.auth),16);assert.equal(await columnCount(roles.reader),31)
  assert.deepEqual(await db.$queryRaw`SELECT attrelid::text,attnum FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid WHERE c.relnamespace='public'::regnamespace AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege(${roles.reader},c.oid,a.attnum,'SELECT') ORDER BY attrelid,attnum`,readerStable);pass('auth-only-setup-rollback-preserves-existing-reader')
  const full=await snapshot(),rollbackFault=join(root,'late-rollback-error.sql');writeFileSync(rollbackFault,readFileSync(rollback,'utf8').replace(/COMMIT;\s*$/,'SELECT 1/0;\nCOMMIT;\n'),{flag:'wx'});psql(rollbackFault,vars,false);assert.equal(await snapshot(),full);pass('rollback-late-db-error-atomic')
+ await rejectDelegation(roles.reader,rollback)
  psql(rollback,vars);assert.equal(await columnCount(roles.auth),0);assert.equal(await columnCount(roles.reader),0);assert.equal(await roleLogin(roles.auth),false);assert.equal(await roleLogin(roles.reader),false);assert.equal(await db.user.count(),rowsBefore);assert.equal(await businessSnapshot(),dataBeforeRollback);pass('rollback-restores-inactive-rights-without-data-history-change')
  console.log(JSON.stringify({event:'CRM_PROFILE_INTEGRATION_PASS',checks:checks.length,schemaMigrations:55,authColumns:16,readerColumns:31,authReaderSamePhysicalCrm:true,privateDistinct:true,servingRawAuthClients:1,servingRawReaderClients:1,oldOrdinaryAuthFilesChanged:false,actualVendorCalls:0,liveTargets:0,profileConnectionMeaning:'synthetic-existing-profile-only-not-live-NOLOGIN-proof'}))
 } finally {

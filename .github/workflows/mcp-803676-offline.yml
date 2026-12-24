@@ -1,0 +1,90 @@
+name: MCP offline diagnosis and operator preparation
+on:
+  pull_request:
+    branches: ['codex/mcp-tenant-isolation-8034198789']
+    paths: ['src/**', 'scripts/**', 'tests/**', 'package*.json', 'docs/issue57-8034198789-*', '.github/workflows/mcp-803676-offline.yml']
+permissions:
+  contents: read
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      MCP_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Reviewed source preservation and focused authentication/profile/identity checks
+        run: node --test tests/mcp-offline-803676.mjs tests/mcp-eligibility-source.mjs tests/mcp-reduction-scope.mjs tests/mcp-qualified-verification.mjs tests/mcp-hosted-installation.mjs tests/mcp-verified-window-unit.mjs tests/mcp-crm-pilot-profiles.mjs tests/mcp-application-build-binding.mjs tests/mcp-hosted-profile-config.mjs tests/hosted-profile-ingress.mjs tests/security/hardening.test.mjs tests/conference-demo-session.test.mjs tests/security/organization-settings-response.test.mjs
+      - name: Standalone strict TLS and canonical metadata helper only
+        run: node tests/mcp-https-edge.mjs
+  synthetic-postgres:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      MCP_ENABLED: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: node --test tests/mcp-qualified-verification.mjs tests/mcp-verified-window-unit.mjs tests/mcp-crm-pilot-profiles.mjs
+      - name: Synthetic role reasons, operator handoff and CRM rollback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $candidate=Get-ChildItem -LiteralPath 'C:\Program Files\PostgreSQL' -Directory|Where-Object {$_.Name -in @('17','18')}|Sort-Object {[int]$_.Name} -Descending|Select-Object -First 1
+          if(-not $candidate){throw 'EXISTING_POSTGRES_TOOLS_REQUIRED'}
+          $pgBin=Join-Path $candidate.FullName 'bin'
+          $openssl='C:\Program Files\Git\usr\bin\openssl.exe'
+          if(-not(Test-Path -LiteralPath $openssl)){throw 'EXISTING_OPENSSL_REQUIRED'}
+          $crmRoot=Join-Path $env:RUNNER_TEMP ('legalhub-crm-profiles-' + [Guid]::NewGuid().ToString('N'))
+          python scripts/run-crm-profile-fixture.py --root $crmRoot --pg-bin $pgBin --openssl $openssl
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+  managed-creator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [17, 18]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Disposable local socket only, no exposed database ports
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(docker run --network none -d --rm -e POSTGRES_USER=synthetic -e POSTGRES_DB=analytics_qa -e POSTGRES_HOST_AUTH_METHOD=trust postgres:${{ matrix.version }} -c listen_addresses=)
+          trap 'docker stop "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$id" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U synthetic -d analytics_qa' >/dev/null; then break; fi
+            sleep 1
+          done
+          docker exec -i "$id" psql -X -U synthetic -d analytics_qa -v ON_ERROR_STOP=1 < tests/fixtures/mcp-managed-creator.sql
+          docker exec "$id" mkdir /tmp/pilot
+          for name in setup rollback auth-setup auth-rollback reader-scope-upgrade reader-scope-stop; do
+            docker cp "scripts/security/mcp-crm-pilot-$name.sql" "$id:/tmp/pilot/$name.sql"
+          done
+          docker exec -i "$id" psql -X -U synthetic -d analytics_qa -v ON_ERROR_STOP=1 < tests/fixtures/mcp-retained-synthetic.sql > "$RUNNER_TEMP/fixture.log"
+          grep -Fx RETAINED_PROCEDURES_PASS "$RUNNER_TEMP/fixture.log"
