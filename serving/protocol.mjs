@@ -12,6 +12,15 @@ export const request=z.strictObject({
   scope:hash, nonce:hash, time:z.number().int(), client:z.string().min(1).max(128),
   phase:z.enum(['view','approve','grant']), handle:hash, binding:hash, version:z.number().int().nonnegative().nullable(),
 })
+export const sessionRequest=z.strictObject({
+  scope:hash,nonce:hash,time:z.number().int(),client:z.string().min(1).max(128),
+  phase:z.enum(['check','approve']),binding:hash,version:z.number().int().nonnegative(),
+  actor:z.number().int().positive(),organization:z.string().min(1).max(128),audience:z.string().url(),
+})
+const ticket=z.string().regex(/^[-_a-zA-Z0-9]{64,1800}$/)
+export const sessionResponse=z.strictObject({
+  challenge:hash,time:z.number().int(),pair:z.union([z.tuple([]),z.tuple([ticket,ticket])]),
+})
 const response=z.strictObject({challenge:hash,witness:hash.optional(),version:z.number().int().nonnegative(),time:z.number().int()})
 export function seal(body,key) {
   const data=JSON.stringify(body)
@@ -90,7 +99,13 @@ export function scopeOf(c){
     if(u.protocol!=='https:'||u.username||u.password||u.hash||u.href!==uri)deny()
   })
   if(c.pilot!==undefined&&(c.pilot!=='TestRezidents'||clients.length!==2||new Set(callbacks).size!==2))deny()
-  return digest([...(c.pilot?[c.identity]:[]),c.pilot??'bridge-v1',issuer,issuer+'/mcp',crmOrigin+'/decision',pin.organizationId,pin.id,clients,callbacks,consent,release])
+  if(c.pilot){
+    const authority=new URL(c.authorityOrigin)
+    if(authority.protocol!=='https:'||authority.origin!==c.authorityOrigin||
+      [m.origin,a.origin].includes(authority.origin))deny()
+  }
+  return digest([...(c.pilot?[c.identity]:[]),c.pilot??'bridge-v1',issuer,issuer+'/mcp',
+    ...(c.pilot?[c.authorityOrigin+'/decision',crmOrigin]:[crmOrigin+'/decision']),pin.organizationId,pin.id,clients,callbacks,consent,release])
 }
 
 export function trusted(req,origin){

@@ -39,7 +39,7 @@ export async function provision(input,change={},override={}){
   const custody=receipt('custody',{...stamps,releaseDigest:digest(release.body),versions,
     bindings:digest([privateUrl,encryption,signing,authority,cookies,jwks]),environment,
     effectiveRole:target.runtime,crmAuthority:input.crmEvidence.role,crmDb:input.crmEvidence.dbPin,crmTarget:input.crmEvidence.target,
-    crmBuild:createHash('sha256').update(readFileSync('serving/out/crm/index.mjs')).digest('hex'),
+    crmBuild:createHash('sha256').update(readFileSync('serving/out/authority/index.mjs')).digest('hex'),
     crmInputs:input.crmEvidence.inputs,privateOnly:true,privilegedMaterial:false,sharedCredentials:false,
     controlPlaneOnly:true,noAdminRetrieval:true,personalAdmin:true,...override})
   delete input.crmEvidence

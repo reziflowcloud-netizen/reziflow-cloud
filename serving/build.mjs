@@ -19,13 +19,13 @@ if(approved){
   })
   if(keys[0].equals(keys[1]))throw Error('distinct roots required')
 }
-for(const revision of ['crm','mcp','replacement']){
-  const side=revision==='crm'?'crm':'mcp'
+for(const revision of ['crm','authority','mcp','replacement']){
+  const side=revision==='replacement'?'mcp':revision
   const dir='serving/out/'+revision
   const outfile=dir+'/index.mjs'
   const result=await build({define:{__PILOT_ANCHORS__:JSON.stringify(roots),__PILOT_TEST__:String(test)},entryPoints:['serving/'+side+'.mjs'],outfile,platform:'node',target:'node24',
     banner:{js:'export const revision='+JSON.stringify(revision)},format:'esm',bundle:true,packages:'external',metafile:true,
-    external:['./generated-private/index.js'],plugins:side==='crm'?[]:[{
+    external:['./generated-private/index.js'],plugins:side!=='mcp'?[]:[{
       name:'private-only',setup(b){
         b.onResolve({filter:/^@prisma\/client$/},()=>({path:'./generated-private/index.js',external:true}))
         b.onResolve({filter:/\/(authToken|hostedProfileSession|crmPilotProfiles)\.ts$/},()=>({path:'no-login',namespace:'private'}))
@@ -34,6 +34,8 @@ for(const revision of ['crm','mcp','replacement']){
       }
     }]})
   const bytes=readFileSync(outfile)
+  if(side==='crm'&&/AUTHORITY_DATABASE_URL|@prisma\/client|generated-private/.test(bytes.toString()))throw Error('CRM boundary')
+  if(side==='authority'&&/process\.env\.JWT_SECRET|generated-private|MCP_SERVING_CONFIG/.test(bytes.toString()))throw Error('authority boundary')
   if(side==='mcp'){
     if(/@prisma\/client|scripts\/security|tests\/|process\.env\.(JWT_SECRET|DATABASE_URL)|fixture_runtime/.test(bytes.toString()))throw Error('artifact boundary')
     cpSync('serving/generated-private',dir+'/generated-private',{recursive:true})

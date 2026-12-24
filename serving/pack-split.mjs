@@ -11,15 +11,15 @@ const write=(p,v)=>writeFileSync(p,JSON.stringify(v,null,2),{flag:'wx'})
 const engine='libquery_engine-rhel-openssl-3.0.x.so.node'
 
 export function pack(root,source,side,publicCA){
-  assert(process.platform==='linux'&&process.arch==='x64'&&process.versions.node.startsWith('24.'))
-  assert(['crm','mcp'].includes(side))
+  assert(['linux','win32'].includes(process.platform)&&process.arch==='x64'&&process.versions.node.startsWith('24.'))
+  assert(['crm','authority','mcp'].includes(side))
   root=realpathSync(root)
   assert(!root.startsWith(resolve('.')+sep)&&root!==resolve('.'))
   assert.deepEqual(readdirSync(root),[])
   const out=join(root,'.vercel/output')
   const fn=join(out,'functions/lh-'+side+'.func')
   mkdirSync(fn,{recursive:true})
-  if(publicCA){
+  if(publicCA&&side!=='crm'){
     const ca=readFileSync(publicCA,'utf8')
     assert(/^-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\s*$/.test(ca))
     writeFileSync(join(fn,'database-ca.pem'),ca,{flag:'wx'})
@@ -27,7 +27,7 @@ export function pack(root,source,side,publicCA){
   const src=join(source,side)
   const pkg=read(join(src,'package.json'))
   const privateSide=side==='mcp'
-  assert(!pkg.scripts&&Boolean(pkg.dependencies['@prisma/client'])!==privateSide)
+  assert(!pkg.scripts&&Boolean(pkg.dependencies['@prisma/client'])===(side==='authority'))
   const lock=read('package-lock.json')
   for(const [name,version] of Object.entries(pkg.dependencies)){
     assert.equal(lock.packages['node_modules/'+name].version,version)
@@ -37,22 +37,27 @@ export function pack(root,source,side,publicCA){
   write(join(fn,'package-lock.json'),lock)
   const options={cwd:fn,stdio:'pipe',timeout:60000}
   const flags=['--offline','--ignore-scripts','--no-audit','--no-fund','--no-bin-links']
-  execFileSync('npm',['install','--package-lock-only',...flags],options)
+  const npm=args=>process.platform==='win32'
+    ?execFileSync(process.execPath,[join(process.execPath,'..','node_modules/npm/bin/npm-cli.js'),...args,'--os=linux','--cpu=x64'],options)
+    :execFileSync('npm',args,options)
+  npm(['install','--package-lock-only',...flags])
   for(const [path,entry] of Object.entries(read(join(fn,'package-lock.json')).packages)){
     if(path)assert(entry.integrity&&entry.integrity===lock.packages[path]?.integrity,'unverified dependency')
   }
-  execFileSync('npm',['ci','--omit=dev',...flags],options)
+  npm(['ci','--omit=dev',...flags])
+  if(side!=='crm'){
   const driver=privateSide?'generated-private':'node_modules/.prisma/client'
   const from=privateSide?join(src,driver):driver
   assert(readdirSync(from).includes(engine),'generate Prisma for Linux x64 RHEL OpenSSL 3')
   cpSync(from,join(fn,driver),{recursive:true,filter:f=>!f.endsWith('.node')||basename(f)===engine})
+  }
   cpSync(join(src,'index.mjs'),join(fn,'index.mjs'))
   cpSync('serving/entry-routes.mjs',join(fn,'entry-routes.mjs'))
   writeFileSync(join(fn,'entry.mjs'),"import handle from './index.mjs'\nimport {launch} from './entry-routes.mjs'\nexport default launch('"+side+"',handle)\n",{flag:'wx'})
   write(join(fn,'.vc-config.json'),{runtime:'nodejs24.x',handler:'entry.mjs',launcherType:'Nodejs',
     architecture:'x86_64',supportsResponseStreaming:true,shouldAddHelpers:false})
   const routes=[{src:selector(side),dest:'/lh-'+side,check:true}]
-  if(privateSide)routes.push({src:'/.*',status:404})
+  if(side!=='crm')routes.push({src:'/.*',status:404})
   // CRM is a fragment for the existing login origin, never an independent replacement.
   write(join(out,'config.json'),{version:3,routes})
   const digest=createHash('sha256')
@@ -62,8 +67,8 @@ export function pack(root,source,side,publicCA){
     assert(!stat.isSymbolicLink())
     if(stat.isDirectory())continue
     assert(stat.isFile()&&!/(^|\/)(\.env[^/]*|\.git|\.npmrc|[^/]*\.key)$/.test(file))
-    if(privateSide)assert(!/\/node_modules\/(@prisma\/client|\.prisma\/client)\//.test(file))
-    else assert(!file.includes('/generated-private/'))
+    if(side!=='authority')assert(!/\/node_modules\/(@prisma\/client|\.prisma\/client)\//.test(file))
+    if(!privateSide)assert(!file.includes('/generated-private/'))
     const data=readFileSync(path)
     if(data.includes('-----BEGIN ')){
       assert(!/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\s*[A-Za-z0-9+/=]{16,}/.test(data.toString().replace(/\\+r|\\+n/g,'\n')))

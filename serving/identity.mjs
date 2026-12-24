@@ -3,12 +3,14 @@ import {deny} from './protocol.mjs'
 const name='legalhub_testrezidents_identity'
 export function assertIdentityEnvironment(){
   const allowed=new Set(['NODE_ENV','PATH','HOME','NODE_EXTRA_CA_CERTS','SSL_CERT_FILE','SSL_CERT_DIR',
-    'NEXT_TELEMETRY_DISABLED','AUTHORITY_DATABASE_URL','JWT_SECRET','AUTHORITY_CONFIG','MCP_AUTHORITY_ENABLED',
+    'NEXT_TELEMETRY_DISABLED','AUTHORITY_DATABASE_URL','AUTHORITY_CONFIG','MCP_AUTHORITY_ENABLED',
     'VERCEL','VERCEL_ENV','VERCEL_TARGET_ENV','VERCEL_PROJECT_ID','VERCEL_DEPLOYMENT_ID','VERCEL_REGION',
     'VERCEL_URL','VERCEL_BRANCH_URL','VERCEL_PROJECT_PRODUCTION_URL','VERCEL_PROJECT_NAME'])
   if(Object.keys(process.env).some(k=>!allowed.has(k)))deny()
 }
 export async function identityRole(tx,c){
+  const isolated=typeof __PILOT_TEST__!=='undefined'&&__PILOT_TEST__&&!process.env.VERCEL&&
+    c.authorityOrigin==='https://localhost:3446'
   const edge=c.identity
   if(!edge||c.pilot!=='TestRezidents'||edge.role!==name||edge.bootstrap!=='10')deny()
   assertIdentityEnvironment()
@@ -16,6 +18,8 @@ export async function identityRole(tx,c){
     current_database()::text AS dbname,d.oid::text AS dboid
     FROM pg_catalog.pg_roles r,pg_catalog.pg_database d,pg_catalog.pg_roles a,pg_catalog.pg_roles g
     WHERE d.datname=current_database() AND current_user=session_user AND r.rolname=current_user
+    AND (${isolated}::boolean OR EXISTS(SELECT FROM pg_catalog.pg_stat_ssl
+      WHERE pid=pg_backend_pid() AND ssl AND version IN ('TLSv1.2','TLSv1.3')))
     AND r.rolname=${name} AND r.oid::text=${edge.id} AND r.rolcanlogin AND r.rolconnlimit=2
     AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolinherit)
     AND a.oid::text=${edge.manager} AND a.rolname=${edge.managerName}

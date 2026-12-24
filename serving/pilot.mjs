@@ -86,7 +86,8 @@ export function approve(input){
      t.runtime.name!==attestation.privateRole||t.publisher.name!==attestation.profile.publisher.role)deny()
   if(test){
     if(process.env.VERCEL||new URL(privateUrl).hostname!=='127.0.0.1'||
-      c.issuer!=='https://127.0.0.1:3443/api/legalhub'||c.crmOrigin!=='https://localhost:3444')deny()
+      c.issuer!=='https://127.0.0.1:3443/api/legalhub'||c.crmOrigin!=='https://localhost:3444'||
+      c.authorityOrigin!=='https://localhost:3446')deny()
   }else if(process.env.VERCEL!=='1'||a.project!==process.env.VERCEL_PROJECT_ID||
     a.deployment!==process.env.VERCEL_DEPLOYMENT_ID||process.env.MCP_ENABLED!=='true')deny()
   const witness=digest([b.crmAuthority.id,b.crmAuthority.name,b.crmDb.name,b.crmDb.oid,b.crmBuild,b.crmInputs])

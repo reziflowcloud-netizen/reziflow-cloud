@@ -12,7 +12,7 @@ for(const purpose of ['release','custody']){
 }
 writeFileSync(dir+'/public.json',JSON.stringify(roots))
 execFileSync(process.execPath,['serving/build.mjs'],{stdio:'inherit'})
-for(const revision of ['crm','mcp','replacement']){
+for(const revision of ['crm','authority','mcp','replacement']){
   const file='serving/out/'+revision+'/index.mjs'
   assert.ok(!readFileSync(file,'utf8').includes(roots.release.split('\n')[1]))
 }

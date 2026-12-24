@@ -14,18 +14,18 @@ const paths={
   mcp:['/mcp','/bridge','/consent/sample','/oauth/authorize?code_challenge=x','/oauth/authorize/sample',
     '/oauth/token','/oauth/revoke','/jwks','/.well-known/oauth-protected-resource',
     '/.well-known/oauth-authorization-server','/.well-known/openid-configuration'].map(p=>prefix+p),
-  crm:['/bridge?uid=sample&client=test','/decision']
+  crm:['/bridge?uid=sample&client=test'],authority:['/decision','/session']
 }
 const aliases=['oauth-authorization-server','openid-configuration','oauth-protected-resource'].map(
   key=>'/.well-known/'+key+prefix+(key==='oauth-protected-resource'?'/mcp':''))
 paths.mcp.push(...aliases)
 
-for(const side of ['crm','mcp']){
+for(const side of ['crm','authority','mcp']){
   const accepted=new RegExp(selector(side))
   const res={setHeader(){},writeHead(s){assert.equal(s,404)},end(){return false}}
   for(const path of paths[side]){
     assert(accepted.test(path.split('?')[0]))
-    const method=/\/(mcp|decision|token|revoke)$/.test(path)&&!aliases.includes(path)?'POST':'GET'
+    const method=/\/(mcp|decision|session|token|revoke)$/.test(path)&&!aliases.includes(path)?'POST':'GET'
     const req={method,url:path}
     assert.equal(launch(side,r=>{
       assert.equal(r,req)
@@ -33,7 +33,7 @@ for(const side of ['crm','mcp']){
       return r.url
     })(req,res),aliases.includes(path)?prefix+path.split(prefix)[0]:path)
   }
-  for(const path of paths[side==='crm'?'mcp':'crm'].concat(['/login','/lh-'+side,'/','/api/legalhubx/mcp'])){
+  for(const path of Object.keys(paths).filter(k=>k!==side).flatMap(k=>paths[k]).concat(['/login','/lh-'+side,'/','/api/legalhubx/mcp'])){
     assert(!accepted.test(path.split('?')[0]))
   }
   if(side==='mcp')for(const url of aliases)assert.equal(launch(side,()=>assert.fail())({method:'POST',url},res),false)
@@ -47,7 +47,7 @@ async function smoke(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   try{
     for(const path of JSON.parse(process.argv[1])){
-      const post=/\/(mcp|decision|token|revoke)$/.test(path)&&!path.startsWith('/.well-known')
+      const post=/\/(mcp|decision|session|token|revoke)$/.test(path)&&!path.startsWith('/.well-known')
       const r=await fetch('http://127.0.0.1:'+server.address().port+path,{
         method:post?'POST':'GET',body:post?'{}':undefined,redirect:'error',signal:AbortSignal.timeout(2000)})
       if(r.status!==404||r.headers.get('cache-control')!=='no-store'||await r.text())throw Error('OFF refused')
@@ -72,7 +72,7 @@ if(process.argv[2]){
   assert.throws(()=>check(url.replace(projectRef,'b'.repeat(20))))
   console.log('RETURN_AND_SESSION_ROUTE_OFFLINE_PASS')
   const root=mkdtempSync(join(tmpdir(),'lh-split-'))
-  for(const side of ['crm','mcp']){
+  for(const side of ['crm','authority','mcp']){
     const dir=join(root,side)
     mkdirSync(dir)
     const out=pack(dir,process.argv[2],side,ca)

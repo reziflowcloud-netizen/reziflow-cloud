@@ -36,15 +36,15 @@ const crm=db(crmUrl('synthetic')),decider=db(crmUrl('fixture_login'))
 const owner=db('postgresql://synthetic@localhost:25432/private_fixture?host='+root+'/ledger&connection_limit=1')
 const publisher=db(privateUrl('publisher'))
 const issuer='https://127.0.0.1:3443/api/legalhub',resource=issuer+'/mcp'
-const crmOrigin='https://localhost:3444'
+const crmOrigin='https://localhost:3444',authorityOrigin='https://localhost:3446'
 const clients=['fixture-client-a','fixture-client-b'].map((client_id,i)=>({client_id,redirect_uris:['https://127.0.0.1:3445/callback-'+(i?'b':'a')],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))
 const keypair=()=>generateKeyPairSync('ed25519')
-const authorityKeys=keypair(),instanceKeys=keypair()
+const authorityKeys=keypair(),instanceKeys=keypair(),sessionKeys=keypair()
 const servers=[],workers=[],contexts=[]
 const context=async()=>{const c=await request.newContext({timeout:10000});contexts.push(c);return c}
 const listen=async(s,port)=>{servers.push(s);await new Promise((ok,no)=>s.once('error',no).listen(port,'127.0.0.1',ok))}
-let authority
-let phase='prepare',active=0,checks=0
+let authority,bridgeChild
+let phase='prepare',active=0
 const step=name=>{phase=name;console.log('STAGE '+name)}
 async function worker(input){
   const child=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt','SSL_CERT_DIR=/etc/ssl/certs','PATH=/usr/bin:/bin','HOME=/nonexistent','NEXT_TELEMETRY_DISABLED=1','NODE_ENV=production','NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),'MCP_ENABLED=true','VERCEL_PROJECT_ID=isolated-project','VERCEL_DEPLOYMENT_ID=isolated-mcp',process.execPath,'tests/managed/pilot-worker.mjs'],{stdio:['pipe','pipe','pipe']})
@@ -91,7 +91,7 @@ async function run(){
   await owner.$executeRawUnsafe('ALTER ROLE fixture_publisher NOLOGIN')
   const {installIdentity}=await import('./identity.mjs')
   const identity=await installIdentity(crm,root,actor)
-  const config={identity,pilot:'TestRezidents',crmOrigin,callbacks:clients.map(c=>c.redirect_uris[0]),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
+  const config={identity,pilot:'TestRezidents',crmOrigin,authorityOrigin,callbacks:clients.map(c=>c.redirect_uris[0]),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
   await owner.$executeRaw`INSERT INTO mcp_private."Organization" (organization,enabled,consent_actor,consent_version,consent_reference,consent_at) VALUES (${organizationId},true,${id},'aggregate-v1',${config.consent},now())`
   const [p]=await owner.$queryRaw`SELECT current_database() AS name,oid::text AS oid,(SELECT system_identifier::text FROM pg_control_system()) AS cluster,current_setting('max_connections')::int AS maximum,current_setting('superuser_reserved_connections')::int+COALESCE(current_setting('reserved_connections',true),'0')::int AS reserved FROM pg_database WHERE datname=current_database()`
   const attestation={privateRole:'fixture_runtime',profile:{publisher:{role:'fixture_publisher'},private:{role:'fixture_runtime',targetHash:physicalTargetHash(p.name,p.oid,p.cluster)},capacity:{privateRoleLimit:2,privateServerMaxConnections:p.maximum,privateReservedConnections:p.reserved,privateClusterHash:hostedClusterHash(p.cluster)}}}
@@ -105,26 +105,27 @@ async function run(){
   }
   process.env.JWT_SECRET=nonce()
 
-  async function stopAuthority(){
-    const done=once(authority,'exit')
-    authority.send({op:'stop'})
-    await done
-    authority=null
-  }
+  const publicPEM=pair=>pair.publicKey.export({type:'spki',format:'pem'})
+  const privatePEM=pair=>pair.privateKey.export({type:'pkcs8',format:'pem'})
+  const session=publicPEM(sessionKeys),peer=publicPEM(instanceKeys)
+  const identityUrl=crmUrl('legalhub_testrezidents_identity')
   async function control(message){
-    const ready=once(authority,'message')
+    const ready=once(authority,'message',{signal:AbortSignal.timeout(8000)})
     authority.send(message)
     assert.equal((await ready)[0],'ready')
   }
-  async function restart(){
-    if(authority)await stopAuthority()
-    authority=fork('tests/durable/authority.mjs',[],{env:{NODE_ENV:'production'},silent:true})
-    authority.on('message',m=>{if(m==='decision')checks++})
-    await control({endpoint:cert('authority'),secret:process.env.JWT_SECRET,url:crmUrl('legalhub_testrezidents_identity'),input:{
-      config,signing:authorityKeys.privateKey.export({type:'pkcs8',format:'pem'}),
-      peer:instanceKeys.publicKey.export({type:'spki',format:'pem'})}})
-  }
-  await restart()
+  authority=fork('tests/managed/isolated-identity.mjs',[],{env:{
+    NODE_ENV:'production',NODE_EXTRA_CA_CERTS:resolve('tests/durable/public-ca.crt')},silent:true})
+  await control({endpoint:cert('authority'),url:identityUrl,input:{
+    config,signing:privatePEM(authorityKeys),peer,session}})
+  bridgeChild=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','NODE_ENV=production',
+    'NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),process.execPath,
+    'tests/managed/isolated-bridge.mjs'],{stdio:['pipe','pipe','ignore']})
+  const bridgeLines=createInterface({input:bridgeChild.stdout})[Symbol.asyncIterator]()
+  bridgeChild.stdin.write(JSON.stringify({endpoint:cert('worker'),secret:process.env.JWT_SECRET,
+    input:{config,signing:privatePEM(sessionKeys),authority:publicPEM(authorityKeys)}})+'\n')
+  const bridgePID=(await bridgeLines.next()).value?.match(/^READY (\d+)$/)?.[1]
+  assert.ok(bridgePID&&bridgePID!==String(authority.pid))
   const jwk=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'})
   Object.assign(jwk,{kid:randomUUID(),alg:'RS256',use:'sig'})
   const boot={config,attestation,privateUrl:privateUrl('runtime'),cookies:[nonce()],encryption:Buffer.from(nonce(),'hex').toString('base64'),
@@ -135,7 +136,7 @@ async function run(){
   const [dbPin]=await crm.$queryRaw`SELECT current_database() AS name,oid::text AS oid,
     (SELECT system_identifier::text FROM pg_control_system()) AS cluster FROM pg_database WHERE datname=current_database()`
   boot.crmEvidence={role:authorityRole,dbPin,target:physicalTargetHash(dbPin.name,dbPin.oid,dbPin.cluster),
-    inputs:digest([config,crmUrl('legalhub_testrezidents_identity'),process.env.JWT_SECRET,boot.authority])}
+    inputs:digest([config,identityUrl,session,boot.authority,peer])}
   await crm.$disconnect()
   await prepare(boot,owner)
   step('independent-artifacts')
@@ -150,7 +151,7 @@ async function run(){
     await deliver(tx,enrolled.proof,{release:createPublicKey(roots.release),custody:createPublicKey(roots.custody)})
   })
   for(const port of [3451,3452])await worker({endpoint,tls,port,config:fixed})
-  assert.notEqual(workers[0].pid,workers[1].pid)
+  assert.equal(new Set([bridgePID,String(authority.pid),...workers.map(w=>w.pid)]).size,4)
   const hits=new Set()
   let posts=0
   await listen(createServer(cert('gateway'),(req,res)=>{
@@ -197,6 +198,20 @@ async function run(){
   const http=await context()
   const probe=async()=> (await decision(nonce(),clients[0].client_id)).status()
   assert.equal(await probe(),303)
+  await control({op:'challenge'})
+  const claim={scope:scopeOf(config),client:clients[0].client_id,phase:'approve',binding:digest(nonce()),
+    version:actor.sessionVersion,actor:id,organization:organizationId,audience:authorityOrigin+'/session'}
+  for(const [override,keys] of [[{},instanceKeys],[{audience:issuer},sessionKeys],
+      [{actor:other.id},sessionKeys],[{organization:actors[1].actor.organizationId},sessionKeys],
+      [{scope:nonce()},sessionKeys],[{version:actor.sessionVersion+1},sessionKeys],
+      [{time:Date.now()-120000},sessionKeys],[{client:'outside'},sessionKeys]]){
+    const packet=seal({...claim,time:Date.now(),nonce:nonce(),...override},keys.privateKey)
+    const result=await http.post(authorityOrigin+'/session',{data:packet,maxRedirects:0,maxRetries:0})
+    assert.equal(result.status(),403)
+  }
+  assert.equal((await http.post(crmOrigin+'/decision',{data:'{}'})).status(),404)
+  assert.equal((await http.get(authorityOrigin+'/bridge')).status(),404)
+  console.log('SPLIT_PROCESSES_SESSION_ASSERTION_REPLAY_AND_SCOPE_PASS')
   for(const [change,restore] of [
     ['GRANT legalhub_testrezidents_identity TO fixture_manager WITH SET TRUE','GRANT legalhub_testrezidents_identity TO fixture_manager WITH SET FALSE'],
     ['GRANT fixture_login TO legalhub_testrezidents_identity','REVOKE fixture_login FROM legalhub_testrezidents_identity'],
@@ -277,8 +292,8 @@ async function run(){
   await verify(original)
   await verify(second)
   console.log('NATIVE_OAUTH_TWO_CLIENTS_TWO_TOOLS_DEMO_TENANT_PASS')
-  const advance=async (days,delta)=>{
-    await control({op:'advance',days:delta})
+  const advance=async days=>{
+    await control({op:'advance',days})
     for(const w of workers){w.send({op:'advance',days});await w.wait('DONE')}
   }
   const limits=await owner.$queryRaw`SELECT model, bool_and(expires-now()>interval '89 days')::int AS ok
@@ -288,7 +303,7 @@ async function run(){
   const [check]=await owner.$queryRaw`SELECT count(*)::int AS n FROM mcp_private."Connection" WHERE expires>now()+interval '364 days'`
   assert.equal(check.n,2)
   step('refresh-day-32')
-  await advance(32,32)
+  await advance(32)
   const refresh=async(tokens,client)=>{
     const r=await exchange({grant_type:'refresh_token',refresh_token:tokens.refresh_token},client)
     console.log('REFRESH_STATUS',r.status())
@@ -301,7 +316,7 @@ async function run(){
   await verify(midA)
   await verify(midB)
   step('refresh-day-100')
-  await advance(100,68)
+  await advance(100)
   const freshA=await refresh(midA,a.client_id),freshB=await refresh(midB,b.client_id)
   await verify(freshA)
   await verify(freshB)
@@ -321,7 +336,7 @@ async function run(){
   assert.equal(journal.length,4)
   assert.deepEqual(journal.map(r=>r.n).sort(),[3,3,4,4])
   console.log('ROLE_REVOKE_INDEPENDENT_CLIENT_JOURNAL_PASS')
-  await advance(191,91)
+  await advance(191)
   assert.equal((await exchange({grant_type:'refresh_token',refresh_token:freshB.refresh_token},b.client_id)).status(),400)
   console.log('INACTIVE_REFRESH_EXPIRED_PASS')
   for(const w of workers){w.send({op:'stop'});assert.equal((await w.exit)[0],0)}
@@ -332,6 +347,7 @@ try{await run()}catch(error){
   process.exitCode=1
 }finally{
   authority?.kill()
+  bridgeChild?.stdin.end()
   for(const w of workers)w.child.stdin.end()
   for(const server of servers){server.closeAllConnections?.();server.close()}
   await Promise.allSettled(contexts.map(c=>c.dispose()))
