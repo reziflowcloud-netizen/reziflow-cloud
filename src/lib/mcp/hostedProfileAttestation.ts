@@ -1,4 +1,5 @@
 import type {PrismaClient,Prisma} from '@prisma/client'
+import {assertCrmPilotDbScope} from './crmPilotProfiles.ts'
 import {hostedProfileConfig,hostedCapacityBudget,physicalTargetHash,hostedClusterHash} from './hostedProfile.mjs'
 export type HostedConfig=NonNullable<ReturnType<typeof hostedProfileConfig>>
 export type HostedRoleKind='auth'|'reader'|'private'
@@ -59,6 +60,7 @@ export async function assertHostedProfileSession(db:Db,kind:HostedRoleKind,confi
       }
     }
     if(kind!=='private'&&columns.length!==(kind==='auth'?16:31))refused()
+    if(kind!=='private')await assertCrmPilotDbScope(db,kind,config)
     const destructive=await db.$queryRaw<{schema:string;table:string;delete:boolean;truncate:boolean}[]>`
       SELECT n.nspname AS schema,c.relname AS table,has_table_privilege(current_user,c.oid,'DELETE') AS "delete",has_table_privilege(current_user,c.oid,'TRUNCATE') AS "truncate"
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%'

@@ -6,6 +6,7 @@ import {z} from 'zod'
 import {unambiguousDatabaseUrl} from './databaseUrlPolicy.mjs'
 import packagedBuildIdentity from './generatedBuildIdentity.mjs'
 import {applicationBuildIdentityDocument} from './applicationBuildIdentity.mjs'
+import {installationCredentialScopeDocument,resolveHostedInstallation} from './hostedInstallation.mjs'
 
 export const HOSTED_PROFILE_MODE='dedicated-readonly-v1'
 export const HOSTED_DEAD_DATABASE_URL='postgresql://synthetic@127.0.0.1:1/never_connect'
@@ -30,6 +31,7 @@ const directTransport=z.strictObject({kind:z.literal('direct'),username:role})
 const sessionTransport=z.strictObject({kind:z.literal('supavisor-session'),username:z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}\.[a-z0-9]{20}$/),projectRef:z.string().regex(/^[a-z0-9]{20}$/)})
 const transport=z.discriminatedUnion('kind',[directTransport,sessionTransport])
 export const hostedProfileV3Schema=hostedProfileSchema.extend({version:z.literal(3),crm:hostedProfileSchema.shape.crm.extend({authTransport:transport,readerTransport:transport}),private:hostedProfileSchema.shape.private.extend({transport})})
+export const hostedProfileV4Schema=hostedProfileV3Schema.omit({deploymentId:true}).extend({version:z.literal(4),pilots:hostedProfileSchema.shape.pilots.length(1),ingress:hostedProfileSchema.shape.ingress.omit({deploymentId:true}),capacity:hostedProfileSchema.shape.capacity.omit({deploymentId:true}).extend({bindingKind:z.literal('project-credential-set-v1'),credentialScopeSha256:digest})})
 const knownAppInputs=new Set(['DATABASE_URL','DIRECT_URL','SHARED_DEMO_BINDING','MCP_ENABLED','MCP_HOSTING_MODE','MCP_DATA_MODE','MCP_HOSTED_PROFILE_MODE','MCP_HOSTED_PROFILE','MCP_HOSTED_PROFILE_SHA256','MCP_HOSTED_AUTH_DATABASE_URL','MCP_ANALYTICS_DATABASE_URL','MCP_PRIVATE_DATABASE_URL','MCP_HOSTED_SESSION_SECRET','MCP_HOSTED_INGRESS_KEY','MCP_HOSTED_TEST_TRANSPORT_SECRET','MCP_HOSTED_TEST_ROOT','MCP_COOKIE_KEYS','MCP_JWKS','MCP_PRIVATE_KEY','MCP_BUILD_BINDING_MODE','MCP_BUILD_BINDING_PROJECT_ID','MCP_BUILD_BINDING_ENVIRONMENT','MCP_BUILD_BINDING_SOURCE_COMMIT','MCP_BUILD_BINDING_POLICY_SHA256'])
 const inertAppInputs=new Set(['JWT_SECRET','ADMIN_PASSWORD','RESEND_API_KEY','CLOUDINARY_CLOUD_NAME','CLOUDINARY_API_KEY','CLOUDINARY_API_SECRET','STRIPE_SECRET_KEY','STRIPE_WEBHOOK_SECRET','QSTASH_TOKEN','CRON_SECRET','TELEGRAM_BOT_TOKEN','CONTACT_EMAIL_TO','CONTACT_EMAIL_FROM','ADMIN_EMAIL'])
 const osInputs=new Set(['PATH','PATHEXT','SYSTEMROOT','WINDIR','TEMP','TMP','LOCALAPPDATA','APPDATA','USERPROFILE','HOME','HOMEDRIVE','HOMEPATH','COMSPEC','OS','USERNAME','USER','LOGNAME','SHELL','LANG','LC_ALL','TZ','PWD','OLDPWD','SHLVL','_','TERM','COLORTERM','FORCE_COLOR','NO_COLOR','PORT','HOSTNAME','NODE_ENV','NODE_EXTRA_CA_CERTS','NEXT_RUNTIME','NEXT_PHASE','NEXT_TELEMETRY_DISABLED','NEXT_DEPLOYMENT_ID','CI','CONTINUOUS_INTEGRATION','VERCEL','VERCEL_ENV','VERCEL_PROJECT_ID','VERCEL_DEPLOYMENT_ID','VERCEL_URL','VERCEL_REGION','VERCEL_PROJECT_PRODUCTION_URL','VERCEL_BRANCH_URL','VERCEL_GIT_COMMIT_SHA','VERCEL_TARGET_ENV','AWS_REGION','AWS_DEFAULT_REGION','AWS_LAMBDA_FUNCTION_NAME','AWS_LAMBDA_FUNCTION_VERSION','AWS_LAMBDA_FUNCTION_MEMORY_SIZE','AWS_LAMBDA_LOG_GROUP_NAME','AWS_LAMBDA_LOG_STREAM_NAME','AWS_EXECUTION_ENV','LAMBDA_TASK_ROOT','LAMBDA_RUNTIME_DIR','__NEXT_PRIVATE_ORIGIN','__NEXT_PRIVATE_PREBUNDLED_REACT','__NEXT_PRIVATE_STANDALONE_CONFIG','__NEXT_PRIVATE_RUNTIME_TYPE','NEXT_PRIVATE_TEST_MODE','NEXT_PRIVATE_START_TIME','TURBOPACK'])
@@ -67,7 +69,8 @@ function strictUrl(raw,expectedRole,caHash,test,transport){
 export function boundedHostedUrl(raw,connections){const u=new URL(raw);for(const [k,v] of Object.entries({connection_limit:String(connections),connect_timeout:'5',pool_timeout:'5',socket_timeout:'5'}))u.searchParams.set(k,v);return u.href}
 export function hostedCapacityBudget(profile,now=Date.now()){
   const c=profile.capacity,verified=Date.parse(c.verifiedAt),expires=Date.parse(c.expiresAt)
-  if(!Number.isFinite(verified)||!Number.isFinite(expires)||verified>now+30000||expires<=now||expires<=verified||expires-verified>86400000||c.projectId!==profile.projectId||c.deploymentId!==profile.deploymentId)throw Error('capacity')
+  if(!Number.isFinite(verified)||!Number.isFinite(expires)||verified>now+30000||expires<=now||expires<=verified||expires-verified>86400000||c.projectId!==profile.projectId||profile.version!==4&&c.deploymentId!==profile.deploymentId)throw Error('capacity')
+  if(profile.version===4&&(Object.hasOwn(c,'deploymentId')||c.bindingKind!=='project-credential-set-v1'||createHash('sha256').update(installationCredentialScopeDocument(profile)).digest('hex')!==c.credentialScopeSha256))throw Error('credential capacity binding')
   const servingCrm=c.hardMaxInstances*(c.authPool+c.readerPool),servingPrivate=c.hardMaxInstances*c.privatePool,crm=Math.max(servingCrm,1),priv=Math.max(servingPrivate,1)
   if(c.crmAllocation<crm||c.privateAllocation<priv||c.crmAllocation>=c.crmServerMaxConnections||c.privateAllocation>=c.privateServerMaxConnections||c.authRoleLimit!==c.hardMaxInstances*c.authPool||c.readerRoleLimit!==c.hardMaxInstances*c.readerPool||c.privateRoleLimit!==c.hardMaxInstances*c.privatePool)throw Error('capacity')
   if(c.crmTargetHash!==profile.crm.targetHash||c.privateTargetHash!==profile.private.targetHash||c.crmRouteHash!==profile.crm.routeHash||c.privateRouteHash!==profile.private.routeHash)throw Error('capacity binding')
@@ -82,7 +85,15 @@ export function hostedProfileConfig(env=process.env,now=Date.now(),buildIdentity
     assertHostedInputFence(env)
     const raw=env.MCP_HOSTED_PROFILE||''
     if(Buffer.byteLength(raw)>24576||createHash('sha256').update(raw).digest('hex')!==env.MCP_HOSTED_PROFILE_SHA256)throw Error('profile')
-    const decoded=JSON.parse(raw),profile=decoded?.version===3?hostedProfileV3Schema.parse(decoded):hostedProfileSchema.parse(decoded),testTransport=Boolean(env.MCP_HOSTED_TEST_TRANSPORT_SECRET),issuer=new URL(profile.issuer)
+    const decoded=JSON.parse(raw),parsed=decoded?.version===4?hostedProfileV4Schema.parse(decoded):decoded?.version===3?hostedProfileV3Schema.parse(decoded):hostedProfileSchema.parse(decoded),testTransport=Boolean(env.MCP_HOSTED_TEST_TRANSPORT_SECRET)
+    let profile=parsed
+    if(parsed.version===4){
+      if(testTransport)throw Error('v4 actual build required')
+      const built=applicationBuildIdentityDocument(buildIdentity,env,env.MCP_HOSTED_PROFILE_SHA256)
+      if(createHash('sha256').update(built.json).digest('hex')!==built.sha256)throw Error('build identity')
+      profile=resolveHostedInstallation(parsed,built,now)
+    }
+    const issuer=new URL(profile.issuer)
     if(profile.crm.targetHash===profile.private.targetHash||profile.crm.routeHash===profile.private.routeHash||new Set([profile.crm.authRole,profile.crm.readerRole,profile.private.role,profile.publisher.role]).size!==4||new Set(profile.pilots.map(p=>p.organization)).size!==profile.pilots.length||new Set(profile.clients.map(c=>c.client_id)).size!==2)throw Error('binding')
     if(issuer.protocol!=='https:'||['legalhubcrm.com','www.legalhubcrm.com'].includes(issuer.hostname)||issuer.username||issuer.password||issuer.pathname!=='/api/legalhub'||issuer.search||issuer.hash||profile.issuer!==issuer.origin+'/api/legalhub')throw Error('issuer')
     if(profile.ingress.projectId!==profile.projectId||profile.ingress.deploymentId!==profile.deploymentId||profile.ingress.environment!==profile.environment)throw Error('ingress')
@@ -98,7 +109,7 @@ export function hostedProfileConfig(env=process.env,now=Date.now(),buildIdentity
       if(createHash('sha256').update(built.json).digest('hex')!==built.sha256)throw Error('build identity')
       if(env.MCP_DATA_MODE!=='production'||env.VERCEL!=='1'||env.VERCEL_PROJECT_ID!==profile.projectId||env.VERCEL_ENV!==profile.environment||env.VERCEL_DEPLOYMENT_ID!==profile.deploymentId||env.MCP_HOSTED_TEST_ROOT||env.NODE_EXTRA_CA_CERTS||['127.0.0.1','localhost','::1'].includes(issuer.hostname)||isIP(issuer.hostname)||! /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(issuer.hostname))throw Error('hosted transport')
     }
-    const authTransport=profile.version===3?profile.crm.authTransport:undefined,readerTransport=profile.version===3?profile.crm.readerTransport:undefined,privateTransport=profile.version===3?profile.private.transport:undefined
+    const authTransport=profile.version>=3?profile.crm.authTransport:undefined,readerTransport=profile.version>=3?profile.crm.readerTransport:undefined,privateTransport=profile.version>=3?profile.private.transport:undefined
     const auth=strictUrl(env.MCP_HOSTED_AUTH_DATABASE_URL,profile.crm.authRole,profile.crm.authCaSha256,testTransport,authTransport),crm=strictUrl(env.MCP_ANALYTICS_DATABASE_URL,profile.crm.readerRole,profile.crm.readerCaSha256,testTransport,readerTransport),priv=strictUrl(env.MCP_PRIVATE_DATABASE_URL,profile.private.role,profile.private.caSha256,testTransport,privateTransport)
     if(hostedTransportRouteHash(auth.href,authTransport)!==profile.crm.routeHash||hostedTransportRouteHash(crm.href,readerTransport)!==profile.crm.routeHash||hostedTransportRouteHash(priv.href,privateTransport)!==profile.private.routeHash)throw Error('routing')
     if(testTransport&&(auth.pathname!=='/analytics_qa'||crm.pathname!=='/analytics_qa'||priv.pathname!=='/hosting_private_qa'))throw Error('fixture targets')

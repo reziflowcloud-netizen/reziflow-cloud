@@ -42,7 +42,7 @@ function psql(file,vars,expect=true,url=target){
 }
 async function snapshot(){
  const columns=await db.$queryRaw`SELECT r.rolname,a.attrelid::text AS relation,a.attname,has_column_privilege(r.oid,a.attrelid,a.attnum,'SELECT') AS read FROM pg_roles r CROSS JOIN pg_attribute a JOIN pg_class c ON c.oid=a.attrelid WHERE r.rolname IN (${roles.auth},${roles.reader}) AND c.relnamespace='public'::regnamespace AND a.attnum>0 AND NOT a.attisdropped ORDER BY r.rolname,a.attrelid,a.attnum`
- const policies=await db.$queryRaw`SELECT tablename,policyname,roles::text,qual FROM pg_policies WHERE schemaname='public' AND policyname IN('legalhub_crm_pilot_auth_v1','legalhub_crm_pilot_reader_v1') ORDER BY tablename,policyname`
+ const policies=await db.$queryRaw`SELECT tablename,policyname,roles::text,qual FROM pg_policies WHERE schemaname='public' AND policyname LIKE 'legalhub_crm_pilot_%' OR policyname='legalhub_reader_v1' ORDER BY tablename,policyname`
  const attrs=await db.$queryRaw`SELECT rolname,rolcanlogin,rolconnlimit FROM pg_roles WHERE rolname IN (${roles.auth},${roles.reader}) ORDER BY rolname`
  const directMetadata=await db.$queryRaw`SELECT r.rolname,'schema' AS kind,a.privilege_type FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE n.nspname='public' AND r.rolname IN (${roles.auth},${roles.reader}) UNION ALL SELECT r.rolname,'function' AS kind,a.privilege_type FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE p.oid='pg_catalog.pg_control_system()'::regprocedure AND r.rolname IN (${roles.auth},${roles.reader}) ORDER BY 1,2,3`
  return sha(JSON.stringify({columns,policies,attrs,directMetadata}))
@@ -67,10 +67,32 @@ try {
  for(const [kind,name] of Object.entries(roles))await db.$executeRawUnsafe(`CREATE ROLE "${name}" ${['auth','reader','publisher'].includes(kind)?'NOLOGIN':'LOGIN'} CONNECTION LIMIT ${kind==='private'?2:1} PASSWORD '${passwords[kind]}' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
  const baseline=JSON.parse(readFileSync('tests/fixtures/crm-rls-baseline.json','utf8'))
  for(const table of baseline.tables){assert.match(table,/^[A-Za-z_][A-Za-z0-9_]*$/);await db.$executeRawUnsafe(`ALTER TABLE public."${table}" ENABLE ROW LEVEL SECURITY`)}
- const vars=['expected_database=analytics_qa','expected_crm_target_sha256='+crmPhysical.hash,'auth_role='+roles.auth,'reader_role='+roles.reader,'auth_connection_limit=1','reader_connection_limit=1']
+ const orgA=await db.organization.create({data:{name:'Artificial named pilot',slug:'crm-profile-a-'+randomUUID()}})
+ const orgB=await db.organization.create({data:{name:'Artificial other tenant',slug:'crm-profile-b-'+randomUUID()}})
+ const demo=await db.organization.create({data:{name:'Artificial demo',slug:'crm-profile-demo-'+randomUUID()}})
+ const passHash=await bcrypt.hash(randomBytes(20).toString('hex'),4)
+ const [admin,foreign,demoActor]=await Promise.all([
+  db.user.create({data:{email:'named-'+randomUUID()+'@example.invalid',name:'Artificial named administrator',password:passHash,role:'admin',organizationId:orgA.id}}),
+  db.user.create({data:{email:'foreign-'+randomUUID()+'@example.invalid',name:'Artificial unrelated administrator',password:passHash,role:'admin',organizationId:orgB.id}}),
+  db.user.create({data:{email:'demo-'+randomUUID()+'@example.invalid',name:'Artificial demo visitor',password:passHash,role:'employee',organizationId:demo.id}}),
+ ])
+ const vars=['expected_database=analytics_qa','expected_crm_target_sha256='+crmPhysical.hash,'auth_role='+roles.auth,'reader_role='+roles.reader,'auth_connection_limit=1','reader_connection_limit=1','pilot_organization_id='+orgA.id,'pilot_actor_id='+admin.id]
  await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${roles.auth}"`)
  const preexistingMetadata=await snapshot();psql('scripts/security/mcp-crm-pilot-setup.sql',vars,false);assert.equal(await snapshot(),preexistingMetadata)
  await db.$executeRawUnsafe(`REVOKE USAGE ON SCHEMA public FROM "${roles.auth}"`);pass('preexisting-metadata-grants-refused-and-preserved')
+ await db.$executeRawUnsafe('ALTER TABLE public."User" DISABLE ROW LEVEL SECURITY')
+ let unsafe=await snapshot();psql('scripts/security/mcp-crm-pilot-setup.sql',vars,false);assert.equal(await snapshot(),unsafe)
+ await db.$executeRawUnsafe('ALTER TABLE public."User" ENABLE ROW LEVEL SECURITY')
+ await db.$executeRawUnsafe('CREATE POLICY synthetic_setup_or ON public."User" FOR SELECT TO PUBLIC USING(true)')
+ unsafe=await snapshot();psql('scripts/security/mcp-crm-pilot-setup.sql',vars,false);assert.equal(await snapshot(),unsafe)
+ await db.$executeRawUnsafe('DROP POLICY synthetic_setup_or ON public."User"')
+ await db.$executeRawUnsafe('GRANT SELECT (password) ON public."User" TO PUBLIC')
+ unsafe=await snapshot();psql('scripts/security/mcp-crm-pilot-setup.sql',vars,false);assert.equal(await snapshot(),unsafe)
+ await db.$executeRawUnsafe('REVOKE SELECT (password) ON public."User" FROM PUBLIC')
+ await db.$executeRawUnsafe(`CREATE FUNCTION public.synthetic_setup_definer() RETURNS integer LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'`)
+ unsafe=await snapshot();psql('scripts/security/mcp-crm-pilot-setup.sql',vars,false);assert.equal(await snapshot(),unsafe)
+ await db.$executeRawUnsafe('DROP FUNCTION public.synthetic_setup_definer()')
+ pass('setup-refuses-disabled-rls-public-policy-public-grant-and-callable-definer')
  const before=await snapshot()
  const setup='scripts/security/mcp-crm-pilot-setup.sql',rollback='scripts/security/mcp-crm-pilot-rollback.sql'
  const source=readFileSync(setup,'utf8');const fault=join(root,'late-setup-error.sql')
@@ -83,15 +105,14 @@ try {
  const urls={};for(const kind of Object.keys(roles)){const u=new URL(kind==='private'||kind==='publisher'?privateTarget:target);u.username=roles[kind];u.password=passwords[kind];u.searchParams.set('connection_limit',kind==='private'?'2':'1');urls[kind]=u.href}
  assert.equal(await loginAttempt(urls.auth),'UNKNOWN_AUTHENTICATION_REJECTED');assert.equal(await loginAttempt(urls.reader),'UNKNOWN_AUTHENTICATION_REJECTED');pass('actual-staged-role-state-distinct-from-authentication-result')
  await db.$transaction(async tx=>{await tx.$executeRawUnsafe(`ALTER ROLE "${roles.auth}" LOGIN`);await tx.$executeRawUnsafe(`ALTER ROLE "${roles.reader}" LOGIN`)})
- const orgA=await db.organization.create({data:{name:'Artificial named pilot',slug:'crm-profile-a-'+randomUUID()}})
- const orgB=await db.organization.create({data:{name:'Artificial other tenant',slug:'crm-profile-b-'+randomUUID()}})
- const demo=await db.organization.create({data:{name:'Artificial demo',slug:'crm-profile-demo-'+randomUUID()}})
- const passHash=await bcrypt.hash(randomBytes(20).toString('hex'),4)
- const [admin,foreign,demoActor]=await Promise.all([
-  db.user.create({data:{email:'named-'+randomUUID()+'@example.invalid',name:'Artificial named administrator',password:passHash,role:'admin',organizationId:orgA.id}}),
-  db.user.create({data:{email:'foreign-'+randomUUID()+'@example.invalid',name:'Artificial unrelated administrator',password:passHash,role:'admin',organizationId:orgB.id}}),
-  db.user.create({data:{email:'demo-'+randomUUID()+'@example.invalid',name:'Artificial demo visitor',password:passHash,role:'employee',organizationId:demo.id}}),
- ])
+ const sameTenantDemo=await db.user.create({data:{email:'same-demo-'+randomUUID()+'@example.invalid',name:'Artificial same-tenant demo',password:passHash,role:'employee',organizationId:orgA.id}})
+ for(const organization of [orgA,orgB]){
+  const client=await db.client.create({data:{firstName:'Artificial',lastName:'Client',organizationId:organization.id}})
+  const service=await db.service.create({data:{name:'Artificial service',organizationId:organization.id}})
+  await db.case.create({data:{clientId:client.id,serviceId:service.id,organizationId:organization.id}})
+  await db.task.create({data:{title:'Artificial task',organizationId:organization.id}})
+  await db.lead.createMany({data:Array.from({length:5},()=>({organizationId:organization.id,source:'manual'}))})
+ }
  const caSha=sha(readFileSync(join(root,'ca.crt'))),secret=()=>randomBytes(48).toString('base64url'),jwk=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'})
  const at=new Date(),expiry=new Date(at.getTime()+15*60*1000),projectId='prj_syntheticCrmProfiles0001',deploymentId='dpl_syntheticCrmProfiles0001'
  const profile={version:2,issuer:'https://127.0.0.1:3244/api/legalhub',projectId,deploymentId,environment:'preview',sharedDemoBindingSha256:sha(demo.id+':'+demoActor.id),ingress:{kind:'vercel',projectId,deploymentId,environment:'preview'},
@@ -107,6 +128,46 @@ try {
   let allocations=0;assert.equal(createCrmPilotClients([{purpose:'web-auth',status:'missing'},{purpose:'analytics-reader',status:'missing'}],config.profile.private.targetHash,()=>{allocations++;throw Error('UNEXPECTED_ALLOCATION')}).status,'UNKNOWN');assert.equal(allocations,0)
   clients=hostedProcessClients(config);assert.equal(hostedProcessClients(config),clients)
   authProbe=clients.auth;readerProbe=guardedHostedClient(clients.reader,'reader',config);privateProbe=guardedHostedClient(clients.private,'private',config)
+  // Deliberately omit every application WHERE predicate: PostgreSQL itself filters.
+  const authRows=await authProbe.$queryRaw`SELECT id,password,"organizationId" FROM public."User"`
+  assert.deepEqual(authRows.map(r=>r.id),[admin.id]);assert.equal(authRows[0].password,passHash)
+  assert.ok(!authRows.some(r=>[foreign.id,demoActor.id,sameTenantDemo.id].includes(r.id)))
+  assert.deepEqual((await authProbe.$queryRaw`SELECT id FROM public."Organization"`).map(r=>r.id),[orgA.id])
+  for(const table of ['User','Lead','Client','Case','Service','Task']){
+   const rows=await clients.reader.$queryRawUnsafe(`SELECT id,"organizationId" FROM public."${table}"`)
+   assert.ok(rows.length>0&&rows.every(r=>r.organizationId===orgA.id))
+  }
+  assert.deepEqual((await clients.reader.$queryRaw`SELECT id FROM public."Organization"`).map(r=>r.id),[orgA.id])
+  pass('bare-restricted-sessions-enforce-auth-principal-and-tenant-on-every-table')
+  await authProbe.$transaction(async tx=>{
+   await tx.$executeRaw`SELECT set_config('legalhub.pilot.organization',${orgB.id},true)`
+   await tx.$executeRaw`SELECT set_config('legalhub.pilot.actor',${String(foreign.id)},true)`
+   assert.deepEqual((await tx.$queryRaw`SELECT id FROM public."User"`).map(r=>r.id),[admin.id])
+  })
+  await assert.rejects(authProbe.$transaction(async tx=>{await tx.$executeRawUnsafe('SET LOCAL row_security=off');await tx.$queryRaw`SELECT id FROM public."User"`}),e=>e?.code==='P2010')
+  await assert.rejects(authProbe.$executeRawUnsafe(`SET ROLE "${roles.reader}"`),e=>e?.code==='P2010')
+  pass('mutable-tenant-settings-row-security-off-and-set-role-cannot-bypass-scope')
+  // A concurrent owner-created broad OR policy cannot defeat the restrictive DB
+  // fence, and serving refuses the unqualified combined policy set.
+  await db.$executeRawUnsafe(`CREATE POLICY synthetic_extra_public ON public."User" FOR SELECT TO PUBLIC USING(true)`)
+  assert.deepEqual((await authProbe.$queryRaw`SELECT id FROM public."User"`).map(r=>r.id),[admin.id])
+  await assert.rejects(hostedProfileAuthRead(authProbe,async()=>undefined),/MCP_HOSTED_SESSION_ATTESTATION_REFUSED/)
+  await db.$executeRawUnsafe('DROP POLICY synthetic_extra_public ON public."User"')
+  await db.$executeRawUnsafe('ALTER TABLE public."User" DISABLE ROW LEVEL SECURITY')
+  await assert.rejects(hostedProfileAuthRead(authProbe,async()=>undefined),/MCP_HOSTED_SESSION_ATTESTATION_REFUSED/)
+  await db.$executeRawUnsafe('ALTER TABLE public."User" ENABLE ROW LEVEL SECURITY')
+  await db.$executeRawUnsafe(`CREATE FUNCTION public.synthetic_definer_escape() RETURNS integer LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'`)
+  await assert.rejects(hostedProfileAuthRead(authProbe,async()=>undefined),/MCP_HOSTED_SESSION_ATTESTATION_REFUSED/)
+  await db.$executeRawUnsafe('DROP FUNCTION public.synthetic_definer_escape()')
+  pass('serving-refuses-public-or-policy-disabled-rls-and-callable-definer-drift')
+  await db.$executeRawUnsafe(`CREATE FUNCTION public.synthetic_owned_invoker() RETURNS integer LANGUAGE sql SECURITY INVOKER AS 'SELECT 1'`)
+  await db.$executeRawUnsafe(`ALTER FUNCTION public.synthetic_owned_invoker() OWNER TO "${roles.auth}"`)
+  // The role could alter its own invoker function later; runtime must fail now,
+  // rather than waiting until its SECURITY property or body changes.
+  await assert.rejects(hostedProfileAuthRead(authProbe,async()=>undefined),/MCP_HOSTED_SESSION_ATTESTATION_REFUSED/)
+  await db.$executeRawUnsafe('DROP FUNCTION public.synthetic_owned_invoker()')
+  pass('serving-refuses-owned-invoker-function-drift')
+
   const result=await hostedProfileAuthRead(authProbe,tx=>tx.user.findFirst({where:{id:admin.id,organizationId:orgA.id,email:admin.email},select:{id:true,organizationId:true,role:true,restrictedAccess:true,password:true}}));assert.equal(result?.id,admin.id);assert.equal(result?.password,passHash)
   await readerProbe.$transaction(async tx=>{const [r]=await tx.$queryRaw`SELECT current_user::text AS role,current_database()::text AS database`;assert.equal(r.role,roles.reader);assert.equal(r.database,'analytics_qa')})
   let releaseCalls=0;const releases=new Proxy({},{get(){releaseCalls++;throw Error('UNEXPECTED_RELEASE_OPERATION')}})
@@ -114,9 +175,9 @@ try {
   assert.ok((await analytics.catalog(principal)).length>0);await assert.rejects(analytics.catalog({...principal,sessionVersion:1}),e=>e?.code==='FORBIDDEN');assert.equal(releaseCalls,0)
   await privateProbe.$transaction(tx=>assertHostedProfileSession(tx,'private',config))
   pass('actual-serving-factory-and-same-crm-distinct-private-session-attestation')
-  await assert.rejects(hostedProfileAuthRead(authProbe,tx=>tx.user.findFirst({where:{id:foreign.id,organizationId:orgB.id},select:{id:true,organizationId:true,role:true,restrictedAccess:true}})),/MCP_NAMED_PILOT_REFUSED/)
+  assert.equal(await hostedProfileAuthRead(authProbe,tx=>tx.user.findFirst({where:{id:foreign.id,organizationId:orgB.id},select:{id:true,organizationId:true,role:true,restrictedAccess:true}})),null)
   await db.user.update({where:{id:demoActor.id},data:{role:'admin'}})
-  await assert.rejects(hostedProfileAuthRead(authProbe,tx=>tx.user.findFirst({where:{id:demoActor.id,organizationId:demo.id},select:{id:true,organizationId:true,role:true,restrictedAccess:true}})),/MCP_NAMED_PILOT_REFUSED/)
+  assert.equal(await hostedProfileAuthRead(authProbe,tx=>tx.user.findFirst({where:{id:demoActor.id,organizationId:demo.id},select:{id:true,organizationId:true,role:true,restrictedAccess:true}})),null)
   await db.user.update({where:{id:demoActor.id},data:{role:'employee'}})
   pass('foreign-admin-and-demo-mcp-denied')
   for(const [change,restore] of [[{role:'employee'},{role:'admin'}],[{restrictedAccess:true},{restrictedAccess:false}]]){
@@ -127,10 +188,46 @@ try {
   await db.user.update({where:{id:admin.id},data:{role:'owner'}});await hostedProfileAuthRead(authProbe,async()=>undefined);await db.user.update({where:{id:admin.id},data:{role:'admin'}});pass('existing-owner-admin-capability-contract-preserved')
   await assert.rejects(authProbe.$queryRaw`SELECT "createdAt" FROM public."User"`,e=>e?.code==='P2010');await assert.rejects(clients.reader.$queryRaw`SELECT password FROM public."User"`,e=>e?.code==='P2010')
   await assert.rejects(clients.reader.$executeRaw`UPDATE public."User" SET role='admin'`,e=>e?.code==='P2010');await assert.rejects(clients.reader.$queryRaw`SELECT nextval('public."User_id_seq"')`,e=>e?.code==='P2010')
+  await assert.rejects(authProbe.$executeRaw`UPDATE public."User" SET role='admin'`,e=>e?.code==='P2010')
+  await assert.rejects(authProbe.$queryRaw`SELECT nextval('public."User_id_seq"')`,e=>e?.code==='P2010')
+  await assert.rejects(authProbe.$executeRawUnsafe('ALTER POLICY legalhub_crm_pilot_auth_fence_v2 ON public."User" USING(true)'),e=>e?.code==='P2010')
   pass('extra-auth-column-reader-password-writes-and-sequences-denied')
   const [counts]=await db.$queryRaw`SELECT (SELECT count(*)::int FROM pg_stat_activity WHERE usename=${roles.auth}) AS auth,(SELECT count(*)::int FROM pg_stat_activity WHERE usename=${roles.reader}) AS reader,(SELECT count(*)::int FROM pg_stat_activity WHERE usename=${roles.private}) AS private`;assert.ok(counts.auth<=1&&counts.reader<=1&&counts.private<=2);pass('single-registry-client-pool-envelope')
  })
  await Promise.all([clients.auth.$disconnect(),clients.reader.$disconnect(),clients.private.$disconnect()]);clients=null
+ // Existing historical PUBLIC role-only baseline is upgraded in place with
+ // no regrant. It remains immutable and only its exact combination is accepted.
+ const readerTables=['Organization','User','Lead','Client','Case','Service','Task']
+ await db.$executeRawUnsafe(`ALTER ROLE "${roles.reader}" NOLOGIN`)
+ for(const table of readerTables){
+  for(const mode of ['allow','fence'])await db.$executeRawUnsafe(`DROP POLICY legalhub_crm_pilot_reader_${mode}_v2 ON public."${table}"`)
+  await db.$executeRawUnsafe(`CREATE POLICY legalhub_reader_v1 ON public."${table}" FOR SELECT TO PUBLIC USING(CURRENT_USER='${roles.reader}')`)
+ }
+ const upgrade='scripts/security/mcp-crm-pilot-reader-scope-upgrade.sql',stop='scripts/security/mcp-crm-pilot-reader-scope-stop.sql'
+ await db.$executeRawUnsafe('ALTER POLICY legalhub_reader_v1 ON public."User" USING(true)')
+ let baselineDrift=await snapshot();psql(upgrade,vars,false);assert.equal(await snapshot(),baselineDrift)
+ await db.$executeRawUnsafe(`ALTER POLICY legalhub_reader_v1 ON public."User" USING(CURRENT_USER='${roles.reader}')`)
+ const readerBaseline=await snapshot(),upgradeFault=join(root,'late-upgrade-error.sql')
+ writeFileSync(upgradeFault,readFileSync(upgrade,'utf8').replace(/COMMIT;\s*$/,'SELECT 1/0;\nCOMMIT;\n'),{flag:'wx'})
+ psql(upgradeFault,vars,false);assert.equal(await snapshot(),readerBaseline)
+ psql(upgrade,vars);assert.equal(await columnCount(roles.reader),31);assert.equal(await roleLogin(roles.reader),false)
+ const [legacyCount]=await db.$queryRaw`SELECT count(*)::int AS n FROM pg_policies WHERE schemaname='public' AND policyname='legalhub_reader_v1'`;assert.equal(legacyCount.n,7)
+ await db.$executeRawUnsafe(`ALTER ROLE "${roles.reader}" LOGIN`)
+ const upgraded=new PrismaClient({datasourceUrl:urls.reader,log:[]})
+ try{
+  assert.ok((await upgraded.$queryRaw`SELECT id,"organizationId" FROM public."Lead"`).every(r=>r.organizationId===orgA.id))
+  await withEnv(env,async()=>{const cfg=hostedProfileConfig();await guardedHostedClient(upgraded,'reader',cfg).$queryRaw`SELECT id FROM public."Lead"`})
+ }finally{await upgraded.$disconnect()}
+ psql(stop,vars);assert.equal(await columnCount(roles.reader),31);assert.equal(await roleLogin(roles.reader),false)
+ const [fences]=await db.$queryRaw`SELECT count(*)::int AS n FROM pg_policies WHERE schemaname='public' AND policyname='legalhub_crm_pilot_reader_fence_v2'`;assert.equal(fences.n,7)
+ // The fixture owns this artificial baseline; remove it only to resume testing
+ // the separate fresh-pair rollback. The live upgrade's rollback retains it.
+ for(const table of readerTables)await db.$executeRawUnsafe(`DROP POLICY legalhub_reader_v1 ON public."${table}"`)
+ pass('existing-public-reader-policy-only-upgrade-atomic-serving-and-safe-stop')
+ await db.$executeRawUnsafe(`GRANT UPDATE (role) ON public."User" TO "${roles.auth}"`)
+ const writeDrift=await snapshot();psql('scripts/security/mcp-crm-pilot-auth-rollback.sql',vars,false);assert.equal(await snapshot(),writeDrift)
+ await db.$executeRawUnsafe(`REVOKE UPDATE (role) ON public."User" FROM "${roles.auth}"`)
+ pass('matching-rollback-refuses-effective-write-rights-drift')
  const rowsBefore=await db.user.count(),dataBeforeRollback=await businessSnapshot()
  psql('scripts/security/mcp-crm-pilot-auth-rollback.sql',vars);assert.equal(await columnCount(roles.auth),0);assert.equal(await columnCount(roles.reader),31)
  const readerStable=await db.$queryRaw`SELECT attrelid::text,attnum FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid WHERE c.relnamespace='public'::regnamespace AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege(${roles.reader},c.oid,a.attnum,'SELECT') ORDER BY attrelid,attnum`

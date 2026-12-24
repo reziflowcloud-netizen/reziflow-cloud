@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-test('reviewed803192 deltas are explicit and all other accepted79 application blobs remain unchanged', () => {
+test('reviewed803192 and803419 deltas are explicit and all other accepted79 application blobs remain unchanged', () => {
   const pin = JSON.parse(readFileSync('tests/fixtures/mcp-eligibility-source-blobs.json', 'utf8'));
   assert.equal(pin.baseline, 'e04c8150fe119f28cfe9cf2af47597fd80207311');
   const delta = JSON.parse(readFileSync('tests/fixtures/mcp-803192-application-deltas.json', 'utf8'));
@@ -22,6 +22,20 @@ test('reviewed803192 deltas are explicit and all other accepted79 application bl
     assert.equal(expected[path], undefined, path);
     assert.match(entry.after, /^[a-f0-9]{40}$/);
     assert.ok(entry.reason.length > 30);
+    expected[path] = entry.after;
+  }
+  const scoped = JSON.parse(readFileSync('tests/fixtures/mcp-803419-application-deltas.json', 'utf8'));
+  assert.equal(scoped.dependencyHead, 'cab0e291d5c6ade773228280d32955ceb1b8bc35');
+  assert.equal(scoped.preservedApplicationBaseline, scoped.dependencyHead);
+  assert.equal(Object.keys(expected).length, scoped.originalCount);
+  for (const [path, entry] of Object.entries(scoped.changes)) {
+    assert.equal(entry.before, expected[path], path);
+    assert.match(entry.after, /^[a-f0-9]{40}$/); assert.ok(entry.reason.length > 30);
+    expected[path] = entry.after;
+  }
+  for (const [path, entry] of Object.entries(scoped.additions)) {
+    assert.equal(expected[path], undefined, path);
+    assert.match(entry.after, /^[a-f0-9]{40}$/); assert.ok(entry.reason.length > 30);
     expected[path] = entry.after;
   }
   const actual = [];
@@ -42,5 +56,5 @@ test('reviewed803192 deltas are explicit and all other accepted79 application bl
   }).trim().split(/\r?\n/);
   assert.equal(blobs.length, actual.length);
   for (let i = 0; i < actual.length; i++) assert.equal(blobs[i], expected[actual[i]], actual[i]);
-  assert.equal(actual.length, delta.expectedCount);
+  assert.equal(actual.length, scoped.expectedCount);
 });

@@ -1,0 +1,223 @@
+{
+  "task": "8034198789",
+  "incorporates": "8033986546",
+  "dependency": "cab0e291d5c6ade773228280d32955ceb1b8bc35",
+  "scope": "offline synthetic DB-level named-auth and tenant analytics isolation only",
+  "status": "PASS",
+  "finalAttempt": "A3",
+  "terminal": {
+    "status": "PASS",
+    "workStatus": "PASS",
+    "phase": "actual-crm-profiles",
+    "steps": [
+      {
+        "name": "fresh-ca",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "fresh-untrusted-ca",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "fresh-server-key",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "sign-loopback",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "initdb",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "pg-start",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "strict-tls-ready",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "untrusted-ca",
+        "exit": 2,
+        "expectedRefusal": true
+      },
+      {
+        "name": "wrong-hostname",
+        "exit": 2,
+        "expectedRefusal": true
+      },
+      {
+        "name": "create-db",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "schema55-migrate",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "actual-crm-profiles",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false,
+        "ownedProcessJobStopped": true
+      },
+      {
+        "name": "pg-stop-signal",
+        "exit": 0,
+        "timedOut": false,
+        "outputReaderComplete": true,
+        "outputOverflow": false
+      },
+      {
+        "name": "pg-terminal-stop",
+        "exit": 3,
+        "expectedStatusNoServer": true,
+        "pidAbsent": true,
+        "cleanShutdownLogged": true
+      }
+    ],
+    "freshSyntheticOnly": true,
+    "expectedSchemaMigrationCount": 55,
+    "clusterStopped": true,
+    "ownedPrismaProcessStopped": true,
+    "privateRoot": true,
+    "externalCalls": 0,
+    "storageDeliveries": 0,
+    "runnerCalls": 0,
+    "productionAccess": false,
+    "publicIngressTested": false,
+    "localStrictTlsPostgres": true,
+    "crmProfileSetupRollback": true,
+    "globalE1Tested": false,
+    "profileProof": {
+      "event": "CRM_PROFILE_SCOPE_PROOF_PASS",
+      "checks": 20,
+      "schemaMigrations": 55,
+      "authColumns": 16,
+      "readerColumns": 31,
+      "authReaderSamePhysicalCrm": true,
+      "privateDistinct": true,
+      "actualVendorCalls": 0,
+      "liveTargets": 0
+    },
+    "elapsedSeconds": 48.75
+  },
+  "integration": {
+    "event": "CRM_PROFILE_INTEGRATION_PASS",
+    "checks": 20,
+    "schemaMigrations": 55,
+    "authColumns": 16,
+    "readerColumns": 31,
+    "authReaderSamePhysicalCrm": true,
+    "privateDistinct": true,
+    "servingRawAuthClients": 1,
+    "servingRawReaderClients": 1,
+    "oldOrdinaryAuthFilesChanged": false,
+    "actualVendorCalls": 0,
+    "liveTargets": 0,
+    "profileConnectionMeaning": "synthetic-existing-profile-only-not-live-NOLOGIN-proof"
+  },
+  "checks": [
+    "preexisting-metadata-grants-refused-and-preserved",
+    "setup-refuses-disabled-rls-public-policy-public-grant-and-callable-definer",
+    "setup-late-db-error-atomic",
+    "setup-exact16-31-staged-nologin",
+    "preexisting-rights-refused-without-mutation",
+    "actual-staged-role-state-distinct-from-authentication-result",
+    "bare-restricted-sessions-enforce-auth-principal-and-tenant-on-every-table",
+    "mutable-tenant-settings-row-security-off-and-set-role-cannot-bypass-scope",
+    "serving-refuses-public-or-policy-disabled-rls-and-callable-definer-drift",
+    "actual-serving-factory-and-same-crm-distinct-private-session-attestation",
+    "foreign-admin-and-demo-mcp-denied",
+    "current-role-restriction-active-organization-rechecked",
+    "existing-owner-admin-capability-contract-preserved",
+    "extra-auth-column-reader-password-writes-and-sequences-denied",
+    "single-registry-client-pool-envelope",
+    "existing-public-reader-policy-only-upgrade-atomic-serving-and-safe-stop",
+    "matching-rollback-refuses-effective-write-rights-drift",
+    "auth-only-setup-rollback-preserves-existing-reader",
+    "rollback-late-db-error-atomic",
+    "rollback-restores-inactive-rights-without-data-history-change"
+  ],
+  "fixtureReceiptSha256": "55d052d1d15394729fd9f39a09f05821273c8e9ea878e41dc835e744998023a1",
+  "privateRawSyntheticLogSha256": "c6b692533794845a7c97d43fbed0e7f2c65d0f0069de1262552e1883a88d2cda",
+  "sourceHashes": {
+    "scripts/security/mcp-crm-pilot-auth-setup.sql": "f0983bab0df688c9081898e1b4782045a845162f2c3a587795461ad3adbf194b",
+    "scripts/security/mcp-crm-pilot-auth-rollback.sql": "920f89a9562cb0439d90acaeb9e317f8848ed916766fb6214070dea2db28344f",
+    "scripts/security/mcp-crm-pilot-setup.sql": "01b53af6561151d063f886e8a11d268b6966336a60baffc6e7c78d4a001a0a43",
+    "scripts/security/mcp-crm-pilot-rollback.sql": "0162f9e0841261343c9eb2cf380eed8254ad113ed3017919c5a650a2d7b9b4fd",
+    "scripts/security/mcp-crm-pilot-reader-scope-upgrade.sql": "f0456d67165460170fee070492d3b287649e4d4ac9b348b188bba74d05d79b4b",
+    "scripts/security/mcp-crm-pilot-reader-scope-stop.sql": "efb44fe6decd8067c1f4456c7984a86b7da5205bfca9f43f939237c7f37f649a",
+    "src/lib/mcp/crmPilotProfiles.ts": "431f81fd86fd5403168293fb8cdfa0996e78d68396193fda0f3ae569198ff7d9",
+    "src/lib/mcp/hostedProfileAttestation.ts": "3f5f2608067ee7ae26288f0304be28c4aae84c1fa7ac5275f51e85121c81eef3",
+    "tests/crm-profile-integration.mjs": "cfa24ee2c335721576c7ad5f904a2b91a10e812fb01c9d43c1bfc99cd00cccd9",
+    "tests/run-crm-profile-integration.mjs": "f8777885afed39810e614da4cd87feaa33fd7da0df2b87fa6bb0c60a1124a6c8",
+    "tests/mcp-crm-pilot-profiles.mjs": "97619d8ee04fbe6d13c5761cef93383e2a032ef586002f475df3365230d5563e",
+    "scripts/run-crm-profile-fixture.py": "c2cd27f227e4a0047b39e538a02902eebeb413d334918a4110dbf046510a028b"
+  },
+  "focusedTests": {
+    "tests": 10,
+    "pass": 10,
+    "fail": 0,
+    "skipped": 0
+  },
+  "wholeWorktreeTypeScript": "PASS",
+  "priorAttemptsRetained": [
+    {
+      "attempt": "A1",
+      "status": "PASS",
+      "elapsedSeconds": 81.516,
+      "receiptSha256": "0ad52f56e50e23dd187f30d049e9e8e1cfe7d6a19001116f4135107300d0319c",
+      "clusterStopped": true,
+      "ownedPrismaProcessStopped": true
+    },
+    {
+      "attempt": "A2",
+      "status": "PASS",
+      "elapsedSeconds": 47.781,
+      "receiptSha256": "8cc167a6fe58967b9b9f5486270d5ebb2530a650c911560b9e165779b924d4c1",
+      "clusterStopped": true,
+      "ownedPrismaProcessStopped": true
+    }
+  ],
+  "privateProfilesRead": false,
+  "liveSqlOrCredentialsChanged": false,
+  "providerCalls": 0,
+  "storageDeliveries": 0,
+  "limitations": [
+    "Literal DB scope enforces exact named auth principal/tenant. Current role/restriction/active organization/session revocation is separately rechecked by the serving path, not claimed as a raw SQL role-revocation fence.",
+    "Existing historical PUBLIC reader baseline is preserved; scope-upgrade adds immutable dedicated allow/fence policies without grants. Matching safe-stop rollback leaves fences and31columns in place while setting NOLOGIN. It never restores broad v1 visibility.",
+    "No live IDs, selectors, credentials, private route configuration or customer records are included.",
+    "Actual hosted fleet/route/role qualification and real ChatGPT/Claude calls belong to the parent coordinator and are not inferred from this fixture."
+  ]
+}

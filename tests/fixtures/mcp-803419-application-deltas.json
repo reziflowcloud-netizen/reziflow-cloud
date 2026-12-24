@@ -1,0 +1,35 @@
+{
+  "task": "8034198789",
+  "dependencyHead": "cab0e291d5c6ade773228280d32955ceb1b8bc35",
+  "preservedApplicationBaseline": "cab0e291d5c6ade773228280d32955ceb1b8bc35",
+  "originalCount": 449,
+  "expectedCount": 450,
+  "changes": {
+    "src/lib/mcp/crmPilotProfiles.ts": {
+      "before": "7e4c57350fe5bc14042f11c967268c6da42dbec3",
+      "after": "1dc4eb4e4139b26be48a9534b3a9118342ecb46a",
+      "reason": "Actual CRM serving verifies immutable tenant and named-principal DB policies, effective grants, RLS and unsafe combined policy/function state without widening columns."
+    },
+    "src/lib/mcp/hostedProfile.mjs": {
+      "before": "7da0e1906a54dbd188c24189a0feba7ba8b5b883",
+      "after": "6ef3f458d06a72cd599636b20ebc0445bd4d2f0f",
+      "reason": "Version4 separately bound installation template; retain version2/3 behavior and immutable project/credential-set capacity contract without deployment receipt retargeting."
+    },
+    "src/lib/mcp/hostedProfileAttestation.ts": {
+      "before": "fbf03b17eaf14cb6b2cbb512a5bf49f1b2e779af",
+      "after": "2261fd8ec707504f6689fab58252a6c0ea3525ce",
+      "reason": "Invoke exact DB tenant-scope and effective policy attestation on the actual serving read path; preserve ordinary login and synthetic-only compatibility."
+    },
+    "src/lib/mcp/hostedProfileIngress.ts": {
+      "before": "fc708c70821246a6319ffcbe7a00b296541c3ee8",
+      "after": "5bb1044999f9100866a26d45fc97613cdd8d3158",
+      "reason": "Actual Edge runtime verifies compiled artifact and independently resolves version4 immutable template to the actual packaged deployment ingress."
+    }
+  },
+  "additions": {
+    "src/lib/mcp/hostedInstallation.mjs": {
+      "after": "9711a0680f449e01da5263646eb3a15d711d05cd",
+      "reason": "NEW pure server/Edge project-credential-set installation contract, immutable prebuild inputs and actual deployment association; no capacity or activation fabricated."
+    }
+  }
+}

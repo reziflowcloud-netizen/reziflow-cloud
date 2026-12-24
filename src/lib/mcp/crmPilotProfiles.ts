@@ -70,7 +70,7 @@ export function crmProfilesFromHostedConfig(config:HostedConfig):CrmProfileDescr
     ['analytics-reader',config.crmRole,config.crmUrl,config.profile.crm.readerCaSha256,config.profile.capacity.readerPool]] as const).map(([purpose,role,datasourceUrl,caSha256,poolLimit])=>({
     purpose,status:'ready',role,username:decodeURIComponent(new URL(datasourceUrl).username),datasourceUrl,
     targetHash:config.profile.crm.targetHash,bindingKind:'hosted-cluster-oid-name-v1',routeHash:config.profile.crm.routeHash,caSha256,poolLimit:poolLimit as 1|2,
-    ...(config.profile.version===3?{transport:purpose==='web-auth'?config.profile.crm.authTransport:config.profile.crm.readerTransport}:{}),
+    ...(config.profile.version!==2?{transport:purpose==='web-auth'?config.profile.crm.authTransport:config.profile.crm.readerTransport}:{}),
   }))
 }
 
@@ -112,4 +112,42 @@ export function assertNamedCrmReadResult(value:unknown,config:HostedConfig) {
     if(typeof row.id==='number'&&(row.id!==pin.consentActorId||row.organizationId!==pin.organization))throw Error('MCP_NAMED_PILOT_REFUSED')
     if(typeof row.id==='string'&&row.id!==pin.organization)throw Error('MCP_NAMED_PILOT_REFUSED')
   }
+}
+
+// A role-scoped immutable PostgreSQL policy is an independent security boundary.
+// This query reads catalog booleans only; no policy text or principal IDs escape.
+export async function assertCrmPilotDbScope(tx:Pick<Prisma.TransactionClient,'$queryRaw'>,kind:'auth'|'reader',config:HostedConfig) {
+  // Retain accepted synthetic multi-tenant transport only. No real exemption.
+  if(config.testTransport&&config.profile.pilots.length>1)return
+  if(config.profile.pilots.length!==1)throw Error('MCP_CRM_DB_SCOPE_REFUSED')
+  const pin=config.profile.pilots[0]
+  const rows=await tx.$queryRaw<{table:string;rls:boolean;owner:boolean;name:string|null;command:string|null;permissive:boolean|null;rolesExact:boolean;withCheckAbsent:boolean;predicateMatches:boolean;publicOnly:boolean;legacyMatches:boolean}[]>`
+    SELECT c.relname AS table,c.relrowsecurity AS rls,pg_get_userbyid(c.relowner)=current_user AS owner,
+      p.polname AS name,p.polcmd::text AS command,p.polpermissive AS permissive,
+      p.polroles=ARRAY[(SELECT oid FROM pg_roles WHERE rolname=current_user)] AS "rolesExact",p.polroles=ARRAY[0::oid] AS "publicOnly",p.polwithcheck IS NULL AS "withCheckAbsent",
+      pg_get_expr(p.polqual,p.polrelid)=format('(CURRENT_USER = %L::name)',current_user) AS "legacyMatches",
+      pg_get_expr(p.polqual,p.polrelid)=CASE WHEN c.relname='Organization' THEN format('((CURRENT_USER = %L::name) AND (id = %L::text))',current_user,${pin.organization}::text)
+       WHEN ${kind}::text='auth' THEN format('((CURRENT_USER = %L::name) AND ("organizationId" = %L::text) AND (id = %s))',current_user,${pin.organization}::text,${pin.consentActorId}::integer)
+       ELSE format('((CURRENT_USER = %L::name) AND ("organizationId" = %L::text))',current_user,${pin.organization}::text) END AS "predicateMatches"
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    LEFT JOIN pg_policy p ON p.polrelid=c.oid AND (0=ANY(p.polroles) OR (SELECT oid FROM pg_roles WHERE rolname=current_user)=ANY(p.polroles))
+    WHERE n.nspname='public' AND c.relkind='r' AND
+      ((${kind}::text='auth' AND c.relname IN('User','Organization')) OR (${kind}::text='reader' AND c.relname IN('Organization','User','Lead','Client','Case','Service','Task')))
+    LIMIT 101`
+  const tables=kind==='auth'?['User','Organization']:['Organization','User','Lead','Client','Case','Service','Task']
+  if(rows.length!==tables.length*2&&!(kind==='reader'&&rows.length===tables.length*3))throw Error('MCP_CRM_DB_SCOPE_REFUSED')
+  for(const table of tables){
+    const policies=rows.filter(r=>r.table===table)
+    if(policies.length!==2&&!(kind==='reader'&&policies.length===3))throw Error('MCP_CRM_DB_SCOPE_REFUSED')
+    if(policies.length===3){
+      const baseline=policies.find(r=>r.name==='legalhub_reader_v1')
+      if(!baseline||!baseline.rls||baseline.owner||baseline.command!=='r'||baseline.permissive!==true||!baseline.publicOnly||!baseline.withCheckAbsent||!baseline.legacyMatches)throw Error('MCP_CRM_DB_SCOPE_REFUSED')
+    }
+    for(const mode of ['allow','fence'] as const){
+      const p=policies.find(r=>r.name===`legalhub_crm_pilot_${kind}_${mode}_v2`)
+      if(!p||!p.rls||p.owner||p.command!=='r'||p.permissive!==(mode==='allow')||!p.rolesExact||!p.withCheckAbsent||!p.predicateMatches)throw Error('MCP_CRM_DB_SCOPE_REFUSED')
+    }
+  }
+  const [escape]=await tx.$queryRaw<{unsafe:boolean}[]>`SELECT EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_temp_%' AND (pg_get_userbyid(p.proowner)=current_user OR (p.prosecdef AND has_function_privilege(current_user,p.oid,'EXECUTE')))) AS unsafe`
+  if(!escape||escape.unsafe)throw Error('MCP_CRM_DB_SCOPE_REFUSED')
 }

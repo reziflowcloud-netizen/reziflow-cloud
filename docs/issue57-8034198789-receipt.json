@@ -1,0 +1,102 @@
+{
+  "authorization": "8034198789",
+  "dependencyHead": "cab0e291d5c6ade773228280d32955ceb1b8bc35",
+  "actualRecordSha256": "e694aae42cc36788c7388e772480e0b29da3dd5fdecf5051ddfa21ba3f470e03",
+  "actualResult": {
+    "authorization": "8034198789",
+    "scope": "own-technical-metadata",
+    "status": "PARTIAL_OR_UNKNOWN",
+    "phase": "external-window-closed",
+    "externalWindowStarted": true,
+    "actualConnectionRequests": 1,
+    "profiles": [
+      {
+        "purpose": "web-auth",
+        "connectionRequested": false,
+        "blocker": "APPROVED_LOCAL_PROFILE_MISSING",
+        "status": "UNKNOWN"
+      },
+      {
+        "purpose": "analytics-reader",
+        "connectionRequested": false,
+        "blocker": "APPROVED_LOCAL_PROFILE_MISSING",
+        "status": "UNKNOWN"
+      },
+      {
+        "type": "result",
+        "purpose": "private-runtime",
+        "connectionRequested": true,
+        "identityMatches": true,
+        "readOnly": true,
+        "backendTls": true,
+        "narrowRole": false,
+        "ownRoleLimitKnown": true,
+        "serverConfigurationObserved": true,
+        "fleetCapacity": "UNKNOWN",
+        "otherSessionsRead": false,
+        "status": "STOP",
+        "blocker": "OWN_SESSION_BINDING_REFUSED",
+        "acquisition": {
+          "maxWaitMs": 5000,
+          "connectTimeoutSeconds": 3,
+          "poolTimeoutSeconds": 5,
+          "transactionTimeoutMs": 5000,
+          "transactionCallbacksEntered": 1,
+          "statementsIssued": 6,
+          "statementsCompleted": 6,
+          "queryStatementsIssued": 1,
+          "queryStatementsCompleted": 1,
+          "metadataQueriesIssued": 1,
+          "metadataQueriesCompleted": 1
+        }
+      }
+    ],
+    "businessQueries": 0,
+    "otherSessionQueries": 0,
+    "productionChanges": 0,
+    "integrationEnabled": false,
+    "replayAllowed": false,
+    "ownedNodeJobsStopped": true,
+    "extensions": [],
+    "validation": {
+      "networkCalls": 0,
+      "prismaLoaded": false,
+      "provenanceFilesChecked": 8,
+      "sourceFilesChecked": 13,
+      "status": "PASS"
+    },
+    "firstDispatchUtc": "2026-12-24T13:27:25.4127109+00:00",
+    "endUtc": "2026-12-24T13:27:27.0484157+00:00",
+    "elapsedSeconds": 1.636
+  },
+  "executedSourceSha256": {
+    "metadata-8034198789.executed-wrapper.ps1": "2120d10b7f1836472b0a0dd524674953b11c1c9bcfaf4fea3f45be3d130e4f25",
+    "metadata-8034198789.executed-probe.mjs": "9198e9c93338d9ced23172782e97351befc97ee3ef727a8de45cc0824f38d5e9",
+    "metadata-8034198789.executed-own-session.mjs": "f54d28b2455159c7ee4d62e7c6b538311ba4024e4849173f6d309ee4faaefe02",
+    "metadata-8034198789.executed-adapter.ps1": "a9a1712ceb7bc20220aee354a32df0dd2651d2c5226995f0f9057f548bfca0b2"
+  },
+  "actualConnectionMeaning": "one logical Prisma request, not TCP handshakes",
+  "transport": "Strict client CA/hostname accepted, expected current/session role matched, own backend TLS and READ ONLY observed. STOP at narrow-role composite safety check; no fallback or changes.",
+  "notQualified": [
+    "physical target (not queried after safety stop)",
+    "full effective ACL/RLS/private policy qualification",
+    "available aggregate connection budget/headroom",
+    "CRM auth/reader transport",
+    "designated identity match/current status",
+    "real ChatGPT or Claude calls"
+  ],
+  "roleSafetySubcondition": "Not projected in executed version; do not infer particular privilege/membership flag from aggregate false. No requery/replay of closed guard.",
+  "scopeB": {
+    "privateSelectorProvided": true,
+    "executed": false,
+    "status": "UNKNOWN_SUITABLE_APPROVED_CRM_PROFILE_MISSING",
+    "idsResolved": false,
+    "actualIdsOrEmailPublished": false,
+    "UserStatusSchema": "NO_DEDICATED_STATUS_COLUMN",
+    "lookupImplementation": "Exact organization name and exact private email jointly bound, projection User.id/Organization.id/status only; helper unit tests do not establish actual match"
+  },
+  "old803192Preserved": true,
+  "currentMcpEnabled": false,
+  "recordReopened": false,
+  "finalCi": "PENDING_PUBLICATION"
+}

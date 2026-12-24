@@ -1,5 +1,15 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8034198789 — DB tenant isolation fixed; live role safety STOP (2026-12-24)
+
+Owner confirmed the consolidated read-only scope and supplied the exact private personal administrator selector. New803419 record, no old P2024/window replay. One private Prisma request succeeded strict client/backend TLS, expected role and READ ONLY, then STOP at composite narrow-role safety check;1.636s, callback1/own metadata1, no physical/extra ACL/RLS qualification or inferred subflag. Approved complete CRM auth/reader profiles remain missing; exact principal lookup not executed, IDs/status UNKNOWN. No fallback or live change.
+
+- DB-level immutable tenant/named-auth policies plus restrictive fences and actual serving validation implemented; required auth16/reader31 unchanged. Fresh schema55/TLS/Prisma21 checks/14 phases PASS48.234s (A4; A3 proof retained);10 focused units/TypeScript PASS. Separate existing-reader policy-only upgrade and safe NOLOGIN stop retain baseline/grants/narrow fences; no fullpair installer on existing reader.
+- Executable v4 prebuild project/credential-set installation closes deployment-ID supply cycle, verified by real Node/Edge paths; v2/v3 preserved.18 tests PASS; authoritative existing-hosted all-revision admission/headroom and isolated inputs still unverified, no always-on owner-PC assumption.
+- Root combined79 guards and standalone TLS helper PASS. New qualified15-case chain PASS109.265s, then5 telemetry/query-boundary units and zero-network13/8-pin validation PASS. Independent combined review and exact final HEAD/CI belong to dependent Draft PR and Issue result; no vendor success inferred.
+- [Combined result/next operations/recovery](docs/issue57-8034198789-result.md), [actual sanitized receipt](docs/issue57-8034198789-receipt.json), [DB scope proof](docs/issue57-8034198789-db-scope.md), [hosted installation](docs/issue57-8034198789-hosted.md). All owned PostgreSQL/Prisma/relay jobs stopped. TestRezidents OFF; Production/roles/grants/policies/credentials/SSL/env/merge/deployment/provider/Runner/R1/R2/Stripe/cost/storage unchanged. PR30/backlog preserved.
+
+
 ## Issue57 / coordinators8031799142 +8031920168 — prepared, live qualification UNKNOWN (2026-12-24)
 
 The new owner authorization8031920168 was used after full offline preflight; it was not requested again. One logical private-runtime Prisma request returned UNKNOWN/P2024 in1.259s. Complete approved local CRM web-auth/reader profiles were missing, not observed live NOLOGIN. Current remote TLS/role/physical target remain UNKNOWN. The new intent/result/executed sources are frozen; neither this nor the older closed window was reopened. No callback counters existed in the executed version; the later synthetic latency result is not proof of the actual remote cause.

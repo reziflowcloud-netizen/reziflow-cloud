@@ -1,0 +1,486 @@
+{
+  "scope": "fresh synthetic new-qualified protocol; no live profile read by fixture",
+  "attempts": [
+    {
+      "attempt": "A1",
+      "receiptSha256": "beb46569479bb87d897898b455b97ba0de83d857ddb29220e6572376482a59fd",
+      "result": {
+        "status": "REFUSED",
+        "phase": "pg-stop",
+        "cases": [
+          {
+            "case": "full-zero-network-preflight",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "LOCAL_PREFLIGHT_PASS"
+          },
+          {
+            "case": "actual-three-role-prisma-metadata",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 3,
+            "reportedStatus": "PASS_OWN_METADATA_ONLY"
+          },
+          {
+            "case": "same-case-no-replay",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "REFUSED"
+          },
+          {
+            "case": "actual-ca.crt",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-ca-bom.crt",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "all-profiles-missing",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "UNKNOWN"
+          },
+          {
+            "case": "empty-held-password",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "REFUSED"
+          },
+          {
+            "case": "empty-stdin",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "REFUSED"
+          },
+          {
+            "case": "actual-native-wrong-ca",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-native-hostname-refusal",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-timeout",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-crash",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-target-mismatch-safe-stop",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          }
+        ],
+        "steps": [
+          {
+            "step": "fresh-ca",
+            "status": "PASS"
+          },
+          {
+            "step": "fresh-wrong-ca",
+            "status": "PASS"
+          },
+          {
+            "step": "fresh-server",
+            "status": "PASS"
+          },
+          {
+            "step": "sign-server",
+            "status": "PASS"
+          },
+          {
+            "step": "initdb",
+            "status": "PASS"
+          },
+          {
+            "step": "pg-start",
+            "status": "PASS"
+          },
+          {
+            "step": "create-crm_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "create-private_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-postgres",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-crm_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-postgres",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-crm_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-postgres",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-private_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-crm_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-private_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "pg-stop",
+            "status": "PASS"
+          }
+        ],
+        "clusterStopped": true,
+        "ownedJobsStopped": true,
+        "ownedDelayProxyStopped": true,
+        "freshSyntheticOnly": true,
+        "realPrismaUsed": true,
+        "driverConnectionRequestsObserved": 10,
+        "externalCalls": 0,
+        "oldWindowsTouched": false,
+        "protectedLiveProfilesRead": false,
+        "storageDeliveries": 0,
+        "elapsedSeconds": 75.032
+      }
+    },
+    {
+      "attempt": "A2",
+      "receiptSha256": "f0da503ad5a23e8159ea4229e9873dfd3ccf2ecf143327e81558fa2bb0c3628d",
+      "result": {
+        "status": "PASS",
+        "phase": "pg-stop",
+        "cases": [
+          {
+            "case": "full-zero-network-preflight",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "LOCAL_PREFLIGHT_PASS"
+          },
+          {
+            "case": "actual-three-role-prisma-metadata",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 3,
+            "reportedStatus": "PASS_OWN_METADATA_ONLY"
+          },
+          {
+            "case": "same-case-no-replay",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "REFUSED"
+          },
+          {
+            "case": "actual-ca.crt",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-ca-bom.crt",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "all-profiles-missing",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "UNKNOWN"
+          },
+          {
+            "case": "empty-held-password",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "REFUSED"
+          },
+          {
+            "case": "empty-stdin",
+            "status": "PASS",
+            "windowStarted": false,
+            "driverConnectionRequests": 0,
+            "reportedStatus": "REFUSED"
+          },
+          {
+            "case": "actual-native-wrong-ca",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-native-hostname-refusal",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-timeout",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-crash",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-target-mismatch-safe-stop",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-delayed-legacy-acquisition",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          },
+          {
+            "case": "actual-delayed-bounded-acquisition",
+            "status": "PASS",
+            "windowStarted": true,
+            "driverConnectionRequests": 1,
+            "reportedStatus": "PARTIAL_OR_UNKNOWN"
+          }
+        ],
+        "steps": [
+          {
+            "step": "fresh-ca",
+            "status": "PASS"
+          },
+          {
+            "step": "fresh-wrong-ca",
+            "status": "PASS"
+          },
+          {
+            "step": "fresh-server",
+            "status": "PASS"
+          },
+          {
+            "step": "sign-server",
+            "status": "PASS"
+          },
+          {
+            "step": "initdb",
+            "status": "PASS"
+          },
+          {
+            "step": "pg-start",
+            "status": "PASS"
+          },
+          {
+            "step": "create-crm_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "create-private_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-postgres",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-crm_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-postgres",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-crm_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-postgres",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-private_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-crm_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-private_metadata_qa",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "source-pins",
+            "status": "PASS"
+          },
+          {
+            "step": "owner-technical-postgres",
+            "status": "PASS"
+          },
+          {
+            "step": "pg-stop",
+            "status": "PASS"
+          }
+        ],
+        "clusterStopped": true,
+        "ownedJobsStopped": true,
+        "ownedDelayProxyStopped": true,
+        "freshSyntheticOnly": true,
+        "realPrismaUsed": true,
+        "driverConnectionRequestsObserved": 12,
+        "externalCalls": 0,
+        "oldWindowsTouched": false,
+        "protectedLiveProfilesRead": false,
+        "storageDeliveries": 0,
+        "elapsedSeconds": 109.265
+      }
+    }
+  ],
+  "A1Reason": "copied fixture pointed to old proxy marker;13 cases passed then safe refusal, owned cluster/Jobs/proxy stopped; new marker-specific proxy added, original unchanged",
+  "A2Result": "15 full-chain cases PASS109.265s,12 logical synthetic driver requests, all stopped",
+  "postA2TelemetryOnlyCorrection": "classify third exact technicalRightsSql as metadata;5 focused unit tests PASS including3 issued/completed metadata queries; no SQL/timeouts/permissions changed",
+  "approvedProfileZeroNetwork": "LOCAL_PREFLIGHT_PASS13 source/self pins8 provenance, network0/Prismafalse, no record created",
+  "sourceSha256": {
+    "scripts/security/mcp-qualified-window.ps1": "2120d10b7f1836472b0a0dd524674953b11c1c9bcfaf4fea3f45be3d130e4f25",
+    "scripts/security/mcp-qualified-probe.mjs": "9198e9c93338d9ced23172782e97351befc97ee3ef727a8de45cc0824f38d5e9",
+    "scripts/security/mcp-qualified-own-session.mjs": "f54d28b2455159c7ee4d62e7c6b538311ba4024e4849173f6d309ee4faaefe02",
+    "scripts/security/Invoke-ApprovedMcpMetadata803419.ps1": "a9a1712ceb7bc20220aee354a32df0dd2651d2c5226995f0f9057f548bfca0b2",
+    "scripts/run-qualified-window-fixture.py": "bad5a2c084a357d33a74b7646c3020fdb9ca82eff179d85cce5ba96c054e5a98",
+    "tests/fixtures/mcp-qualified-delay-proxy.mjs": "0f6eacf93a02c6b1ccde614327a484a02111ee90e3ccf52cc8b7fbad163c3778",
+    "scripts/security/mcp-designated-principal.mjs": "71123dc5cbeea86046c7871eac3ab25f61213f81fa711271a307d5d3d1caf83a",
+    "tests/mcp-qualified-verification.mjs": "2bc86717c22569e55903185af6ee39481c0710d00e1684b958abfac03d33cc6c"
+  },
+  "BActualCheck": "NOT_RUN_SUITABLE_APPROVED_CRM_PROFILE_MISSING",
+  "BPrivateSelectorProvided": true,
+  "BProjectedFields": "User.id and Organization.id/status only; no dedicated User.status in schema; current admin capability not queried under B scope",
+  "BPublicIdOrEmailOutput": false,
+  "finalRemoteCi": "PENDING_PUBLICATION"
+}
