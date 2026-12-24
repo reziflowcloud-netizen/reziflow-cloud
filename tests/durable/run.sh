@@ -28,6 +28,7 @@ for role in postgres gateway authority worker proxy; do
 done
 cp "$root/ca.crt" tests/durable/public-ca.crt
 chmod 644 tests/durable/public-ca.crt
+printf "log_connections=on\nlog_disconnections=on\n" >> "$root/crm/postgresql.conf"
 echo "listen_addresses=''" >> "$root/crm/postgresql.conf"
 cat >> "$root/private/postgresql.conf" <<EOF
 listen_addresses='127.0.0.1'
@@ -67,3 +68,21 @@ print('CRM_NETWORK_DENIED_UID_65534')
 PY
 export NODE_EXTRA_CA_CERTS="$PWD/tests/durable/public-ca.crt"
 timeout 180 node tests/durable/flow.mjs
+# Count actual authorized backends, including idle, independently of proxy counters.
+python3 - "$root" <<'PY'
+from pathlib import Path
+import sys
+for cluster,role in [('crm','fixture_decider'),('private','fixture_runtime')]:
+    active=peak=opened=0
+    for line in Path(sys.argv[1],cluster+'.log').read_text().splitlines():
+        if 'user='+role+' ' not in line: continue
+        if 'connection authorized:' in line:
+            active+=1
+            opened+=1
+            peak=max(active,peak)
+        elif 'disconnection: session time:' in line: active-=1
+        assert active>=0
+    print('BACKEND_PASS',cluster,'opened',opened,'peak',peak,'remaining',active)
+    assert active==0 and peak>0
+    if cluster=='private': assert peak==2 and opened>=5
+PY

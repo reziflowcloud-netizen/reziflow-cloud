@@ -42,7 +42,7 @@ const servers=[],workers=[],contexts=[]
 const context=async()=>{const c=await request.newContext({timeout:10000});contexts.push(c);return c}
 const listen=async(s,port)=>{servers.push(s);await new Promise((ok,no)=>s.once('error',no).listen(port,'127.0.0.1',ok))}
 let authority
-let phase='prepare',active=0,mode='ok',previous,previousWire,checks=0
+let phase='prepare',active=0,mode='ok',checks=0
 const step=name=>{phase=name;console.log('STAGE '+name)}
 async function worker(input){
   const child=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','PATH=/usr/bin:/bin','HOME=/nonexistent','NEXT_TELEMETRY_DISABLED=1','NODE_ENV=production','NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),process.execPath,'tests/durable/worker.mjs'],{stdio:['pipe','pipe','pipe']})
@@ -188,8 +188,8 @@ async function run(){
     assert.equal(fragment.origin,new URL(issuer).origin)
     const [bound,ticket,approval]=fragment.hash.slice(1).split('.')
     assert.equal(bound,uid)
-    const view=()=>c.get(url.href,{headers:{'x-pilot-ticket':ticket},maxRedirects:0})
-    const pages=await Promise.all([view(),view()])
+    const view=(index=active)=>c.get(url.href,{headers:{'x-pilot-ticket':ticket,'x-test-worker':String(index)},maxRedirects:0})
+    const pages=await Promise.all([view(0),view(1)])
     assert.deepEqual(pages.map(r=>r.status()).sort(),[200,403])
     const page=pages.find(r=>r.status()===200)
     assert.equal(page.status(),200)
@@ -221,6 +221,8 @@ async function run(){
     }finally{await sdk.close()}
   }
   step('consent-exchange')
+  const bad=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback+'/other',scope:'analytics:read',resource,code_challenge:'a'.repeat(43),code_challenge_method:'S256'})
+  assert.equal((await http.get(issuer+'/oauth/authorize?'+bad,{maxRedirects:0})).status(),400)
   const original=await authorize()
   step('overlap')
   async function stop(w){
@@ -257,6 +259,8 @@ async function run(){
   await stop(workers[1])
   workers[1]=third
   active=1
+  const wrong=await http.post(issuer+'/oauth/token',{form:{client_id:client,resource:resource+'/other',grant_type:'refresh_token',refresh_token:original.refresh_token}})
+  assert.equal(wrong.status(),400)
   const before=checks
   const rotation=await refresh(original)
   assert.equal(rotation.status(),200)
