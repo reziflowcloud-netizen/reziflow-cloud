@@ -22,10 +22,15 @@ try{
   const {endpoint,tls,port,revision:requestedRevision,...payload}=input
   const {start,revision}=requestedRevision===2?await import('../../serving/out/replacement/index.mjs'):await import('../../serving/out/mcp/index.mjs')
   assert.equal(revision,requestedRevision===2?'replacement':'mcp')
+  const initialNames=new Set(Object.keys(process.env))
   const {serve,store,raw,preflight}=start(payload)
   if(payload.policy&&port<=3452){
     stage='installation'
-    await preflight()
+    try{await preflight()}catch(error){
+      const added=Object.keys(process.env).filter(k=>!initialNames.has(k)&&/^[A-Z_]{1,48}$/.test(k))
+      stage+=' native-keys='+added.join(',')
+      throw error
+    }
     stage='ready'
   }
   assert.equal(raw.user,undefined)
