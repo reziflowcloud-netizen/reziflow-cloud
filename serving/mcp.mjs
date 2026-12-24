@@ -23,7 +23,7 @@ function bridge(res,c){
     (async()=>{
       const [uid,view,approve]=location.hash.slice(1).split('.')
       history.replaceState(null,'',location.pathname)
-      if(!/^[-_a-zA-Z0-9]{20,128}$/.test(uid)||![view,approve].every(x=>/^[a-f0-9]{64}$/.test(x)))throw Error()
+      if(!/^[-_a-zA-Z0-9]{20,128}$/.test(uid)||![view,approve].every(x=>/^[-_a-zA-Z0-9]{64,1800}$/.test(x)))throw Error()
       const path='/api/legalhub/consent/'+uid
       const result=await fetch(path,{headers:{'x-pilot-ticket':view},redirect:'error'})
       if(!result.ok)throw Error()
@@ -56,7 +56,7 @@ export function start(input,shared){
   const ticket=input.policy!==undefined||c.pilot!==undefined||input.proof!==undefined?approve(input):null
   const base=decisionClient(c,packet=>ask(crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority),ticket?.witness)
   const raw=shared??driver(input)
-  const store=new HostedMcpPrivateStore(privateFacade(raw,attestation,ticket),input.encryption,{requireConsent:true,consentPins:new Map([
+  const store=new HostedMcpPrivateStore(privateFacade(raw,attestation,ticket),input.encryption,{requireConsent:true,consumeApproval:c.pilot?base.consumeApproval:undefined,consentPins:new Map([
     [pin.organizationId,{consentActorId:pin.id,consentReference:c.consent}]
   ])})
   const pilot=Object.freeze({...base,
@@ -95,13 +95,12 @@ export function start(input,shared){
 let current,pool,accepted
 async function resolvePilot(input){
   if(input.proof!==undefined||input.config.enabled!==true||input.policy!=='TestRezidents.private.v1')deny()
-  const {project,deployment,epoch,checkServerClock}=deliveryIdentity()
+  const {project,deployment}=deliveryIdentity()
   pool??=driver(input)
   const [row]=await protectedTransaction(pool,async tx=>{
     await tx.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
     return tx.$queryRaw`SELECT packet FROM pilot_control.receipt
-      WHERE project=${project} AND deployment=${deployment} AND epoch=${epoch}
-      AND (NOT ${checkServerClock} OR floor(extract(epoch FROM statement_timestamp())/600)=epoch)
+      WHERE project=${project} AND deployment=${deployment}
       AND EXISTS(SELECT FROM pg_class c WHERE c.oid='pilot_control.receipt'::regclass
         AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity
         AND pg_get_userbyid(c.relowner)<>current_user
@@ -111,15 +110,14 @@ async function resolvePilot(input){
       AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND
         (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))`
   })
-  if(!row||epoch!==deliveryIdentity().epoch||epoch<accepted?.epoch)deny()
-  if(epoch===accepted?.epoch){
+  if(!row)deny()
+  if(accepted){
     if(row.packet!==accepted.packet)deny()
     return accepted.app
   }
   const app=start({...input,proof:JSON.parse(row.packet)},pool)
   await app.preflight()
-  if(epoch!==deliveryIdentity().epoch||epoch<accepted?.epoch)deny()
-  accepted={app,epoch,packet:row.packet}
+  accepted={app,packet:row.packet}
   return app
 }
 export default async function handle(req,res){

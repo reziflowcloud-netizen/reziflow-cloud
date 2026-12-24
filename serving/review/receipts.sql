@@ -3,9 +3,9 @@ BEGIN;
 CREATE SCHEMA pilot_control;
 REVOKE ALL ON SCHEMA pilot_control FROM PUBLIC;
 CREATE TABLE pilot_control.receipt (
-  project text NOT NULL, deployment text NOT NULL, epoch bigint NOT NULL CHECK(epoch>=0),
+  project text NOT NULL, deployment text NOT NULL,
   packet text NOT NULL CHECK(octet_length(packet) BETWEEN 1 AND 49152),
-  PRIMARY KEY(project,deployment,epoch)
+  PRIMARY KEY(project,deployment)
 );
 REVOKE ALL ON pilot_control.receipt FROM PUBLIC;
 ALTER TABLE pilot_control.receipt ENABLE ROW LEVEL SECURITY;

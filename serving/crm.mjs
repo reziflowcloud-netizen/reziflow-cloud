@@ -24,7 +24,7 @@ export function crmHandler(db,input){
         current_database()::text AS dbname,d.oid::text AS dboid
         FROM pg_catalog.pg_roles r,pg_catalog.pg_database d WHERE d.datname=current_database() AND r.rolname=current_user AND current_user=session_user
         AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolinherit)
-        AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid)
+        AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid)
         AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles a ON m.member=a.oid
           WHERE m.roleid=r.oid AND (a.rolsuper OR a.rolbypassrls OR m.inherit_option OR m.set_option))`
       if(!role)deny()
@@ -50,7 +50,7 @@ export function crmHandler(db,input){
   async function decide(packet){
     const q=read(packet,peer,request)
     if(q.scope!==scope||!c.clients.includes(q.client))deny()
-    const version=await transaction(async tx=>{
+    const version=c.pilot?q.version:await transaction(async tx=>{
       const n=await tx.$executeRaw`INSERT INTO bridge.state VALUES
         (${key('seen',q.nonce)},0,now()+interval '15 seconds') ON CONFLICT DO NOTHING`
       if(n!==1)deny()
@@ -91,6 +91,7 @@ export function crmHandler(db,input){
       if(!actor&&req.method==='GET'){
         res.writeHead(303,{location:'/login?next='+encodeURIComponent(url.pathname+url.search)});return res.end()
       }
+      if(c.pilot&&actor?.role!=='admin')deny()
       await eligible(actor)
       const csrf=key('csrf',token,uid,client)
       if(req.method==='GET'){
@@ -99,8 +100,11 @@ export function crmHandler(db,input){
       }
       const form=new URLSearchParams(body)
       if(req.method!=='POST'||req.headers.origin!==c.crmOrigin||form.get('csrf')!==csrf||form.get('allow')!=='yes')deny()
-      const pair=[nonce(),nonce()]
-      await transaction(async tx=>{
+      const pair=c.pilot?['view','approve'].map(phase=>Buffer.from(seal({
+        scope,phase,nonce:nonce(),time:Date.now(),client,handle:nonce(),
+        binding:digest(uid),version:actor.sessionVersion
+      },signing)).toString('base64url')):[nonce(),nonce()]
+      if(!c.pilot)await transaction(async tx=>{
         for(const [i,phase] of ['view','approve'].entries()){
           const id=ticket(phase,client,digest(uid),pair[i])
           await tx.$executeRaw`INSERT INTO bridge.state VALUES (${id},${actor.sessionVersion},now()+interval '90 seconds')`

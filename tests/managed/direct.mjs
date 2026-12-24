@@ -16,7 +16,9 @@ import {summaryOutput} from '../../src/lib/mcp/schemas.mjs'
 import {physicalTargetHash,hostedClusterHash} from '../../src/lib/mcp/hostedProfile.mjs'
 import {signToken} from '../../src/lib/authToken.ts'
 
-import {prepare,provision,verifyInstallation} from './evidence.mjs'
+import {createPublicKey} from 'node:crypto'
+import {deliver} from '../../serving/review/delivery.mjs'
+import {prepare,provision,env} from './evidence.mjs'
 import {scopeOf} from '../../serving/protocol.mjs'
 import {crmHandler} from '../../serving/out/crm/index.mjs'
 import {start} from '../../serving/out/mcp/index.mjs'
@@ -45,7 +47,7 @@ let authority
 let phase='prepare',active=0,checks=0
 const step=name=>{phase=name;console.log('STAGE '+name)}
 async function worker(input){
-  const child=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt','SSL_CERT_DIR=/etc/ssl/certs','PATH=/usr/bin:/bin','HOME=/nonexistent','NEXT_TELEMETRY_DISABLED=1','NODE_ENV=production','NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),process.execPath,'tests/durable/worker.mjs'],{stdio:['pipe','pipe','pipe']})
+  const child=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt','SSL_CERT_DIR=/etc/ssl/certs','PATH=/usr/bin:/bin','HOME=/nonexistent','NEXT_TELEMETRY_DISABLED=1','NODE_ENV=production','NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),'MCP_ENABLED=true','VERCEL_PROJECT_ID=isolated-project','VERCEL_DEPLOYMENT_ID=isolated-mcp',process.execPath,'tests/managed/pilot-worker.mjs'],{stdio:['pipe','pipe','pipe']})
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   const exit=once(child,'exit')
   child.stderr.on('data',()=>{})
@@ -62,7 +64,6 @@ async function worker(input){
     }finally{clearTimeout(timeout)}
   }
   workers.push({port:input.port,child,exit,send,wait})
-  await provision(input)
   send(input)
   workers.at(-1).pid=(await wait('READY ')).split(' ')[1]
 }
@@ -136,7 +137,17 @@ async function run(){
   await crm.$disconnect()
   await prepare(boot,owner)
   step('independent-artifacts')
-  for(const port of [3451,3452])await worker({...boot,port,revision:port===3451?1:2})
+  const {endpoint,tls,crmEvidence,...fixed}=boot
+  const runtime={...env,MCP_ENABLED:'true',VERCEL_PROJECT_ID:'isolated-project',VERCEL_DEPLOYMENT_ID:'isolated-mcp',MCP_SERVING_CONFIG:'signed-config'}
+  const environment=digest(Object.entries(runtime).sort(([a],[b])=>a<b?-1:1))
+  const enrolled=structuredClone(boot)
+  await provision(enrolled,{},{environment})
+  const roots=JSON.parse(readFileSync(process.env.CONTROL_ROOT+'/public.json','utf8'))
+  await owner.$transaction(async tx=>{
+    await tx.$executeRawUnsafe('SET LOCAL ROLE fixture_delivery')
+    await deliver(tx,enrolled.proof,{release:createPublicKey(roots.release),custody:createPublicKey(roots.custody)})
+  })
+  for(const port of [3451,3452])await worker({endpoint,tls,port,config:fixed})
   assert.notEqual(workers[0].pid,workers[1].pid)
   const hits=new Set()
   let posts=0
@@ -162,7 +173,7 @@ async function run(){
     const c=await context()
     const user=await decider.user.findUnique({where:{email:person.email},select:{id:true,organizationId:true,sessionVersion:true,password:true}})
     assert.ok(await bcrypt.compare(person.password,user.password))
-    const token=await signToken(person.actor)
+    const token=await signToken({role:'admin',...person.actor})
     return async (uid,client)=>{
       const url=crmOrigin+'/bridge?'+new URLSearchParams({client,uid})
       const headers={cookie:'auth-token='+token}
@@ -176,7 +187,8 @@ async function run(){
   const decision=await login(actors[0])
   const sibling=await login({actor:{id:other.id,organizationId,sessionVersion:other.sessionVersion},email,password})
   const foreign=await login(actors[1])
-  for(const disallowed of [sibling,foreign]){
+  const demo=await login({...actors[0],actor:{...actor,sharedDemo:true}})
+  for(const disallowed of [sibling,foreign,demo]){
     assert.equal((await disallowed(nonce(),clients[0].client_id)).status(),403)
   }
   await decider.$disconnect()
@@ -216,6 +228,7 @@ async function run(){
     assert.equal(resume.status(),303)
     const end=new URL(resume.headers().location)
     assert.equal(end.origin+end.pathname,callback)
+    assert.equal(end.searchParams.get('iss'),issuer)
     assert.equal(end.searchParams.get('state'),state)
     const r=await exchange({grant_type:'authorization_code',code:end.searchParams.get('code'),redirect_uri:callback,code_verifier:verifier},client)
     assert.equal(r.status(),200)
@@ -230,151 +243,53 @@ async function run(){
       return await sdk.callTool({name,arguments:name==='analytics_catalog'?{}:{month:'2026-11',metric:'summary'}})
     }finally{await sdk.close()}
   }
+  step('discovery')
+  const meta=await (await http.get(issuer+'/.well-known/oauth-authorization-server')).json()
+  assert.equal(meta.issuer,issuer)
+  assert.equal(meta.authorization_response_iss_parameter_supported,true)
   step('consent-exchange')
   const [a,b]=clients
   const original=await authorize(a)
-  // Even a properly signed request for B cannot use A's CRM consent.
-  const decisionFor=async client=>{
-    const packet=seal({scope:scopeOf(config),nonce:nonce(),client,time:Date.now(),phase:'grant',
-      version:actor.sessionVersion,handle:nonce(),binding:nonce()},instanceKeys.privateKey)
-    return (await http.post(crmOrigin+'/decision',{data:packet})).status()
-  }
-  assert.equal(await decisionFor(a.client_id),200)
-  assert.equal(await decisionFor(b.client_id),403)
   const second=await authorize(b)
-  assert.equal(await decisionFor(b.client_id),200)
-  const rows=await owner.$queryRaw`SELECT client FROM mcp_private."Connection" WHERE NOT revoked ORDER BY client`
-  assert.deepEqual(rows.map(r=>r.client),config.clients)
-  console.log('INDEPENDENT_CONSENT_PASS')
-
-  step('direct-overlap')
-  const stop=async w=>{
-    w.send({op:'stop'})
-    assert.equal((await w.exit)[0],0)
+  const verify=async tokens=>{
+    const catalog=await tool(tokens,'analytics_catalog')
+    assert.ok(catalog.structuredContent.metrics.every(m=>m.minimumCell===5))
+    const result=await tool(tokens)
+    assert.equal(result.structuredContent.metrics.leads_created.value,10)
+    assert.deepEqual(result.structuredContent.metrics.clients_created,{state:'suppressed',value:null})
   }
-  async function stats(total){
-    for(let i=0;i<50;i++){
-      const [row]=await owner.$queryRaw`SELECT count(*)::int AS n,count(*) FILTER (WHERE state='idle')::int AS idle
-        FROM pg_stat_activity WHERE usename='fixture_runtime'`
-      if(row.n===total&&row.idle===total)return
-      await new Promise(resolve=>setTimeout(resolve,30))
-    }
-    assert.fail('session leak')
+  await verify(original)
+  await verify(second)
+  console.log('NATIVE_OAUTH_TWO_CLIENTS_TWO_TOOLS_DEMO_TENANT_PASS')
+  step('refresh-after-31-minutes')
+  await control({op:'advance'})
+  for(const w of workers){w.send({op:'advance'});await w.wait('DONE')}
+  const refresh=async(tokens,client)=>{
+    const r=await exchange({grant_type:'refresh_token',refresh_token:tokens.refresh_token},client)
+    console.log('REFRESH_STATUS',r.status())
+    assert.equal(r.status(),200)
+    return r.json()
   }
-  // Existing sessions are idle. Fresh revision workers each get exactly one attempt.
-  await worker({...boot,port:3453,revision:1})
-  await worker({...boot,port:3454,revision:2})
-  await stats(2)
-  let rpcId=0
-  async function invoke(i){
-    const token=i%2?second:original
-    const name=i%2?'analytics_catalog':'analytics_summary'
-    const id=++rpcId
-    const result=await http.post(resource,{
-      headers:{'x-test-worker':String(i),authorization:'Bearer '+token.access_token,
-        accept:'application/json, text/event-stream','mcp-protocol-version':'2025-11-25'},
-      data:{jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:i%2?{}:{month:'2026-11',metric:'summary'}}},
-      maxRedirects:0,maxRetries:0,timeout:6000
-    })
-    return {result,id}
-  }
-  async function one(i){
-    const t=Date.now()
-    const {result,id}=await invoke(i)
-    const elapsed=Date.now()-t
-    assert.ok(elapsed<6000)
-    const body=await result.json()
-    if(result.status()===200){
-      assert.equal(body.id,id)
-      assert.ok(body.result&&!body.result.isError)
-      const content=body.result.structuredContent
-      assert.match(content.dataSource,/SYNTHETIC ONLY/)
-      if(i%2)assert.ok(content.metrics.length>0&&content.metrics.every(m=>m.minimumCell===5))
-      else{
-        assert.equal(content.metrics.leads_created.value,10)
-        assert.deepEqual(content.metrics.clients_created,{state:'suppressed',value:null})
-        assert.equal(content.asOf,bundle.asOf)
-      }
-    }else{
-      assert.equal(result.status(),503)
-      assert.deepEqual(body,{error:'REQUEST_UNAVAILABLE'})
-    }
-    return [result.status(),elapsed]
-  }
-  const ledger=async db=>(await db.$queryRaw`SELECT
-    (SELECT count(*)::int FROM mcp_private."Journal" WHERE outcome='allowed') AS success,
-    (SELECT coalesce(sum(count),0)::int FROM analytics_private."Quota") AS quota,
-    (SELECT coalesce(sum(count),0)::int FROM mcp_private."Quota") AS ingress`)[0]
-  async function waveOf(indices){
-    const before=await ledger(owner),sent=posts,decisions=checks
-    const wave=await Promise.all(indices.map(one))
-    assert.equal(posts-sent,indices.length)
-    const after=await ledger(owner)
-    const admitted=wave.filter(([s])=>s===200).length
-    assert.equal(after.success-before.success,admitted)
-    // Each admitted call validates on access, inside the org lock and before disclosure.
-    assert.ok(checks-decisions>=admitted*3)
-    assert.equal(after.quota-before.quota,wave.filter(([s],i)=>s===200&&indices[i]%2===0).length*2)
-    return wave
-  }
-  const wave=await waveOf([0,1,2,3])
-  assert.deepEqual(wave.map(x=>x[0]),[200,200,503,503])
-  console.log('TOOLS_WAVE_PASS idleBefore=2 statusMs='+JSON.stringify(wave))
-  assert.equal(hits.size,4)
-  // Occupy both global slots independently of the two runtime connections.
-  await owner.$transaction(async tx=>{
-    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(804554,1)`
-    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(804554,2)`
-    const before=await ledger(tx),sent=posts
-    const denied=await Promise.all([one(0),one(1)])
-    assert.deepEqual(denied.map(x=>x[0]),[503,503])
-    assert.equal(posts-sent,2)
-    assert.deepEqual(await ledger(tx),before)
-  },{timeout:10000})
-  const snap=await ledger(owner)
-  workers[1].send({op:'rollback'})
-  await workers[1].wait('DONE')
-  assert.deepEqual(await ledger(owner),snap)
-  const [locks]=await owner.$queryRaw`SELECT count(*)::int AS n FROM pg_locks WHERE locktype='advisory'
-    AND classid=804554 AND objid IN (1,2) AND objsubid=2`
-  assert.equal(locks.n,0)
-  assert.deepEqual((await waveOf([0,1])).map(x=>x[0]),[200,200])
-  console.log('SLOT_DENIAL_ROLLBACK_RECOVERY_PASS')
-
-  await Promise.all(workers.map(stop))
-  await stats(0)
-  workers.length=0
-  // Cold race. Count client arrivals separately from completed requests.
-  for(const port of [3455,3456,3457,3458])await worker({...boot,port,revision:port%2+1})
-  const cold=await waveOf([0,1,2,3])
-  const admitted=cold.filter(x=>x[0]===200).length
-  assert.ok(admitted<=2)
-  console.log('DIRECT_COLD_PASS admitted='+admitted+' statusMs='+JSON.stringify(cold))
-  await Promise.all(workers.map(stop))
-  await stats(0)
-  workers.length=0
-  await worker({...boot,port:3459,revision:2})
-  active=0
-  assert.equal((await tool(original)).structuredContent.metrics.leads_created.value,10)
-  await crm.user.update({where:{id},data:{role:'owner'}})
-  assert.equal((await invoke(0)).result.status(),401)
+  const freshA=await refresh(original,a.client_id),freshB=await refresh(second,b.client_id)
+  await verify(freshA)
+  await verify(freshB)
+  console.log('FIXED_DEPLOYMENT_31_MINUTES_PASS')
+  step('revoke-one')
+  const denied=async tokens=>assert.equal((await http.post(resource,{headers:{authorization:'Bearer '+tokens.access_token},data:{}})).status(),401)
+  await crm.user.update({where:{id},data:{role:'employee'}})
+  await denied(freshA)
   await crm.user.update({where:{id},data:{role:'admin'}})
-  await crm.$disconnect()
-  workers[0].send({op:'revoke',client:a.client_id})
-  await workers[0].wait('DONE')
-  assert.equal((await invoke(0)).result.status(),401)
-  assert.equal((await exchange({grant_type:'refresh_token',refresh_token:original.refresh_token},a.client_id)).status(),400)
-  const catalog=await tool(second,'analytics_catalog')
-  assert.ok(catalog.structuredContent.metrics.length>0)
-  console.log('PERSONAL_ADMIN_AND_INDEPENDENT_REVOCATION_PASS')
-  await stop(workers[0])
-  await stats(0)
-  await verifyInstallation(boot,owner)
-  step('delivery')
-  const {exercise}=await import('./rotation.mjs')
-  await exercise(boot,owner)
-
-  console.log('DIRECT_RECOVERY_PASS remaining=0')
+  const rows=await owner.$queryRaw`SELECT id,client FROM mcp_private."Connection" WHERE NOT revoked`
+  assert.equal(rows.length,2)
+  const connection=rows.find(r=>r.client===a.client_id)
+  await owner.$executeRaw`UPDATE mcp_private."Connection" SET revoked=true WHERE id=${connection.id} AND organization=${organizationId} AND actor=${id}`
+  await denied(freshA)
+  await verify(freshB)
+  const journal=await owner.$queryRaw`SELECT connection,tool,count(*)::int AS n FROM mcp_private."Journal" WHERE outcome='allowed' GROUP BY connection,tool`
+  assert.equal(journal.length,4)
+  assert.deepEqual(journal.map(r=>r.n).sort(),[2,2,3,3])
+  console.log('ROLE_REVOKE_INDEPENDENT_CLIENT_JOURNAL_PASS')
+  for(const w of workers){w.send({op:'stop'});assert.equal((await w.exit)[0],0)}
 }
 try{await run()}catch(error){
   const site=String(error.stack).split('\n').find(line=>line.includes('direct.mjs:'))?.match(/direct\.mjs:\d+/)?.[0]

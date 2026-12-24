@@ -17,12 +17,12 @@ export function seal(body,key) {
   const data=JSON.stringify(body)
   return JSON.stringify([data,sign(null,Buffer.from(data),key).toString('base64url')])
 }
-export function read(packet,key,schema) {
+export function read(packet,key,schema,lifetime=3000) {
   if(typeof packet!=='string'||packet.length>4096) deny()
   const [data,signature]=z.tuple([z.string(),z.string()]).parse(JSON.parse(packet))
   if(!verify(null,Buffer.from(data),key,Buffer.from(signature,'base64url'))) deny()
   const value=schema.parse(JSON.parse(data))
-  if(Math.abs(Date.now()-value.time)>3000) deny()
+  if(value.time>Date.now()+3000||Date.now()-value.time>lifetime) deny()
   return value
 }
 export function distinctKeys(signing,peer){
@@ -43,9 +43,31 @@ export function decisionClient(config,transport,privateKey,authorityKey,witness)
       return {id:pin.id,organizationId:pin.organizationId,sessionVersion:result.version}
     } catch {deny()} finally {clearTimeout(timer)}
   }
+  const pending=new WeakMap()
   return Object.freeze({
+    async consumeApproval(tx,principal,client){
+      const approval=pending.get(principal)
+      if(!approval||approval.client!==client||Date.now()-approval.time>90000)deny()
+      const key=digest([scope,client,approval.binding])
+      const count=await tx.$executeRaw`INSERT INTO mcp_private."Artifact" (model,key,value,expires)
+        VALUES ('NativeOnceV1',${key},'spent',statement_timestamp()+interval '1 hour')
+        ON CONFLICT DO NOTHING`
+      if(count!==1)deny()
+      pending.delete(principal)
+    },
     syntheticOnly:true,issuer,consent,pin:Object.freeze(pin),
-    login:(ticket,uid,client,post)=>check(post?'approve':'view',client,ticket,digest(uid)),
+    async login(ticket,uid,client,post){
+      const phase=post?'approve':'view',binding=digest(uid)
+      if(!config.pilot)return check(phase,client,ticket,binding)
+      if(typeof ticket!=='string'||!/^[-_a-zA-Z0-9]{64,1800}$/.test(ticket))deny()
+      const approval=read(Buffer.from(ticket,'base64url').toString('utf8'),authorityKey,request,90000)
+      if(approval.scope!==scope||approval.client!==client||approval.binding!==binding||
+        approval.phase!==phase||approval.version===null)deny()
+      const principal=await check(phase,client,digest(ticket),binding,approval.version)
+      if(principal.sessionVersion!==approval.version)deny()
+      if(post)pending.set(principal,approval)
+      return principal
+    },
     async grant(row,client) {
       if(!row||row.revoked!==false||row.organization!==pin.organizationId||row.actor!==pin.id||
          row.client!==client||!row.id) deny()

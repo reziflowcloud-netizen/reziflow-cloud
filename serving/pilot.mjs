@@ -14,8 +14,7 @@ const role=z.strictObject({id,name:z.string().min(1).max(63)})
 const ref=z.string().regex(/^[A-Za-z0-9._:-]{8,160}$/)
 const target=z.strictObject({system:id,database:z.string().min(1),databaseOid:id,
   runtime:role,publisher:role,manager:role,grantor:role})
-export const period=600000
-const stamps={epoch:z.number().int().nonnegative().optional(),issued:z.number().int(),expires:z.number().int(),mode:z.literal(test?'isolated-test':'approved-release')}
+const stamps={issued:z.number().int().positive(),mode:z.literal(test?'isolated-test':'approved-release')}
 const versions=z.strictObject({privateUrl:ref,encryption:ref,signing:ref,authority:ref,cookies:ref,jwks:ref})
 const release=z.strictObject({...stamps,project:ref,deployment:ref,source:z.string().regex(/^[a-f0-9]{40}$/),
   build:hash,scope:hash,policy:z.literal('TestRezidents.private.v1'),tenant:z.literal('synthetic-only'),
@@ -27,7 +26,7 @@ const custody=z.strictObject({...stamps,releaseDigest:hash,versions,bindings:has
   controlPlaneOnly:z.literal(true),noAdminRetrieval:z.literal(true),personalAdmin:z.literal(true)})
 const fresh=p=>{
   const now=Date.now()
-  if(p.issued>now||p.expires<=now||p.expires-p.issued>900000)deny()
+  if(p.issued>now)deny()
 }
 function check(packet,key,schema){
   if(typeof packet?.body!=='string'||packet.body.length>16384||
@@ -58,7 +57,7 @@ export function deliveryIdentity(){
   if(!roots||!ref.safeParse(project).success||!ref.safeParse(deployment).success||
     (test?(process.env.VERCEL||project!=='isolated-project'||deployment!=='isolated-mcp'):process.env.VERCEL!=='1'))deny()
   environment()
-  return {project,deployment,epoch:Math.floor(Date.now()/period),checkServerClock:!test}
+  return {project,deployment}
 }
 export function approve(input){
   if(!roots||input.policy!=='TestRezidents.private.v1'||input.config.pilot!=='TestRezidents')deny()
@@ -68,10 +67,9 @@ export function approve(input){
   if(keys.some(k=>k.asymmetricKeyType!=='ed25519')||new Set(keys.map(k=>k.export({format:'der',type:'spki'}).toString('hex'))).size!==4)deny()
   const a=check(proof.release,keys[0],release)
   const b=check(proof.custody,keys[1],custody)
-  if(!test||process.env.MCP_SERVING_CONFIG!==undefined||a.epoch!==undefined||b.epoch!==undefined){
-    const {epoch,project,deployment}=deliveryIdentity()
-    if((process.env.VERCEL_GIT_COMMIT_SHA&&a.source!==process.env.VERCEL_GIT_COMMIT_SHA)||a.epoch!==epoch||b.epoch!==epoch||a.project!==project||a.deployment!==deployment||
-      a.expires>(epoch+1)*period||b.expires>(epoch+1)*period)deny()
+  if(!test||process.env.MCP_SERVING_CONFIG!==undefined){
+    const {project,deployment}=deliveryIdentity()
+    if((process.env.VERCEL_GIT_COMMIT_SHA&&a.source!==process.env.VERCEL_GIT_COMMIT_SHA)||a.project!==project||a.deployment!==deployment)deny()
   }
   const t=a.target
   if(new Set([t.manager.id,t.grantor.id,t.runtime.id,t.publisher.id]).size!==4||

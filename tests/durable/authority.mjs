@@ -6,6 +6,7 @@ import handle from '../../serving/out/crm/index.mjs'
 let mode='ok',last
 process.on('message',message=>{
   if(message.op==='stop')return process.exit(0)
+  if(message.op==='advance'){const now=Date.now;Date.now=()=>now()+31*60000;process.send('ready');return}
   if(message.mode){mode=message.mode;process.send('ready');return}
   const {input,endpoint,url,secret}=message
   process.env.AUTHORITY_DATABASE_URL=url

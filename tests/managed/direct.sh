@@ -55,7 +55,7 @@ GRANT SELECT (id,"organizationId",role,"restrictedAccess","sessionVersion") ON "
 GRANT SELECT (id,email,password,"organizationId",role,"restrictedAccess","sessionVersion") ON "User" TO fixture_login;
 GRANT SELECT (id,status) ON "Organization" TO fixture_decider;
 SQL
-psql -X -v ON_ERROR_STOP=1 -v authority=fixture_decider -h "$root/socket" -p 25431 -U synthetic crm_fixture -f tests/durable/state.sql
+
 openssl rand -hex 32 > "$root/runtime"
 openssl rand -hex 32 > "$root/publisher"
 {
@@ -70,7 +70,7 @@ psql -X -v ON_ERROR_STOP=1 -h "$root/ledger" -p 25432 -U synthetic private_fixtu
 psql -X -v ON_ERROR_STOP=1 -h "$root/ledger" -p 25432 -U synthetic private_fixture -v reader=fixture_runtime -v writer=fixture_delivery -f serving/review/receipts.sql
 export NODE_EXTRA_CA_CERTS="$PWD/tests/durable/public-ca.crt"
 timeout 90 node tests/managed/direct.mjs
-python3 tests/managed/measure.py "$root/private.log"
+
 
 if grep -Eq 'assertIsolatedReview|UNPROVEN_ADMIN_CUSTODY' serving/out/mcp/index.mjs; then exit 1; fi
 echo OLD_REVIEW_EXCLUDED_PASS

@@ -31,7 +31,7 @@ export async function prepare(boot,owner){
 export async function provision(input,change={},override={}){
   const {config,attestation,policy,versions,privateUrl,encryption,signing,authority,cookies,jwks}=input
   const dir=input.revision===2?'replacement':'mcp'
-  const stamps={issued:Date.now(),expires:Date.now()+120000,mode:'isolated-test'}
+  const stamps={issued:Date.now(),mode:'isolated-test'}
   const release=receipt('release',{...stamps,project:'isolated-project',deployment:'isolated-'+dir,
     source:process.env.REVIEWED_HEAD,build:artifact('serving/out/'+dir),scope:scopeOf(config),policy,
     tenant:'synthetic-only',clientOrder:['ChatGPT','Claude'],minimumCell:5,approvedRelease:config.release,
