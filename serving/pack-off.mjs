@@ -52,7 +52,12 @@ for(const file of files){
   assert(!/(^|\/)(\.env[^/]*|\.git|\.npmrc|@prisma\/client|crm\.mjs|[^/]*\.key)$/.test(file))
   assert(!file.includes('/node_modules/@prisma/client/'))
   const data=readFileSync(path)
-  assert(!data.includes('-----BEGIN PRIVATE KEY-----'))
+  // PEM parsers contain header string constants. Fail on key material, including escaped JSON lines.
+  if(data.includes('-----BEGIN ')){
+    const pem=data.toString('utf8').replace(/\\+r|\\+n/g,'\n')
+    assert(!/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\s*[A-Za-z0-9+/=]{16,}/.test(pem),'private key payload: '+file)
+    if(pem.includes('PRIVATE KEY-----')) console.log('PEM marker only:',file)
+  }
   digest.update(JSON.stringify([file,data.length])).update(data)
   bytes+=data.length
 }
