@@ -1,9 +1,10 @@
 import type {PrismaClient,Prisma} from '@prisma/client'
 import {headers} from 'next/headers'
 import {hostedProfileConfig} from './hostedProfile.mjs'
-import {assertHostedProfileSession,hostedPilotActor} from './hostedProfileAttestation'
+import {assertHostedProfileSession} from './hostedProfileAttestation'
+import {namedCrmPilotActor,assertNamedCrmPilotAdmin,assertNamedCrmReadResult} from './crmPilotProfiles'
 import {hostedProfileEdgeConfig,verifyHostedProfileNodeProof,hostedProfileRequestAllowed} from './hostedProfileIngress'
-export {hostedPilotActor}
+export const hostedPilotActor=namedCrmPilotActor
 
 // A fresh internal middleware proof is required even if a framework route is
 // invoked directly. The public forwarded headers are never sufficient here.
@@ -25,6 +26,9 @@ export async function hostedProfileAuthRead<T>(db:PrismaClient,read:(client:Pris
     await tx.$executeRawUnsafe("SET LOCAL statement_timeout='3000ms'")
     await tx.$executeRawUnsafe("SET LOCAL lock_timeout='500ms'")
     await assertHostedProfileSession(tx,'auth',config)
-    return read(tx)
+    await assertNamedCrmPilotAdmin(tx,config)
+    const value=await read(tx)
+    assertNamedCrmReadResult(value,config)
+    return value
   },{timeout:5000,maxWait:500})
 }

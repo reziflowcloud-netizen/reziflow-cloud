@@ -4,21 +4,25 @@ import {createHash,createHmac,randomBytes} from 'node:crypto'
 import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync,realpathSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
+import {compileVercelBuildBinding} from '../scripts/security/mcp-hosted-build-binding.mjs'
 import {hostedProfileEdgeConfig,hostedProfileRequestAllowed,verifyHostedProfileIngress,hostedProfileRequestHeaders,verifyHostedProfileNodeProof,canonicalHostedPath,parseHostedIngress} from '../src/lib/mcp/hostedProfileIngress.ts'
 import {loginReturnAfterAuthentication} from '../src/lib/hostedProfileLoginReturn.ts'
 import {SyntheticInstanceGate} from './fixtures/hosted-profile-transport.mjs'
 function fixture(testTransport=true){
   const ingress={kind:'vercel',projectId:'prj_synthetic8027132641',environment:'preview',deploymentId:'dpl_synthetic8027132641'},origin=testTransport?'https://127.0.0.1:3244':'https://pilot.example.invalid'
   const profile={version:2,issuer:origin+'/api/legalhub',projectId:ingress.projectId,deploymentId:ingress.deploymentId,environment:ingress.environment,ingress}
-  const raw=JSON.stringify(profile),env={MCP_HOSTED_PROFILE_MODE:'dedicated-readonly-v1',MCP_HOSTED_PROFILE:raw,MCP_HOSTED_PROFILE_SHA256:createHash('sha256').update(raw).digest('hex'),MCP_HOSTED_INGRESS_KEY:randomBytes(48).toString('base64url'),MCP_DATA_MODE:testTransport?'synthetic':'production',...(testTransport?{MCP_HOSTED_TEST_ROOT:'synthetic-unit-no-file-read',MCP_HOSTED_TEST_TRANSPORT_SECRET:randomBytes(48).toString('base64url')}:{VERCEL:'1',VERCEL_PROJECT_ID:ingress.projectId,VERCEL_DEPLOYMENT_ID:ingress.deploymentId,VERCEL_ENV:'preview'})}
-  return {env,profile,origin}
+  const raw=JSON.stringify(profile),env={MCP_HOSTED_PROFILE_MODE:'dedicated-readonly-v1',MCP_HOSTED_PROFILE:raw,MCP_HOSTED_PROFILE_SHA256:createHash('sha256').update(raw).digest('hex'),MCP_HOSTED_INGRESS_KEY:randomBytes(48).toString('base64url'),MCP_DATA_MODE:testTransport?'synthetic':'production',...(testTransport?{MCP_HOSTED_TEST_ROOT:'synthetic-unit-no-file-read',MCP_HOSTED_TEST_TRANSPORT_SECRET:randomBytes(48).toString('base64url')}:{VERCEL:'1',VERCEL_PROJECT_ID:ingress.projectId,VERCEL_DEPLOYMENT_ID:ingress.deploymentId,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_SHA:'a'.repeat(40)})}
+  const artifact=testTransport?null:compileVercelBuildBinding({approvedProjectId:profile.projectId,environment:'preview',sourceCommit:env.VERCEL_GIT_COMMIT_SHA,policySha256:env.MCP_HOSTED_PROFILE_SHA256},env)
+  const built=artifact?{json:artifact.json,sha256:artifact.sha256}:null
+  return {env,profile,origin,built}
 }
 test('hosted ingress is default OFF and manifest/platform identities are exact',async()=>{
   assert.equal(await hostedProfileEdgeConfig({}),null)
-  const {env}=fixture(false),config=await hostedProfileEdgeConfig(env)
+  const {env,built}=fixture(false);await assert.rejects(hostedProfileEdgeConfig(env),/INGRESS_REFUSED/);const config=await hostedProfileEdgeConfig(env,built)
+  await assert.rejects(hostedProfileEdgeConfig(env,{...built,sha256:'0'.repeat(64)}),/INGRESS_REFUSED/)
   assert.equal(config.testTransport,false)
   assert.equal(await verifyHostedProfileIngress(config,env,'GET','/login',config.host,config.host,'https'),true)
-  for(const change of [{VERCEL:undefined},{VERCEL_PROJECT_ID:'prj_another8027132641'},{VERCEL_DEPLOYMENT_ID:'dpl_another8027132641'},{VERCEL_ENV:'production'},{MCP_HOSTED_PROFILE_SHA256:'0'.repeat(64)},{MCP_ISOLATED_PILOT_MODE:'loopback-synthetic-v1'},{MCP_HOSTED_INGRESS_KEY:''}])await assert.rejects(hostedProfileEdgeConfig({...env,...change}),/INGRESS_REFUSED/)
+  for(const change of [{VERCEL:undefined},{VERCEL_PROJECT_ID:'prj_another8027132641'},{VERCEL_DEPLOYMENT_ID:'dpl_another8027132641'},{VERCEL_ENV:'production'},{MCP_HOSTED_PROFILE_SHA256:'0'.repeat(64)},{MCP_ISOLATED_PILOT_MODE:'loopback-synthetic-v1'},{MCP_HOSTED_INGRESS_KEY:''}])await assert.rejects(hostedProfileEdgeConfig({...env,...change},built),/INGRESS_REFUSED/)
   for(const host of ['evil.invalid',config.host+',evil.invalid'])assert.equal(await verifyHostedProfileIngress(config,env,'GET','/login',host,config.host,'https'),false)
   assert.equal(await verifyHostedProfileIngress(config,env,'GET','/login',config.host,config.host+',evil.invalid','https'),false)
   assert.equal(await verifyHostedProfileIngress(config,env,'GET','/login',config.host,config.host,'https,http'),false)
@@ -47,7 +51,7 @@ test('new hosted canonical paths and listener scope refuse alternative targets a
   for(const path of ['/dashboard','/api/clients','/api/auth/register','/api/internal/notifications','/_next/image','/api/webhooks/meta/lead-ads'])assert.equal(hostedProfileRequestAllowed(path),false)
 })
 test('hard test admission gate spans revisions/helper restarts and refuses excess before spawning',()=>{
-  const root=mkdtempSync(join(tmpdir(),'lh-hosted-gate-unit-'))
+  const root=realpathSync(mkdtempSync(join(tmpdir(),'lh-hosted-gate-unit-')))
   assert.equal(realpathSync(root),resolve(root))
   writeFileSync(join(root,'HOSTED_PROFILE_SYNTHETIC_8027132641'),'hosted-profile-synthetic-only-v1')
   const scope=createHash('sha256').update(randomBytes(32)).digest('hex')

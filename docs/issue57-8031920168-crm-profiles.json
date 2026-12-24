@@ -1,0 +1,296 @@
+{
+  "coordinatorComments": [
+    "8031799142",
+    "8031920168"
+  ],
+  "scope": "OFFLINE_SYNTHETIC_CRM_PROFILES_ONLY",
+  "status": "PASS",
+  "baselinePr": 80,
+  "baselineHead": "13055d66970158fc9208be46f9e8ee1e2e192e51",
+  "sourceSha256": {
+    "src/lib/mcp/crmPilotProfiles.ts": "50ffb0381f22de1799f5887a006cba614e58698c89af514fb4dd0c09bc3459b3",
+    "src/lib/mcp/hostedProfileClients.ts": "96df7c9463298e8333c7b61fb0a632bdc8a78b5eb8e17b4aa39cba8f6fc26e63",
+    "src/lib/mcp/hostedProfileAuth.ts": "1ea54b6e531c3a206721bcb1627669c91e6a2ff28c98118034ea7f74085ad899",
+    "scripts/security/mcp-crm-pilot-setup.sql": "0a0aa465d35053d594c2e2c7ca9ef44f8fae3a4f44105d360d02ff63bd43168d",
+    "scripts/security/mcp-crm-pilot-auth-setup.sql": "59db63ba8d8bdf57745219b5ee1b3f994f0f02632ee0ff6a6c6c487c23e3980b",
+    "scripts/security/mcp-crm-pilot-rollback.sql": "54e111a1b58d285826637f73540761e21298ea892e1553667f7ffd6c58ba5ae9",
+    "scripts/security/mcp-crm-pilot-auth-rollback.sql": "cc460589d5574d097c5ae882d53eab78741f4a90aae737769ecdd264badb2d55",
+    "scripts/run-crm-profile-fixture.py": "6f599429393b25dba5dc85bdc72f146f92a89845ffd0fd3b724a53592108ccbf",
+    "tests/crm-profile-integration.mjs": "7114f9946b4621eb9b976c386e82c3b24ab10b5aa8c2f9adf249b78da0b90d26",
+    "tests/run-crm-profile-integration.mjs": "f8777885afed39810e614da4cd87feaa33fd7da0df2b87fa6bb0c60a1124a6c8",
+    "tests/mcp-crm-pilot-profiles.mjs": "27aa8a528c39228234de61a140bed9d11d1a95e45c7c0a2dde7a6fe2c7138d74"
+  },
+  "unitTests": {
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0
+  },
+  "typeCheck": "whole-worktree tsc --noEmit PASS before source freeze; parent combinedbuild authoritative",
+  "actualSynthetic": {
+    "attempt": "A8",
+    "elapsedSeconds": 51.968,
+    "profileChecks": 14,
+    "schemaMigrations": 55,
+    "authColumns": 16,
+    "readerColumns": 31,
+    "authReaderSamePhysicalCrm": true,
+    "privatePhysicallyDistinct": true,
+    "oneRawAuthClient": true,
+    "oneRawReaderClient": true,
+    "registryReused": true,
+    "existingAnalyticsCatalogAndStaleSessionChecked": true,
+    "releaseOperations": 0,
+    "preexistingMetadataGrantsPreservedByRefusal": true,
+    "lateSetupAndRollbackFailureAtomic": true,
+    "authOnlyPreservesReader": true,
+    "wholePublicRowDataUnchangedAcrossRoleRollback": true,
+    "roleFlagsNoLoginKnownOnlyFromSyntheticOwnerMetadata": true,
+    "connectionRejectionNotInterpretedAsLiveNoLogin": true,
+    "namedPrincipalAndCurrentCapabilityChecked": true,
+    "demoAndForeignMcpDenied": true,
+    "ordinaryAuthSourceChanged": false,
+    "tlsPositive": true,
+    "libpqWrongCaAndHostnameRefused": true,
+    "rawSecretOutput": false,
+    "ownedPrismaProcessStopped": true,
+    "clusterStopped": true,
+    "receiptSha256": "6e44a696297694b42e703ffd504b8883bed9078f9e78a61df17a3760f5645045",
+    "checkpointLogSha256": "2e1cca2e451267719a3759cdb3e0c2802df7ac0bb5fee710889790876ada3df7",
+    "supervisorReceipt": {
+      "status": "PASS",
+      "workStatus": "PASS",
+      "phase": "actual-crm-profiles",
+      "steps": [
+        {
+          "name": "fresh-ca",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "fresh-untrusted-ca",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "fresh-server-key",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "sign-loopback",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "initdb",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "pg-start",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "strict-tls-ready",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "untrusted-ca",
+          "exit": 2,
+          "expectedRefusal": true
+        },
+        {
+          "name": "wrong-hostname",
+          "exit": 2,
+          "expectedRefusal": true
+        },
+        {
+          "name": "create-db",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "schema55-migrate",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "actual-crm-profiles",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false,
+          "ownedProcessJobStopped": true
+        },
+        {
+          "name": "pg-stop-signal",
+          "exit": 0,
+          "timedOut": false,
+          "outputReaderComplete": true,
+          "outputOverflow": false
+        },
+        {
+          "name": "pg-terminal-stop",
+          "exit": 3,
+          "expectedStatusNoServer": true,
+          "pidAbsent": true,
+          "cleanShutdownLogged": true
+        }
+      ],
+      "freshSyntheticOnly": true,
+      "expectedSchemaMigrationCount": 55,
+      "clusterStopped": true,
+      "ownedPrismaProcessStopped": true,
+      "privateRoot": true,
+      "externalCalls": 0,
+      "storageDeliveries": 0,
+      "runnerCalls": 0,
+      "productionAccess": false,
+      "publicIngressTested": false,
+      "localStrictTlsPostgres": true,
+      "crmProfileSetupRollback": true,
+      "globalE1Tested": false,
+      "elapsedSeconds": 51.968
+    }
+  },
+  "retainedAttempts": [
+    {
+      "attempt": "A1",
+      "originalStatus": "REFUSED",
+      "workStatus": "REFUSED",
+      "elapsedSeconds": 66.297,
+      "originalClusterStopped": true,
+      "ownedPrismaProcessStopped": true,
+      "receiptSha256": "2e563ea21952d4c58a703e6775a8ade95f5290053fb4f59d07f42b1ac01fbda7"
+    },
+    {
+      "attempt": "A2",
+      "originalStatus": "REFUSED",
+      "workStatus": "REFUSED",
+      "elapsedSeconds": 59.125,
+      "originalClusterStopped": true,
+      "ownedPrismaProcessStopped": true,
+      "receiptSha256": "8482e65f8e341351a26e633e2dc16f9112d10fa5e8babe350bdb3622ec753275"
+    },
+    {
+      "attempt": "A3",
+      "originalStatus": "REFUSED",
+      "workStatus": "REFUSED",
+      "elapsedSeconds": 58.688,
+      "originalClusterStopped": true,
+      "ownedPrismaProcessStopped": true,
+      "receiptSha256": "94e0b7146104e9307e368996bff88e66b0f7142bfefd28d0c7d9db155a647d3c"
+    },
+    {
+      "attempt": "A4",
+      "originalStatus": "REFUSED",
+      "workStatus": "PASS",
+      "elapsedSeconds": 67.547,
+      "originalClusterStopped": false,
+      "ownedPrismaProcessStopped": true,
+      "receiptSha256": "8577e8e3f74a5d5a34c5f8ab41b7798f6262d9ad8fbfe06f2b3b523b71100ae1",
+      "separateReconciliation": {
+        "scope": "separate-synthetic-shutdown-reconciliation-only",
+        "originalStatus": "REFUSED",
+        "originalStopControllerExit": 1,
+        "pidAbsent": true,
+        "boundPgStatusExit": 3,
+        "cleanShutdownLogged": true,
+        "clusterStopped": true,
+        "ownedPrismaProcessStopped": true,
+        "sqlQueries": 0,
+        "fixtureReplayed": false
+      }
+    },
+    {
+      "attempt": "A5",
+      "originalStatus": "REFUSED",
+      "workStatus": "PASS",
+      "elapsedSeconds": 70.735,
+      "originalClusterStopped": false,
+      "ownedPrismaProcessStopped": true,
+      "receiptSha256": "f7caf85ff3c2aaaeb079a42bc35b6b4be5ed47c532570cc7c255f2f2edc32c2a",
+      "separateReconciliation": {
+        "scope": "separate-synthetic-shutdown-reconciliation-only",
+        "originalStatus": "REFUSED",
+        "originalStopControllerTimedOut": true,
+        "pidAbsent": true,
+        "boundPgStatusExit": 3,
+        "cleanShutdownLogged": true,
+        "clusterStopped": true,
+        "ownedPrismaProcessStopped": true,
+        "sqlQueries": 0,
+        "fixtureReplayed": false
+      }
+    },
+    {
+      "attempt": "A6",
+      "originalStatus": "REFUSED",
+      "workStatus": "PASS",
+      "elapsedSeconds": 33.656,
+      "originalClusterStopped": false,
+      "ownedPrismaProcessStopped": true,
+      "receiptSha256": "fb908aa040ac7ae399fc83c9a747b1925abd238ffd9a27a2f948721583706e2c",
+      "separateReconciliation": {
+        "originalStatus": "REFUSED",
+        "reason": "shutdown-checkpoint-exceeded-15-second-terminal-budget",
+        "clusterStopped": true,
+        "pidAbsent": true,
+        "boundStatusExit": 3,
+        "cleanShutdownLogged": true,
+        "sqlQueries": 0,
+        "fixtureReplayed": false
+      }
+    },
+    {
+      "attempt": "A7",
+      "originalStatus": "PASS",
+      "workStatus": "PASS",
+      "elapsedSeconds": 43.812,
+      "originalClusterStopped": true,
+      "ownedPrismaProcessStopped": true,
+      "receiptSha256": "48ee015b7c4e4916ceb201320f7da9bbb50515e537c691c0e0b5c5343947a170"
+    }
+  ],
+  "boundaries": {
+    "liveConnections": 0,
+    "actualProfilesOpened": 0,
+    "productionChanges": 0,
+    "vendorCalls": 0,
+    "stripeCalls": 0,
+    "storageDeliveries": 0,
+    "newPaidServices": 0,
+    "mainDatasourceChanged": false,
+    "ordinaryDemoLoginSourceChanged": false,
+    "existing79TwoOrgSyntheticTransportPreserved": true,
+    "fullAcceptedMcpAcceptanceRepeated": false
+  },
+  "remainingLiveFacts": [
+    "complete authorized dedicated CRM profiles and exact named principal from approved custody",
+    "actual current LOGIN state is UNKNOWN without authorized current evidence",
+    "serving physical hash differs from legacy technical-window hash; never copy/convert it blindly",
+    "actual strict routes, effective rights, private publisher serving state and all-revision capacity require separately scoped proof",
+    "no endpoint/vendor success is inferred"
+  ],
+  "ci": "parent exact-head CI pending publication; this is a local synthetic receipt"
+}

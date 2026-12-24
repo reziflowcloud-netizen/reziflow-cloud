@@ -4,10 +4,26 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-test('offline preparation preserves all accepted79 application Git blobs and introduces no app path', () => {
+test('reviewed803192 deltas are explicit and all other accepted79 application blobs remain unchanged', () => {
   const pin = JSON.parse(readFileSync('tests/fixtures/mcp-eligibility-source-blobs.json', 'utf8'));
   assert.equal(pin.baseline, 'e04c8150fe119f28cfe9cf2af47597fd80207311');
-  const expected = pin.files;
+  const delta = JSON.parse(readFileSync('tests/fixtures/mcp-803192-application-deltas.json', 'utf8'));
+  assert.equal(delta.dependencyHead, '13055d66970158fc9208be46f9e8ee1e2e192e51');
+  assert.equal(delta.preservedApplicationBaseline, pin.baseline);
+  assert.equal(Object.keys(pin.files).length, delta.originalCount);
+  const expected = { ...pin.files };
+  for (const [path, entry] of Object.entries(delta.changes)) {
+    assert.equal(entry.before, expected[path], path);
+    assert.match(entry.after, /^[a-f0-9]{40}$/);
+    assert.ok(entry.reason.length > 30);
+    expected[path] = entry.after;
+  }
+  for (const [path, entry] of Object.entries(delta.additions)) {
+    assert.equal(expected[path], undefined, path);
+    assert.match(entry.after, /^[a-f0-9]{40}$/);
+    assert.ok(entry.reason.length > 30);
+    expected[path] = entry.after;
+  }
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -26,5 +42,5 @@ test('offline preparation preserves all accepted79 application Git blobs and int
   }).trim().split(/\r?\n/);
   assert.equal(blobs.length, actual.length);
   for (let i = 0; i < actual.length; i++) assert.equal(blobs[i], expected[actual[i]], actual[i]);
-  assert.equal(actual.length, 446);
+  assert.equal(actual.length, delta.expectedCount);
 });
