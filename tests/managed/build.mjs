@@ -1,3 +1,4 @@
+import {trusted} from '../../serving/protocol.mjs'
 import {launcherNames} from '../../serving/platform.mjs'
 import {generateKeyPairSync} from 'node:crypto'
 import {writeFileSync,readFileSync,renameSync} from 'node:fs'
@@ -28,6 +29,11 @@ execFileSync(process.execPath,['serving/build.mjs','--isolated-review'],{stdio:'
   const old=process.env
   try {
     process.env={VERCEL:'1',LD_PRELOAD:'/opt/rust/connect_guard.so',SHLVL:'0',OPENSSL_CONF:'/tmp/fake'}
+    const headers={host:'app.example','x-forwarded-host':'app.example','x-forwarded-proto':'https'}
+    const valid='for=192.0.2.1;host=app.example;proto=https'
+    const check=forwarded=>trusted({headers:{...headers,forwarded},socket:{}},'https://app.example')
+    assert.ok(check(valid))
+    for(const bad of [valid+', '+valid,valid+';host=app.example',valid.replace('https','http'),valid.replace('app.example','other.example')])assert.equal(check(bad),false)
     assert.deepEqual(launcherNames(),['LD_PRELOAD','SHLVL'])
     process.env.LD_PRELOAD='/tmp/fake'
     assert.deepEqual(launcherNames(),['SHLVL'])

@@ -110,8 +110,17 @@ export function scopeOf(c){
 
 export function trusted(req,origin){
   const h=req.headers
-  return h.host===new URL(origin).host && !h.forwarded &&
-    (!h['x-forwarded-host']||h['x-forwarded-host']===h.host)&&
-    (req.socket.encrypted===true&&!h['x-forwarded-proto']||
-      process.env.VERCEL==='1'&&h['x-forwarded-proto']==='https'&&h['x-forwarded-host']===h.host)
+  if(h.host!==new URL(origin).host||h['x-forwarded-host']&&h['x-forwarded-host']!==h.host)return false
+  if(process.env.VERCEL!=='1')return !h.forwarded&&req.socket.encrypted===true&&!h['x-forwarded-proto']
+  if(h['x-forwarded-proto']!=='https'||h['x-forwarded-host']!==h.host)return false
+  // Vercel also supplies RFC 7239 metadata. Never use it to derive the canonical origin.
+  if(h.forwarded===undefined)return true
+  if(typeof h.forwarded!=='string'||h.forwarded.length>1024||h.forwarded.includes(','))return false
+  const fields=new Map()
+  for(const entry of h.forwarded.split(';')){
+    const match=/^([a-z]+)=([^\s;,]+)$/.exec(entry)
+    if(!match||fields.has(match[1])||!['for','host','proto','sig','exp'].includes(match[1]))return false
+    fields.set(match[1],match[2])
+  }
+  return fields.has('for')&&fields.get('host')===h.host&&fields.get('proto')==='https'
 }
