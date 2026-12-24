@@ -132,6 +132,10 @@ async function run(){
   assert.notEqual(workers[0].pid,workers[1].pid)
   const hits=new Set()
   await listen(createServer(cert('gateway'),(req,res)=>{
+    // Cookies ignore ports. Keep CRM sessions outside both MCP workers.
+    if(/(__Host-crm|auth-token|legalhub-mcp-session)=/.test(req.headers.cookie||'')){
+      res.writeHead(403);res.end();return
+    }
     const index=active
     const upstream=forward({hostname:'127.0.0.1',port:3451+index,method:req.method,path:req.url,headers:req.headers,ca,...cert('proxy'),agent:false},r=>{
       if(r.headers['x-synthetic-next']!==workers[index].pid){res.writeHead(502);res.end();r.resume();return}
@@ -148,6 +152,9 @@ async function run(){
     const r=await c.post(crmOrigin+'/login',{headers:{origin:crmOrigin},data:{email:person.email,password:person.password}})
     assert.equal(r.status(),200)
     const csrf=await r.text()
+    const blocked=await c.get(issuer+'/oauth/authorize',{maxRedirects:0})
+    assert.equal(blocked.status(),403)
+    assert.equal(blocked.headers()['x-synthetic-next'],undefined)
     return (uid,allow=false)=>c.post(crmOrigin+'/consent',{headers:{origin:crmOrigin},data:{client,uid,csrf,allow}})
   }
   const decision=await login(actors[0]),foreign=await login(actors[1])

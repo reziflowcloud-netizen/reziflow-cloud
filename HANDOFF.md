@@ -1,5 +1,9 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8041852969 - split loopback candidate #86, default OFF
+
+Based on #85. Run tests/split/run.sh in the disposable Linux CI environment. CRM owns session and access decisions over authenticated HTTPS. Two isolated Next workers read sealed releases with one private session each. No live rollout. Durable cross-revision consent/replay handling, managed role checks, key custody and fleet-wide capacity remain prerequisites.
+
 ## Issue57 /8038509428 - Next HTTP synthetic CRM metrics, default OFF
 
 Dependent on #84. Shared eligibility plus actual Next login/settings/OAuth and tenant-pinned Analytics release tests. The two-process local gate has synthetic-only limits. No live Vercel admission, independent custody, managed role approval or provider connection inferred. See PR CI and combined Issue evidence.

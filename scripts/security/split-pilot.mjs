@@ -78,7 +78,7 @@ export function splitHandler(raw,input){
     ingressGuard:req=>req.socket.encrypted===true&&req.socket.remoteAddress==='127.0.0.1'&&
       req.headers.host==='127.0.0.1:3443'&&!req.headers.forwarded&&
       !Object.keys(req.headers).some(k=>k.startsWith('x-forwarded-'))&&
-      !/(auth-token|legalhub-mcp-session)=/.test(req.headers.cookie||'')}).app
+      !/(__Host-crm|auth-token|legalhub-mcp-session)=/.test(req.headers.cookie||'')}).app
   const serve=(req,res)=>new Promise(resolve=>{
     res.once('finish',resolve);res.once('close',resolve)
     app(req,res)
