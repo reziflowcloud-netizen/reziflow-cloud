@@ -1,0 +1,52 @@
+name: Split CRM authority and private Next workers
+on:
+  pull_request:
+    branches: ['codex/next-metrics-8038509428']
+permissions:
+  contents: read
+jobs:
+  split:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      MCP_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - name: Build private-only Next fixture without CRM secrets
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d /tmp/lh-app-XXXXXX)
+          chmod 755 "$dir"
+          echo "SPLIT_DIR=$dir" >> "$GITHUB_ENV"
+          git archive HEAD | tar -x -C "$dir"
+          cd "$dir"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/prisma/build/index.js generate
+          node node_modules/prisma/build/index.js generate --schema tests/split/private.prisma
+          node node_modules/next/dist/bin/next build tests/split --webpack
+      - name: Private socket isolation, real HTTPS decisions, two Next instances
+        run: cd "$SPLIT_DIR" && bash tests/split/run.sh
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - run: node --test tests/mcp-eligibility-source.mjs tests/mcp-reduction-scope.mjs tests/mcp-hosted-profile-admission.mjs tests/mcp-hosted-profile-config.mjs
+      - run: npx tsc --noEmit

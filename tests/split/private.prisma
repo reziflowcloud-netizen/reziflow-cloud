@@ -1,0 +1,14 @@
+generator client {
+  provider = "prisma-client-js"
+  output = "./generated-private"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("PRIVATE_FIXTURE_URL")
+}
+model Journal {
+  id BigInt @id
+  connection String
+  tool String
+  outcome String
+}
