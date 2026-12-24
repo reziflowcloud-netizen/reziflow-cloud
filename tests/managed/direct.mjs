@@ -89,7 +89,9 @@ async function run(){
 
   await publisher.$disconnect()
   await owner.$executeRawUnsafe('ALTER ROLE fixture_publisher NOLOGIN')
-  const config={pilot:'TestRezidents',crmOrigin,callbacks:clients.map(c=>c.redirect_uris[0]),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
+  const {installIdentity}=await import('./identity.mjs')
+  const identity=await installIdentity(crm,root,actor)
+  const config={identity,pilot:'TestRezidents',crmOrigin,callbacks:clients.map(c=>c.redirect_uris[0]),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
   await owner.$executeRaw`INSERT INTO mcp_private."Organization" (organization,enabled,consent_actor,consent_version,consent_reference,consent_at) VALUES (${organizationId},true,${id},'aggregate-v1',${config.consent},now())`
   const [p]=await owner.$queryRaw`SELECT current_database() AS name,oid::text AS oid,(SELECT system_identifier::text FROM pg_control_system()) AS cluster,current_setting('max_connections')::int AS maximum,current_setting('superuser_reserved_connections')::int+COALESCE(current_setting('reserved_connections',true),'0')::int AS reserved FROM pg_database WHERE datname=current_database()`
   const attestation={privateRole:'fixture_runtime',profile:{publisher:{role:'fixture_publisher'},private:{role:'fixture_runtime',targetHash:physicalTargetHash(p.name,p.oid,p.cluster)},capacity:{privateRoleLimit:2,privateServerMaxConnections:p.maximum,privateReservedConnections:p.reserved,privateClusterHash:hostedClusterHash(p.cluster)}}}
@@ -118,7 +120,7 @@ async function run(){
     if(authority)await stopAuthority()
     authority=fork('tests/durable/authority.mjs',[],{env:{NODE_ENV:'production'},silent:true})
     authority.on('message',m=>{if(m==='decision')checks++})
-    await control({endpoint:cert('authority'),secret:process.env.JWT_SECRET,url:crmUrl('fixture_decider'),input:{
+    await control({endpoint:cert('authority'),secret:process.env.JWT_SECRET,url:crmUrl('legalhub_testrezidents_identity'),input:{
       config,signing:authorityKeys.privateKey.export({type:'pkcs8',format:'pem'}),
       peer:instanceKeys.publicKey.export({type:'spki',format:'pem'})}})
   }
@@ -129,11 +131,11 @@ async function run(){
     jwks:{keys:[jwk]},tls:{ca},endpoint:cert('gateway'),
     signing:instanceKeys.privateKey.export({type:'pkcs8',format:'pem'}),authority:authorityKeys.publicKey.export({type:'spki',format:'pem'})}
   const [authorityRole]=await crm.$queryRaw`SELECT oid::text AS id,rolname::text AS name
-    FROM pg_roles WHERE rolname='fixture_decider' AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls`
+    FROM pg_roles WHERE rolname='legalhub_testrezidents_identity' AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls`
   const [dbPin]=await crm.$queryRaw`SELECT current_database() AS name,oid::text AS oid,
     (SELECT system_identifier::text FROM pg_control_system()) AS cluster FROM pg_database WHERE datname=current_database()`
   boot.crmEvidence={role:authorityRole,dbPin,target:physicalTargetHash(dbPin.name,dbPin.oid,dbPin.cluster),
-    inputs:digest([config,crmUrl('fixture_decider'),process.env.JWT_SECRET,boot.authority])}
+    inputs:digest([config,crmUrl('legalhub_testrezidents_identity'),process.env.JWT_SECRET,boot.authority])}
   await crm.$disconnect()
   await prepare(boot,owner)
   step('independent-artifacts')
@@ -193,6 +195,20 @@ async function run(){
   }
   await decider.$disconnect()
   const http=await context()
+  const probe=async()=> (await decision(nonce(),clients[0].client_id)).status()
+  assert.equal(await probe(),303)
+  for(const [change,restore] of [
+    ['GRANT legalhub_testrezidents_identity TO fixture_manager WITH SET TRUE','GRANT legalhub_testrezidents_identity TO fixture_manager WITH SET FALSE'],
+    ['GRANT fixture_login TO legalhub_testrezidents_identity','REVOKE fixture_login FROM legalhub_testrezidents_identity'],
+    ['GRANT SELECT (email) ON "User" TO legalhub_testrezidents_identity','REVOKE SELECT (email) ON "User" FROM legalhub_testrezidents_identity'],
+    ['ALTER POLICY lh_identity_limit ON "User" USING (true)','ALTER POLICY lh_identity_limit ON "User" USING (id='+id+' AND "organizationId"=\''+organizationId+'\')']
+  ]){
+    await crm.$executeRawUnsafe(change)
+    assert.equal(await probe(),403)
+    await crm.$executeRawUnsafe(restore)
+    assert.equal(await probe(),303)
+  }
+  console.log('MANAGED_IDENTITY_DRIFT_AND_RECOVERY_PASS')
   const exchange=(form,client)=>http.post(issuer+'/oauth/token',{form:{...form,client_id:client,resource}})
   async function authorize({client_id:client,redirect_uris:[callback]}){
     const c=await context(),verifier=nonce(),state=nonce()

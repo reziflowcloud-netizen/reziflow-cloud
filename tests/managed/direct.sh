@@ -49,11 +49,13 @@ createdb -h "$root/socket" -p 25431 -U synthetic crm_fixture
 createdb -h "$root/ledger" -p 25432 -U synthetic private_fixture
 DATABASE_URL="postgresql://synthetic@localhost:25431/crm_fixture?host=$root/socket" node node_modules/prisma/build/index.js migrate deploy >"$root/migrations.log"
 psql -X -v ON_ERROR_STOP=1 -h "$root/socket" -p 25431 -U synthetic crm_fixture <<'SQL'
-CREATE ROLE fixture_decider LOGIN NOINHERIT CONNECTION LIMIT 2;
+CREATE ROLE fixture_manager LOGIN NOINHERIT CREATEROLE BYPASSRLS;
+ALTER TABLE "User" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Organization" ENABLE ROW LEVEL SECURITY;
 CREATE ROLE fixture_login LOGIN NOINHERIT CONNECTION LIMIT 1;
-GRANT SELECT (id,"organizationId",role,"restrictedAccess","sessionVersion") ON "User" TO fixture_decider;
+CREATE POLICY login_fixture ON "User" FOR SELECT TO fixture_login USING(true);
 GRANT SELECT (id,email,password,"organizationId",role,"restrictedAccess","sessionVersion") ON "User" TO fixture_login;
-GRANT SELECT (id,status) ON "Organization" TO fixture_decider;
+
 SQL
 
 openssl rand -hex 32 > "$root/runtime"

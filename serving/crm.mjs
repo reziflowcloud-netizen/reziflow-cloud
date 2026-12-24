@@ -1,3 +1,4 @@
+import {identityRole,assertIdentityEnvironment} from './identity.mjs'
 import {readFileSync} from 'node:fs'
 import {createHash,createPrivateKey,createPublicKey} from 'node:crypto'
 import {verifyToken} from '../src/lib/authToken.ts'
@@ -9,6 +10,7 @@ import {distinctKeys,scopeOf,trusted,request,read,seal,digest,nonce,deny} from '
 export function crmHandler(db,input){
   if(input?.config?.enabled!==true)return (_,res)=>{res.writeHead(404);res.end()}
   const c=structuredClone(input.config),scope=scopeOf(c)
+  if(c.pilot)assertIdentityEnvironment()
   const signing=createPrivateKey(input.signing),peer=createPublicKey(input.peer)
   distinctKeys(signing,peer)
   const {catalog}=createAnalyticsService(db,null)
@@ -20,14 +22,7 @@ export function crmHandler(db,input){
     return db.$transaction(async tx=>{
       await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY')
       await tx.$executeRawUnsafe("SET LOCAL statement_timeout='1000ms'")
-      const [role]=await tx.$queryRaw`SELECT r.oid::text AS id,r.rolname::text AS name,
-        current_database()::text AS dbname,d.oid::text AS dboid
-        FROM pg_catalog.pg_roles r,pg_catalog.pg_database d WHERE d.datname=current_database() AND r.rolname=current_user AND current_user=session_user
-        AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolinherit)
-        AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid)
-        AND NOT EXISTS(SELECT FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles a ON m.member=a.oid
-          WHERE m.roleid=r.oid AND (a.rolsuper OR a.rolbypassrls OR m.inherit_option OR m.set_option))`
-      if(!role)deny()
+      const role=await identityRole(tx,c)
       const match=await tx.user.findFirst({where:{id:principal.id,organizationId:principal.organizationId,
         restrictedAccess:false,role:'admin',sessionVersion:principal.sessionVersion,
         organization:{status:'active'}},select:{id:true}})
