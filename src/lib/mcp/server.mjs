@@ -26,7 +26,9 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   const label='SYNTHETIC ONLY - NOT LIVE CRM DATA'
   if(analytics?.syntheticOnly && !pilot)throw Error('PILOT_REFUSED')
   if(pilot!==undefined){
-    if(pilot?.syntheticOnly!==true||!syntheticHttp||base.hostname!=='127.0.0.1'||base.protocol!=='http:'||pathPrefix||
+    const split=issuer==='https://127.0.0.1:3443/api/legalhub'&&pathPrefix==='/api/legalhub'&&
+      pilot?.splitLoopback===true&&typeof ingressGuard==='function'&&!syntheticHttp&&!process.env.VERCEL
+    if(pilot?.syntheticOnly!==true||(!split&&(!syntheticHttp||base.hostname!=='127.0.0.1'||base.protocol!=='http:'||pathPrefix))||
        pilot.issuer!==issuer||analytics!==pilot||store.requireConsent!==true||
        store.consentPins?.get(pilot.pin.organizationId)?.consentActorId!==pilot.pin.id||
        store.consentPins.get(pilot.pin.organizationId).consentReference!==pilot.consent) throw Error('PILOT_REFUSED')
@@ -147,7 +149,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     const server=new McpServer({name:'LegalHub Analytics',version:'0.1.0'})
     const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(label)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async input=>{
       try{return await store.locked(row.organization,async tx=>{
-        const current=await live(row.id,tx,token.clientId),value=outputSchema.parse(await run(principalOf(current),input))
+        const current=await live(row.id,tx,token.clientId),value=outputSchema.parse(await run(principalOf(current),input,tx))
         await live(row.id,tx,token.clientId) // role/session/org changes while computing fail closed
         if(synthetic)value.dataSource=label
         if(Buffer.byteLength(JSON.stringify(value))>32768)throw new AnalyticsError(503,'RESPONSE_LIMIT')
@@ -156,7 +158,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
       })}catch(error){try{await store.journal(row.id,name,'denied')}catch{}return {isError:true,content:[{type:'text',text:error instanceof AnalyticsError?error.code:'ANALYTICS_UNAVAILABLE'}]}}
     })
     register('analytics_catalog',catalogInput,catalogOutput,async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
-    register('analytics_summary',summaryInput,summaryOutput,(principal,input)=>analytics.query(principal,input))
+    register('analytics_summary',summaryInput,summaryOutput,(principal,input,tx)=>pilot?.splitLoopback?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})
     res.on('close',()=>{void transport.close();void server.close()})
     await server.connect(transport);await transport.handleRequest(req,res,req.body)

@@ -28,7 +28,7 @@ export function read(packet,key,schema) {
 }
 export function pilotScope(config) {
   const {pin,issuer,clients,consent,release,enabled}=config
-  if(enabled!==true||!/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(issuer)||
+  if(enabled!==true||!( /^http:\/\/127\.0\.0\.1:[0-9]+$/.test(issuer)||issuer==='https://127.0.0.1:3443/api/legalhub')||
     !Number.isSafeInteger(pin.id)||pin.id<=0||typeof pin.organizationId!=='string'||!pin.organizationId||pin.organizationId.length>80||isMcpDemo(pin)||
     typeof consent!=='string'||!consent||!Array.isArray(clients)||!clients.length||!hash.safeParse(release).success) deny()
   return digest([issuer,pin.organizationId,pin.id,clients,consent,release])

@@ -22,6 +22,20 @@ export async function assertHostedProfileSession(db:Db,kind:HostedRoleKind,confi
     const current=hostedProfileConfig()
     if(!current||current.profileDigest!==config.profileDigest)refused()
     hostedCapacityBudget(config.profile)
+    await checkSession(db,kind,config)
+  }catch{refused()}
+}
+
+// No production profile is accepted through this fixture entry point.
+// Reuse the complete backend/ACL checks without synthesizing CRM credentials.
+export async function assertSplitFixtureSession(db:Db,config:HostedConfig){
+  if(process.env.VERCEL||process.env.DATABASE_URL||process.env.MCP_SPLIT_FIXTURE!=='8041852969'||
+    config.privateRole!=='fixture_runtime'||config.profile.publisher.role!=='fixture_publisher'||
+    config.profile.capacity.privateRoleLimit!==2)refused()
+  await checkSession(db,'private',config)
+}
+async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig){
+  try{
     await db.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
     const expected=kind==='auth'?config.profile.crm.authRole:kind==='reader'?config.profile.crm.readerRole:config.profile.private.role
     const roleLimit=kind==='auth'?config.profile.capacity.authRoleLimit:kind==='reader'?config.profile.capacity.readerRoleLimit:config.profile.capacity.privateRoleLimit
