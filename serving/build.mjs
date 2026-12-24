@@ -4,7 +4,21 @@ import {createHash} from 'node:crypto'
 import {releaseAnchors} from './release-anchors.mjs'
 const test=process.argv.includes('--isolated-review')
 if(test&&(process.env.GITHUB_ACTIONS!=='true'||process.env.VERCEL))throw Error('test build refused')
-const roots=test?JSON.parse(readFileSync(process.env.CONTROL_ROOT+'/public.json','utf8')):releaseAnchors
+// Public keys are supplied by the reviewed offline build, never by the running handler.
+const approved=process.argv.includes('--release-roots')
+if(approved&&(test||process.env.VERCEL))throw Error('offline release build only')
+const roots=approved?JSON.parse(readFileSync(0,'utf8')):test?JSON.parse(readFileSync(process.env.CONTROL_ROOT+'/public.json','utf8')):releaseAnchors
+if(approved){
+  const {createPublicKey}=await import('node:crypto')
+  if(Object.keys(roots).sort().join(',')!=='custody,release')throw Error('root list')
+  const keys=Object.values(roots).map(pem=>{
+    if(typeof pem!=='string'||!/^-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=]+\n-----END PUBLIC KEY-----\n?$/.test(pem))throw Error('public key required')
+    const key=createPublicKey(pem)
+    if(key.asymmetricKeyType!=='ed25519')throw Error('root type')
+    return key
+  })
+  if(keys[0].equals(keys[1]))throw Error('distinct roots required')
+}
 for(const revision of ['crm','mcp','replacement']){
   const side=revision==='crm'?'crm':'mcp'
   const dir='serving/out/'+revision

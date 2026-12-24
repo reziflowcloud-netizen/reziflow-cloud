@@ -37,6 +37,5 @@ jobs:
           export CONTROL_ROOT=$(mktemp -d /tmp/lh-control-XXXXXX)
           echo "CONTROL_ROOT=$CONTROL_ROOT" >> "$GITHUB_ENV"
           node tests/managed/build.mjs
-          node tests/managed/routes.mjs serving/unprovisioned
       - name: Native OAuth and both tools on one fixed release
         run: cd "$SPLIT_DIR" && bash tests/managed/direct.sh

@@ -1,5 +1,12 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8046727109 - TestRezidents native OAuth, OFF
+
+See serving/review/release.md. One approval per deployment, no periodic signers
+or CRM installer. Native CRM session, private one-use approval, both tools.
+Release requires owner authorization and independently verified role isolation.
+No live access, activation, real provider trial or new storage delivery.
+
 ## Issue57 /8046251311 - paired receipt rotation #91, OFF
 
 See serving/review/rotation.md, routes.md and native.md. Separate packages

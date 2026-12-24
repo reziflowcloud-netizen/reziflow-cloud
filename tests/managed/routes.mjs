@@ -3,6 +3,9 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {mcpConsentReturn} from '../../src/lib/mcpConsentReturn.ts'
+import {hostedTransportRouteHash} from '../../src/lib/mcp/hostedProfile.mjs'
 import {pack} from '../../serving/pack-split.mjs'
 import {selector,launch} from '../../serving/entry-routes.mjs'
 
@@ -53,12 +56,26 @@ async function smoke(){
 }
 
 if(process.argv[2]){
-  assert.equal(process.argv[2],'serving/unprovisioned')
+  assert.equal(process.argv[2],'serving/candidate')
+  const path='/bridge?uid='+'a'.repeat(32)+'&client=pilot'
+  assert.equal(mcpConsentReturn(path),path)
+  for(const unsafe of ['/'+path,path+'&next=bad',path+'#bad',path+'%0a'])assert.equal(mcpConsentReturn(unsafe),null)
+  const {privateRoute}=await import('../../serving/candidate/mcp/index.mjs')
+  const ca='tests/durable/public-ca.crt'
+  const projectRef='a'.repeat(20),transport={kind:'supavisor-session',projectRef,username:'pilot.'+projectRef}
+  const url='postgresql://'+transport.username+':fixture@local.pooler.supabase.com:5432/postgres?sslcert='+ca+'&sslaccept=strict&sslmode=require&connection_limit=1&connect_timeout=2&pool_timeout=2&socket_timeout=5'
+  const role={transport,routeHash:hostedTransportRouteHash(url,transport),caSha256:createHash('sha256').update(readFileSync(ca)).digest('hex')}
+  const check=privateUrl=>privateRoute({privateUrl,attestation:{privateRole:'pilot',profile:{private:role}}})
+  assert.equal(check(url),url)
+  for(const bad of ['6543','6544'])assert.throws(()=>check(url.replace('5432',bad)))
+  assert.throws(()=>check(url.replace('local.','other.')))
+  assert.throws(()=>check(url.replace(projectRef,'b'.repeat(20))))
+  console.log('RETURN_AND_SESSION_ROUTE_OFFLINE_PASS')
   const root=mkdtempSync(join(tmpdir(),'lh-split-'))
   for(const side of ['crm','mcp']){
     const dir=join(root,side)
     mkdirSync(dir)
-    const out=pack(dir,process.argv[2],side)
+    const out=pack(dir,process.argv[2],side,ca)
     const read=p=>JSON.parse(readFileSync(p,'utf8'))
     const {routes,version}=read(join(out,'config.json'))
     assert.equal(version,3)

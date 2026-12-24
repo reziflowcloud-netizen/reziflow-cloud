@@ -10,7 +10,7 @@ const read=p=>JSON.parse(readFileSync(p,'utf8'))
 const write=(p,v)=>writeFileSync(p,JSON.stringify(v,null,2),{flag:'wx'})
 const engine='libquery_engine-rhel-openssl-3.0.x.so.node'
 
-export function pack(root,source,side){
+export function pack(root,source,side,publicCA){
   assert(process.platform==='linux'&&process.arch==='x64'&&process.versions.node.startsWith('24.'))
   assert(['crm','mcp'].includes(side))
   root=realpathSync(root)
@@ -19,6 +19,11 @@ export function pack(root,source,side){
   const out=join(root,'.vercel/output')
   const fn=join(out,'functions/lh-'+side+'.func')
   mkdirSync(fn,{recursive:true})
+  if(publicCA){
+    const ca=readFileSync(publicCA,'utf8')
+    assert(/^-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\s*$/.test(ca))
+    writeFileSync(join(fn,'database-ca.pem'),ca,{flag:'wx'})
+  }
   const src=join(source,side)
   const pkg=read(join(src,'package.json'))
   const privateSide=side==='mcp'

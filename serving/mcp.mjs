@@ -1,5 +1,6 @@
 import {createPrivateKey,createPublicKey} from 'node:crypto'
 import privateDriver from './generated-private/index.js'
+import {strictUrl,hostedTransportRouteHash} from '../src/lib/mcp/hostedProfile.mjs'
 import {approve,deliveryIdentity} from './pilot.mjs'
 import {decisionClient,deny,nonce,trusted} from './protocol.mjs'
 import {protectedTransaction,privateFacade,lockedProjection,validateProjection} from './ledger.mjs'
@@ -37,16 +38,21 @@ function bridge(res,c){
   </script>`)
 }
 
-function driver(input){
+export function privateRoute(input){
   const {attestation}=input
-  const url=new URL(input.privateUrl)
+  const p=attestation.profile.private
+  const session=p.transport?.kind==='supavisor-session'
+  const url=session?strictUrl(input.privateUrl,attestation.privateRole,p.caSha256,false,p.transport):new URL(input.privateUrl)
+  if(session&&(!/^[a-z0-9]{20}$/.test(p.transport.projectRef)||hostedTransportRouteHash(url,p.transport)!==p.routeHash))deny()
   for(const [k,v] of Object.entries({connection_limit:'1',sslmode:'require',sslaccept:'strict',connect_timeout:'2',pool_timeout:'2',socket_timeout:'5'})){
     if(url.searchParams.getAll(k).length!==1||url.searchParams.get(k)!==v)deny()
   }
-  if(url.protocol!=='postgresql:'||!url.password||url.username!==attestation.privateRole||
+  if(url.protocol!=='postgresql:'||!url.password||(!session&&url.username!==attestation.privateRole)||
     [...url.searchParams.keys()].some(k=>!['connection_limit','sslmode','sslaccept','sslcert','connect_timeout','pool_timeout','socket_timeout'].includes(k)))deny()
-  const raw=new privateDriver.PrismaClient({datasourceUrl:url.href,log:[]})
-  return raw
+  return url.href
+}
+function driver(input){
+  return new privateDriver.PrismaClient({datasourceUrl:privateRoute(input),log:[]})
 }
 export function start(input,shared){
   if(input?.config?.enabled!==true)return {serve:(_,res)=>{res.writeHead(404);res.end()}}

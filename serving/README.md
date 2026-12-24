@@ -7,7 +7,12 @@ generated-private directory including the native engine for the target runtime, 
 dependencies and public CA only. Never copy the checkout, CRM client or CRM environment into
 the worker. The replacement build changes the exported revision identity only.
 
-## TestRezidents candidate #91 (supersedes earlier admission notes)
+## Issue 57 /8046727109 • final pilot path (OFF)
+
+Follow review/release.md. This supersedes periodic receipts, the separate CRM
+installer and older admission notes. Existing OAuth lifetimes remain unchanged.
+
+## Historical TestRezidents candidate #91 (supersedes earlier admission notes)
 
 OFF. Default admission still rejects memberships. The private-only exception
 requires TestRezidents.private.v1 with two independent signatures (pilot.mjs).

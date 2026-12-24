@@ -18,4 +18,7 @@ for(const revision of ['crm','mcp','replacement']){
 }
 renameSync('serving/out','serving/unprovisioned')
 console.log('DEFAULT_OFF_BUILT')
+execFileSync(process.execPath,['serving/build.mjs','--release-roots'],{input:JSON.stringify(roots)})
+renameSync('serving/out','serving/candidate')
+console.log('OFFLINE_PUBLIC_ROOTS_PASS')
 execFileSync(process.execPath,['serving/build.mjs','--isolated-review'],{stdio:'inherit'})

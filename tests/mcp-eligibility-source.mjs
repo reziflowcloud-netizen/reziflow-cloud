@@ -62,6 +62,10 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/lib/mcp/hostedProfileAttestation.ts']='bdde85dc36ea8af931267d05adf26a471d99f1d2'
   assert.equal(expected['src/lib/mcp/privateStore.mjs'],'361fca7704f8a9e5ec671de99091d2b84db39c70')
   expected['src/lib/mcp/privateStore.mjs']='b75eadf732a145da004687e0b86493b52c6d4fa6'
+  assert.equal(expected['src/lib/mcp/hostedProfile.mjs'],'6ef3f458d06a72cd599636b20ebc0445bd4d2f0f')
+  expected['src/lib/mcp/hostedProfile.mjs']='12f8c368d85ed6a2f50af810eff2d2d04e753129'
+  assert.equal(expected['src/lib/mcpConsentReturn.ts'],'da5dc1a77f962c34a9720aa7c24b0a9868fca722')
+  expected['src/lib/mcpConsentReturn.ts']='1ac5b82d10a89792b341cb90435d2943050c9f0c'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
