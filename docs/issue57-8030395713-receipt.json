@@ -80,6 +80,30 @@
     "capacityAlternative": "one supervised existing-hardware pilot with credential-set durable admission; fake process tests; no real Job/drain/tunnel activation",
     "accepted79ApplicationFilesUnchanged": 446,
     "fullSyntheticAcceptanceRepeated": false,
-    "ci": "PENDING_PUBLICATION; final exact HEAD/runs in PR and Issue receipt"
+    "ci": "PENDING_PUBLICATION; final exact HEAD/runs in PR and Issue receipt",
+    "windowsFixtureCorrection": {
+      "initialLinux": {
+        "pass": 22,
+        "fail": 0
+      },
+      "initialWindows": {
+        "pass": 16,
+        "fail": 6
+      },
+      "failureBoundary": "first admission before synthetic child startup",
+      "initialCiRawPathRecorded": false,
+      "separateOwnedShortAliasReproduction": {
+        "beforePass": 0,
+        "beforeFail": 6,
+        "afterPass": 6,
+        "afterFail": 0,
+        "elapsedSeconds": 6.849595
+      },
+      "fixtureCanonicalizesOnlyFreshOwnedRoot": true,
+      "primitiveUnchanged": true,
+      "originalAliasStillRefusedBeforeClaim": true,
+      "allOwnedFakeProcessesExited": true,
+      "externalWindowReplayed": false
+    }
   }
 }

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import {
   existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
-  readdirSync, rmdirSync, unlinkSync, writeFileSync,
+  readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -20,8 +20,12 @@ const childEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =
   ['PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'COMSPEC'].includes(key.toUpperCase())))
 const worker = "process.on('message', value => { if (value?.command === 'stop') process.exit(0) });\n"
 
+let aliasRefusalReported = false
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'lh-offline-admission-'))
+  // Windows may expose TEMP through an existing 8.3 alias. Resolve only the
+  // just-created owned fixture before using it as an approved canonical root.
+  const createdRoot = mkdtempSync(join(tmpdir(), 'lh-offline-admission-'))
+  const root = realpathSync.native(createdRoot)
   const revisions = ['a'.repeat(64), 'b'.repeat(64)]
   const releases = join(root, 'releases')
   const manifestFile = join(root, 'global-admission-manifest.json')
@@ -45,6 +49,16 @@ function fixture() {
     credentialScopeSha256: 'c'.repeat(64),
     revisionSha256,
   })
+  if (createdRoot !== root) {
+    // The primitive's strict policy is retained: the original alias must still
+    // refuse before creating a claim. This is a fixture-input correction only.
+    refused(() => acquireSupervisedSlot({ ...options(revisions[0]), root: createdRoot }))
+    assert.equal(existsSync(claimFile), false)
+    if (!aliasRefusalReported) {
+      console.log('SYNTHETIC_NONCANONICAL_TEMP_ALIAS_REFUSED canonical owned fixture used; no path values emitted')
+      aliasRefusalReported = true
+    }
+  }
   const helperFile = join(root, 'synthetic-contender.mjs')
   writeFileSync(helperFile, `import { acquireSupervisedSlot } from ${JSON.stringify(moduleUrl)};
 const options=JSON.parse(process.env.OFFLINE_TEST_OPTIONS);
