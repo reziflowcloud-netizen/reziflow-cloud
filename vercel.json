@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/managed-review-8044915754": false,
       "codex/bridge-8044691891": false,
       "codex/durable-split-8043356535": false,
       "codex/split-authority-8041852969": false,

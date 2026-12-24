@@ -56,6 +56,8 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   // 8043356535: distinct serving authority and private-only backend entry.
   expected[core]='0ea2fe8835eae53e2a98d494d16eef3df037b473'
   expected['src/lib/mcp/hostedProfileAttestation.ts']='db7520645464aac3f255415b3c43845c3b1b38d5'
+  // 8044915754: review-only entry, normal callers still require zero memberships.
+  expected['src/lib/mcp/hostedProfileAttestation.ts']='9bd31b8f79279f8d3b88c6ad8d53168619bf4fd7'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
