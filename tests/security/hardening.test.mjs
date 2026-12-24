@@ -38,7 +38,8 @@ test('integration settings responses expose state and masks, never stored creden
   assert.doesNotMatch(webhookRoute, /key:\s*settings\.leadWebhookKey/)
   assert.doesNotMatch(storageRoute, /accessToken:\s*dropbox\.accessToken/)
   assert.doesNotMatch(cloudinaryRoute, /uploadPreset:/)
-  assert.match(organizationSettingsRoute, /settings:\s*normalizeSettings\(nextSettings\)/)
+  assert.match(organizationSettingsRoute, /settings:\s*normalizeSettings\(organization\?\.settings\)/)
+  assert.match(organizationSettingsRoute, /settings:\s*normalizeSettings\(organization\.settings\)/)
 })
 
 test('browser document serialization never exposes provider identifiers or URLs', () => {
