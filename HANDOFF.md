@@ -1,5 +1,10 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8044691891 - bridge review #89, OFF
+
+Dependent on #87. Disposable-only install and quarantine rollback. See serving/README.md.
+No live database work. Private ADMIN and mandatory shared capacity remain open per 8043831662.
+
 ## Issue57 /8043356535 - durable split candidate #87, OFF
 
 Dependent on #86. See serving/README.md for artifact boundaries, state privileges and the shared private capacity prerequisite. Synthetic PostgreSQL and HTTPS only. No live route or operational change. Next action is operator verification of an isolated managed route and runtime identities.

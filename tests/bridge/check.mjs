@@ -29,7 +29,12 @@ async function call(actor,body='',decision=false){
 try{
  for(const actor of [{...pin,sharedDemo:true},{...pin,id:2},{id:3,organizationId:'b'}])assert.equal((await call(actor)).status,403)
  process.env.SHARED_DEMO_BINDING='a:1'
- assert.equal((await call(pin)).status,403)
+ assert.equal((await call({...pin,sharedDemo:true,role:'employee',sessionMode:'conference_demo'})).status,403)
+ // An ordinary token issued before the demo binding is invalid. No consent.
+ const invalid=await call(pin)
+ assert.equal(invalid.status,303)
+ assert.ok(invalid.location.startsWith('/login?next='))
+ assert.equal((await call(pin,'allow=yes')).status,403)
  delete process.env.SHARED_DEMO_BINDING
  const page=await call(pin)
  assert.equal(page.status,200)
