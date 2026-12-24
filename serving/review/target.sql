@@ -22,7 +22,8 @@ BEGIN
     OR admin.rolbypassrls OR NOT admin.rolcanlogin
     OR current_setting('bridge.authority') !~ '^[a-z][a-z0-9_]{2,48}$'
     OR NOT EXISTS(SELECT FROM pg_roles WHERE oid=current_setting('bridge.grantor')::oid AND rolsuper)
-    OR EXISTS(SELECT FROM pg_auth_members WHERE roleid=admin.oid OR member=admin.oid)
+    OR EXISTS(SELECT FROM pg_auth_members WHERE roleid=admin.oid OR
+       (member=admin.oid AND roleid IS DISTINCT FROM to_regrole(current_setting('bridge.authority'))))
     OR EXISTS(SELECT FROM pg_default_acl WHERE defaclrole=admin.oid)
   THEN RAISE EXCEPTION 'unapproved target or installer'; END IF;
 END $check$;

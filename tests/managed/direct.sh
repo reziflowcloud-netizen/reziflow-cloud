@@ -68,5 +68,7 @@ export NODE_EXTRA_CA_CERTS="$PWD/tests/durable/public-ca.crt"
 timeout 90 node tests/managed/direct.mjs
 python3 tests/managed/measure.py "$root/private.log"
 timeout 60 node tests/managed/custody.mjs
+if grep -Eq 'assertIsolatedReview|UNPROVEN_ADMIN_CUSTODY' serving/out/mcp/index.mjs; then exit 1; fi
+echo DEFAULT_BUNDLE_ISOLATED_PASS
 node --test tests/mcp-eligibility-source.mjs
 node node_modules/typescript/bin/tsc --noEmit

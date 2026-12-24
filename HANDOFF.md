@@ -1,5 +1,10 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8044915754 - isolated managed review #90, OFF
+
+See serving/review/README.md. No live trust anchor, role changes or deployment.
+The default worker continues to reject all membership edges. A hard shared cap is unproven.
+
 ## Issue57 /8044691891 - bridge review #89, OFF
 
 Dependent on #87. Disposable-only install and quarantine rollback. See serving/README.md.

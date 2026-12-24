@@ -70,6 +70,9 @@ refuse -v actor=3 -f "$rollback"
 psql -X -v ON_ERROR_STOP=1 -c 'GRANT auth_role TO outsider'
 refuse -f "$rollback"
 psql -X -v ON_ERROR_STOP=1 -c 'REVOKE auth_role FROM outsider'
+psql -X -v ON_ERROR_STOP=1 -c 'ALTER ROLE auth_role CONNECTION LIMIT 3'
+refuse -f "$rollback"
+psql -X -v ON_ERROR_STOP=1 -c 'ALTER ROLE auth_role CONNECTION LIMIT 2'
 sql -f "$rollback"
 test "$before" = "$(snapshot bridge_retired)"
 test "$(sql -Atc "SELECT count(*) FROM pg_roles WHERE rolname='auth_role'")" = 0

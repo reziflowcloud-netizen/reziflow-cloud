@@ -36,6 +36,11 @@ try{
   await assert.rejects(ordinary)
   await review(issue())
   await assert.rejects(review(null))
+  await assert.rejects(review(issue({target:{...target,grantor:role('extra_login')}})))
+  const forgedPin={...target,grantor:role('extra_login')}
+  await assert.rejects(runtime.$transaction(tx=>assertIsolatedReview(tx,config,
+    {...anchor,target:forgedPin},issue({target:forgedPin}))))
+  await assert.rejects(review({...issue(),signature:Buffer.alloc(64)}))
   await assert.rejects(review(issue({},generateKeyPairSync('ed25519').privateKey)))
   for(const delta of [{sharedCrm:true},{dedicated:false},{workloadAdminAccess:true},{expires:0},{challenge:'a'.repeat(64)},
     {target:{...target,databaseOid:'1'}},{target:{...target,admin:role('extra_login')}}])await assert.rejects(review(issue(delta)))
