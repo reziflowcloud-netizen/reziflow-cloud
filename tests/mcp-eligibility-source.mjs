@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+test('offline preparation preserves all accepted79 application Git blobs and introduces no app path', () => {
+  const pin = JSON.parse(readFileSync('tests/fixtures/mcp-eligibility-source-blobs.json', 'utf8'));
+  assert.equal(pin.baseline, 'e04c8150fe119f28cfe9cf2af47597fd80207311');
+  const expected = pin.files;
+  const actual = [];
+  function walk(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      assert.equal(entry.isSymbolicLink(), false);
+      if (entry.isDirectory()) walk(path);
+      else actual.push(path.replaceAll('\\', '/'));
+    }
+  }
+  walk('src');
+  assert.deepEqual(actual.sort(), Object.keys(expected).sort());
+  // One Git process applies the clean filter for each input path, preserving
+  // the reviewed blobs across Windows CRLF and Linux LF checkouts.
+  const blobs = execFileSync('git', ['hash-object', '--stdin-paths'], {
+    input: actual.join('\n') + '\n', encoding: 'utf8', windowsHide: true,
+  }).trim().split(/\r?\n/);
+  assert.equal(blobs.length, actual.length);
+  for (let i = 0; i < actual.length; i++) assert.equal(blobs[i], expected[actual[i]], actual[i]);
+  assert.equal(actual.length, 446);
+});

@@ -71,6 +71,19 @@ and RU/UA/PL translations. Make targeted changes with evidence of need.
   env/deployment/merge/SSL/R1/R2/Runner change, new cost or Stripe. The accepted single
   storage delivery must NEVER be repeated. No66/global cutover work in this batch.
 
+## Coordinator8030395713 — approval satisfied, sole window closed
+- Owner approval8027322151 already satisfied the earlier conditional step; never
+  request it again. The sole recorded attempt is closed, pre-network UNKNOWN.
+  Preserve original intent/receipt/executed sources; never reset/reopen/replay it.
+- The local PEM byte comparison refused; offline reconciliation found identical
+  DER certificates. Correct local preparation only; no live TLS PASS by inference.
+- Remaining work is OFFLINE/public documentation and new synthetic preparation
+  modules only. No live retry, credentials/grants, provider access, deployment,
+  Production/SSL/env/Runner/R1/R2/Stripe/storage change or activation.
+- Own-session metadata excludes pg_stat_activity/business/authentication queries;
+  missing identities and unavailable physical/fleet facts stay UNKNOWN. No main
+  CRM or owner-credential substitution. Keep accepted79 app source unchanged.
+
 ## Verify and finish
 - Use isolated synthetic tenants and disposable DBs. Check target first. Reuse
   relevant .github/workflows and tests. Verify success and refusal across roles

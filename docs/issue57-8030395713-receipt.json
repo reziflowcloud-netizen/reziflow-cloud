@@ -1,0 +1,109 @@
+{
+  "coordinator": "8030395713",
+  "originalApproval": "8027322151",
+  "baselinePr": 79,
+  "baselineHead": "e04c8150fe119f28cfe9cf2af47597fd80207311",
+  "status": "WINDOW_CLOSED_PRENETWORK_UNKNOWN_NO_REPLAY",
+  "originalReceiptSha256": "667277a3b45ca50d194ee289d9aaaa5ae3c6bae3e628b9285667f8f33f8b2b5d",
+  "originalReceipt": {
+    "version": 1,
+    "approval": "8027322151",
+    "coordinator": "8030395713",
+    "scope": "8010981047-readonly-topology-v1",
+    "startUtc": "2026-12-24T11:15:08.7166154+00:00",
+    "status": "UNKNOWN",
+    "firstBlocker": "APPROVED_LOCAL_PREREQUISITE_OR_PROBE_REFUSED",
+    "privateRuntime": "UNKNOWN",
+    "crmReader": "UNKNOWN",
+    "webAuth": "UNKNOWN",
+    "fleetCapacity": "UNKNOWN",
+    "publisherSessionState": "UNKNOWN",
+    "databaseProbeInvocations": 0,
+    "businessQueries": 0,
+    "otherSessionQueries": 0,
+    "credentialChanges": 0,
+    "productionChanges": 0,
+    "integrationEnabled": false,
+    "replayAllowed": false,
+    "ownedProbeExited": true,
+    "elapsedSeconds": 1.679,
+    "endUtc": "2026-12-24T11:15:10.4692979+00:00",
+    "underThirtyMinutes": true
+  },
+  "elapsedFromRecordedStartEndSeconds": 1.753,
+  "firstConcreteBlocker": {
+    "code": "OPERATOR_PEM_BYTE_PIN_MISMATCH_BEFORE_NETWORK",
+    "identifiedBy": "separate OFFLINE extraction of local prerequisites; no ProcessStartInfo/claim/network",
+    "rawFileBytesEqual": false,
+    "certificateDerSetsEqual": true,
+    "configuredCertificateCount": 1,
+    "approvedCertificateCount": 1,
+    "liveTlsFailureObserved": false,
+    "liveTlsStatus": "UNKNOWN",
+    "windowReopened": false
+  },
+  "sourceExecutedBeforeOfflineFix": {
+    "wrapperSha256": "aa1c1015af3f04861046e0dd6e15064e8cc2772384b37fc30e2dc47dad6e858e",
+    "probeSha256": "745887328893a2a3cd3316cf795c5783be5178a37d42469adbc7c432e4a222f2",
+    "frozenPrivately": true
+  },
+  "verifiedFacts": {
+    "priorWindowFound": false,
+    "singleDurableIntentAndReceipt": true,
+    "databaseProbeInvocations": 0,
+    "databaseSqlStatements": 0,
+    "businessQueries": 0,
+    "otherSessionQueries": 0,
+    "productionChanges": 0,
+    "caFilesChanged": false,
+    "ownProbeExited": true,
+    "integrationEnabled": false,
+    "noReplay": true
+  },
+  "unknownFacts": [
+    "Actual CRM/auth/reader/private connection TLS and role/physical-target bindings",
+    "Available fleet capacity and all-revision admission",
+    "Publisher session state and complete ACL/RLS/runtime eligibility",
+    "Actual hosted build identity packaging and ingress",
+    "Real ChatGPT/Claude TestRezidents calls"
+  ],
+  "localCustodyFacts": {
+    "existingPrivateRuntimeProfileAvailable": true,
+    "crmReaderLastLocalRecordNoLogin": true,
+    "crmReaderLiveStateQueried": false,
+    "approvedLocalWebAuthProfileAvailable": false,
+    "noAppOrOwnerCredentialFallback": true
+  },
+  "offlinePreparation": {
+    "caPolicy": "exact canonical DER certificate set plus actual selected file byte pin; no certificate file rewrite",
+    "deploymentBinding": "official build/runtime system identity; new standalone compiler, not app integration",
+    "capacityAlternative": "one supervised existing-hardware pilot with credential-set durable admission; fake process tests; no real Job/drain/tunnel activation",
+    "accepted79ApplicationFilesUnchanged": 446,
+    "fullSyntheticAcceptanceRepeated": false,
+    "ci": "PENDING_PUBLICATION; final exact HEAD/runs in PR and Issue receipt",
+    "windowsFixtureCorrection": {
+      "initialLinux": {
+        "pass": 22,
+        "fail": 0
+      },
+      "initialWindows": {
+        "pass": 16,
+        "fail": 6
+      },
+      "failureBoundary": "first admission before synthetic child startup",
+      "initialCiRawPathRecorded": false,
+      "separateOwnedShortAliasReproduction": {
+        "beforePass": 0,
+        "beforeFail": 6,
+        "afterPass": 6,
+        "afterFail": 0,
+        "elapsedSeconds": 6.849595
+      },
+      "fixtureCanonicalizesOnlyFreshOwnedRoot": true,
+      "primitiveUnchanged": true,
+      "originalAliasStillRefusedBeforeClaim": true,
+      "allOwnedFakeProcessesExited": true,
+      "externalWindowReplayed": false
+    }
+  }
+}

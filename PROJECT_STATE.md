@@ -1,5 +1,16 @@
 # Project State
 
+## Issue57 / coordinator8030395713 — single window closed, offline continuation (2026-12-24)
+
+Approval8027322151 was already valid; it was not requested again. Local intents/receipts and latest Issue57 replies were checked. One attempt started11:15:08.7166154Z and ended11:15:10.4692979Z (UTC bound1.753s, stopwatch1.679s), UNKNOWN before network, zero DB invocations/SQL/business/auth/other-session queries. The operator helper's overstrict PEM-byte pin refused; separate OFFLINE X509 comparison found identical DER certificates1/1 despite different file serialization. This is not a live TLS failure or PASS. Original private intent/receipt and executed sources are frozen; the window was not reopened/retried.
+
+- Corrected preparation compares exact DER certificate sets and pins actual selected file bytes, without changing CA files or settings. Only offline tests apply to the correction. [Single sanitized result and scope](docs/issue57-8030395713-result.md), [frozen outcome](docs/issue57-8030395713-receipt.json).
+- Accepted79 `e04c8150fe119f28cfe9cf2af47597fd80207311` and all446 app files remain unchanged. Full synthetic acceptance was not repeated. The new dependent candidate adds standalone build-identity, durable fake-process admission and own-session metadata/CA preparation modules/tests; actual app integration/Job/real drain/HTTPS still separate. [Platform facts and supported alternative](docs/issue57-8030395713-platform.md).
+- Official documentation supports build/runtime deployment identity in a hosted source build; immutable binding is a solvable design task, not a proven platform restriction. Available all-revision fleet capacity is UNKNOWN. A bounded existing-owner-hardware pilot is the concrete alternative; no tunnel or service was started. Exact candidate HEAD/scoped CI belong to its PR and final Issue57 receipt.
+- Existing local private-runtime custody is available; last local CRM reader record says NOLOGIN, with no approved dedicated web-auth profile. Live roles/target/TLS/ACL/RLS/publisher/fleet facts remain UNKNOWN; no owner/app fallback. Do not request the consumed permission again or replay the window. Any later separately named verification follows completed local preparation and exact scope, not an automatic retry.
+- TestRezidents remains OFF. No Production change, new service/cost, deployment/merge, live SQL/role/grant/SSL/env mutation, Runner/R1/R2/Stripe or previous storage delivery replay. #30/backlog preserved. Historical sections below retain their original scope; the earlier pending-approval wording was superseded by recorded8027322151 and this consumed attempt.
+
+
 ## Issue57 / coordinator8027132641 — dedicated profile implemented, live OFF (2026-12-24)
 
 This code candidate retains accepted77 `8fe6a3b29e43feddc8343f7c5f47516e14a053e2` and78 `252d086690a7af7cd29aeb469777f4c884322a3b` on released62/main baseline `672f3cb2301c27ab1a4963cf912dd6378a14a4a0`. Historical evidence below is preserved, not re-labelled. The inherited32/33 assertion was separately fixed in78 (accepted34/34 plus5 guards); no old failure receipt was overwritten.

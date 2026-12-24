@@ -1,0 +1,37 @@
+name: MCP pilot eligibility preparation (offline only)
+on:
+  pull_request:
+    branches: [main, 'codex/hosted-pilot-8027132641']
+    paths: ['scripts/security/mcp-*.mjs', 'scripts/security/run-mcp-own-session-window.ps1', 'tests/mcp-hosted-build-binding.mjs', 'tests/mcp-supervised-admission.mjs', 'tests/mcp-own-session-probe.mjs', 'tests/mcp-ca-certificate-set.mjs', 'tests/mcp-eligibility-source.mjs', 'tests/fixtures/mcp-eligibility-source-blobs.json', 'tests/mcp-ca-wrapper.ps1', 'docs/issue57-8030395713-*', '.github/workflows/pilot-eligibility.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      MCP_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+      - name: Offline identity, exclusive fake-process admission, own-query projection, public CA and source controls
+        run: node --test tests/mcp-hosted-build-binding.mjs tests/mcp-supervised-admission.mjs tests/mcp-own-session-probe.mjs tests/mcp-ca-certificate-set.mjs tests/mcp-eligibility-source.mjs
+      - name: Parse operator wrapper and test public CA fixtures without profile access
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/security/run-mcp-own-session-window.ps1'),[ref]$tokens,[ref]$errors)|Out-Null
+          if($errors.Count){throw 'OPERATOR_WRAPPER_PARSE_REFUSED'}
+          'OPERATOR_WRAPPER_PARSE_PASS_NO_EXECUTION'
+          pwsh -NoProfile -NonInteractive -File tests/mcp-ca-wrapper.ps1
