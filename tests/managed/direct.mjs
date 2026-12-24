@@ -180,6 +180,11 @@ async function run(){
     return async (uid,client)=>{
       const url=crmOrigin+'/bridge?'+new URLSearchParams({client,uid})
       const headers={cookie:'auth-token='+token}
+      const loggedOut=await c.get(url,{headers:{cookie:''},maxRedirects:0})
+      const resume=await loggedOut.text()
+      assert.equal(loggedOut.status(),200)
+      assert.ok(resume.includes('href="/login"')&&resume.includes('href="/bridge?uid='+uid+'&amp;client='+client+'"'))
+      assert.ok(!resume.includes('name="csrf"'))
       const get=await c.get(url,{headers,maxRedirects:0})
       if(get.status()!==200)return get
       const csrf=(await get.text()).match(/name="csrf" value="([^"]+)"/)[1]

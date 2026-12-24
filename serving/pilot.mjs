@@ -1,3 +1,4 @@
+import {platformNames,requestMetadata} from './platform.mjs'
 import {createHash,createPublicKey,verify} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {physicalTargetHash} from '../src/lib/mcp/hostedProfile.mjs'
@@ -43,13 +44,11 @@ export function buildDigest(){
 const baseNames=['SSL_CERT_FILE','SSL_CERT_DIR','HOME','NODE_ENV','PATH','NODE_EXTRA_CA_CERTS','NEXT_TELEMETRY_DISABLED']
 const liveNames=['MCP_ENABLED','MCP_SERVING_CONFIG','VERCEL','VERCEL_ENV','VERCEL_PROJECT_ID','VERCEL_DEPLOYMENT_ID','VERCEL_REGION',
   'VERCEL_TARGET_ENV','VERCEL_URL','VERCEL_BRANCH_URL','VERCEL_PROJECT_PRODUCTION_URL','VERCEL_PROJECT_NAME',
-  'VERCEL_SKEW_PROTECTION_ENABLED','VERCEL_GIT_PROVIDER','VERCEL_GIT_REPO_SLUG','VERCEL_GIT_REPO_OWNER',
-  'VERCEL_GIT_REPO_ID','VERCEL_GIT_COMMIT_REF','VERCEL_GIT_COMMIT_SHA','VERCEL_GIT_COMMIT_MESSAGE',
-  'VERCEL_GIT_COMMIT_AUTHOR_LOGIN','VERCEL_GIT_COMMIT_AUTHOR_NAME','VERCEL_GIT_PULL_REQUEST_ID']
+  ...platformNames,...requestMetadata]
 function environment(){
   const names=Object.keys(process.env).sort()
   if(names.some(k=>!baseNames.includes(k)&&!liveNames.includes(k)))deny()
-  return digest(names.map(k=>[k,k==='MCP_SERVING_CONFIG'?'signed-config':process.env[k]]))
+  return digest(names.filter(k=>!requestMetadata.includes(k)).map(k=>[k,k==='MCP_SERVING_CONFIG'?'signed-config':process.env[k]]))
 }
 
 export function deliveryIdentity(){

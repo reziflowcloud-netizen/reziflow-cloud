@@ -1,8 +1,9 @@
+import {platformNames,requestMetadata} from './platform.mjs'
 import {deny} from './protocol.mjs'
 
 const name='legalhub_testrezidents_identity'
 export function assertIdentityEnvironment(){
-  const allowed=new Set(['NODE_ENV','PATH','HOME','NODE_EXTRA_CA_CERTS','SSL_CERT_FILE','SSL_CERT_DIR',
+  const allowed=new Set([...platformNames,...requestMetadata,'NODE_ENV','PATH','HOME','NODE_EXTRA_CA_CERTS','SSL_CERT_FILE','SSL_CERT_DIR',
     'NEXT_TELEMETRY_DISABLED','AUTHORITY_DATABASE_URL','AUTHORITY_CONFIG','MCP_AUTHORITY_ENABLED',
     'VERCEL','VERCEL_ENV','VERCEL_TARGET_ENV','VERCEL_PROJECT_ID','VERCEL_DEPLOYMENT_ID','VERCEL_REGION',
     'VERCEL_URL','VERCEL_BRANCH_URL','VERCEL_PROJECT_PRODUCTION_URL','VERCEL_PROJECT_NAME'])

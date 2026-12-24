@@ -40,7 +40,9 @@ export function crmHandler(_unused,input){
       const token=tokens.length===1&&tokens[0].slice(11)
       const actor=token&&await verifyToken(token)
       if(!actor&&req.method==='GET'){
-        res.writeHead(303,{location:'/login?next='+encodeURIComponent(url.pathname+url.search)});return res.end()
+        // The normal login accepts notification redirects only. Preserve the OAuth request in this tab.
+        res.setHeader('Content-Type','text/html; charset=utf-8')
+        return res.end('<h1>LegalHub</h1><a href="/login" target="_blank" rel="noopener noreferrer">Войти в CRM</a><p>После входа вернитесь на эту вкладку.</p><a href="/bridge?uid='+uid+'&amp;client='+client+'">Продолжить подключение</a>')
       }
       if(actor?.role!=='admin')deny()
       const csrf=digest([scope,'csrf',token,uid,client])

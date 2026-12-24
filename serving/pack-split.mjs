@@ -62,7 +62,7 @@ export function pack(root,source,side,publicCA){
   write(join(out,'config.json'),{version:3,routes})
   const digest=createHash('sha256')
   let bytes=0
-  for(const file of readdirSync(out,{recursive:true}).sort()){
+  for(const file of readdirSync(out,{recursive:true}).map(f=>f.split(sep).join('/')).sort()){
     const path=join(out,file),stat=lstatSync(path)
     assert(!stat.isSymbolicLink())
     if(stat.isDirectory())continue
