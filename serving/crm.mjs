@@ -11,7 +11,14 @@ export function crmHandler(db,input){
   const signing=createPrivateKey(input.signing),peer=createPublicKey(input.peer)
   distinctKeys(signing,peer)
   const {catalog}=createAnalyticsService(db,null)
-  const eligible=actor=>withPilotEligibility(actor,c.pin,catalog)
+  const eligible=actor=>withPilotEligibility(actor,c.pin,async principal=>{
+    if(!c.pilot)return catalog(principal)
+    // Only the pinned personal admin, including every refresh and tool decision.
+    const match=await db.user.findFirst({where:{id:principal.id,organizationId:principal.organizationId,
+      restrictedAccess:false,role:'admin',sessionVersion:principal.sessionVersion,
+      organization:{status:'active'}},select:{id:true}})
+    if(!Number.isInteger(principal.sessionVersion)||!match)deny()
+  })
   const key=(...parts)=>digest([scope,...parts])
   const approval=client=>key('approval',client)
   const ticket=(phase,client,uid,value)=>key(phase,client,uid,value)

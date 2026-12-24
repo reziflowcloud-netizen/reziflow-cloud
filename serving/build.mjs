@@ -1,11 +1,15 @@
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync,cpSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {releaseAnchors} from './release-anchors.mjs'
+const test=process.argv.includes('--isolated-review')
+if(test&&(process.env.GITHUB_ACTIONS!=='true'||process.env.VERCEL))throw Error('test build refused')
+const roots=test?JSON.parse(readFileSync(process.env.CONTROL_ROOT+'/public.json','utf8')):releaseAnchors
 for(const revision of ['crm','mcp','replacement']){
   const side=revision==='crm'?'crm':'mcp'
   const dir='serving/out/'+revision
   const outfile=dir+'/index.mjs'
-  const result=await build({entryPoints:['serving/'+side+'.mjs'],outfile,platform:'node',target:'node24',
+  const result=await build({define:{__PILOT_ANCHORS__:JSON.stringify(roots),__PILOT_TEST__:String(test)},entryPoints:['serving/'+side+'.mjs'],outfile,platform:'node',target:'node24',
     banner:{js:'export const revision='+JSON.stringify(revision)},format:'esm',bundle:true,packages:'external',metafile:true,
     external:['./generated-private/index.js'],plugins:side==='crm'?[]:[{
       name:'private-only',setup(b){

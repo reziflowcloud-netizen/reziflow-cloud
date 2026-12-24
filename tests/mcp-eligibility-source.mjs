@@ -58,6 +58,8 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/lib/mcp/hostedProfileAttestation.ts']='db7520645464aac3f255415b3c43845c3b1b38d5'
   // 8044915754: review-only entry, normal callers still require zero memberships.
   expected['src/lib/mcp/hostedProfileAttestation.ts']='9bd31b8f79279f8d3b88c6ad8d53168619bf4fd7'
+  // 8045541344: opt-in policy only with independently verified evidence.
+  expected['src/lib/mcp/hostedProfileAttestation.ts']='fb9fd6b7707d5f93814eaf89f5aedbac8ff7c06a'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

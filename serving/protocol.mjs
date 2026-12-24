@@ -67,7 +67,8 @@ export function scopeOf(c){
     const u=new URL(uri)
     if(u.protocol!=='https:'||u.username||u.password||u.hash||u.href!==uri)deny()
   })
-  return digest(['bridge-v1',issuer,issuer+'/mcp',crmOrigin+'/decision',pin.organizationId,pin.id,clients,callbacks,consent,release])
+  if(c.pilot!==undefined&&(c.pilot!=='TestRezidents'||clients.length!==2||new Set(callbacks).size!==2))deny()
+  return digest([c.pilot??'bridge-v1',issuer,issuer+'/mcp',crmOrigin+'/decision',pin.organizationId,pin.id,clients,callbacks,consent,release])
 }
 
 export function trusted(req,origin){

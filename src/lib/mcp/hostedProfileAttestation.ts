@@ -39,6 +39,14 @@ export async function assertServingBackend(db:Db,config:HostedConfig){
      config.privateRole===config.profile.publisher.role)refused()
   await checkSession(db,'private',config)
 }
+// A verified in-memory ticket is minted only by the independent pilot verifier.
+export async function assertTestRezidentsBackend(db:Db,config:HostedConfig,ticket:unknown){
+  const {assertPilotGraph}=await import('../../../serving/pilot.mjs')
+  await db.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
+  await assertPilotGraph(db,ticket,config)
+  await checkSession(db,'private',config,1)
+  await assertPilotGraph(db,ticket,config)
+}
 // Not selected by configuration or by either serving handler. Review harness only.
 export async function assertIsolatedReview(db:Db,config:HostedConfig,anchor:unknown,attestation:unknown){
   if(process.env.VERCEL||process.env.GITHUB_ACTIONS!=='true'||config.profile.capacity.privateRoleLimit!==2)refused()

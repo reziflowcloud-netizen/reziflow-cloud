@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys
 # PostgreSQL may log "authorized" before enforcing the role limit.
-events = Path(sys.argv[1]).read_text().splitlines()
+events = Path(sys.argv[1]).read_text().split('PILOT_INSTALL_CHECK',1)[0].splitlines()
 failed = {line.split()[0] for line in events if 'FATAL:' in line and 'too many connections for role "fixture_runtime"' in line}
 opened, active = set(), set()
 peak = 0

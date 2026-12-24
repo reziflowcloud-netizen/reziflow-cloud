@@ -18,11 +18,13 @@ try{
   assert.equal(url.username,'fixture_runtime')
   assert.equal(url.searchParams.get('connection_limit'),'1')
   assert.equal(url.searchParams.get('sslaccept'),'strict')
-  const {start,revision}=input.revision===2?await import('../../serving/out/replacement/index.mjs'):await import('../../serving/out/mcp/index.mjs')
-  assert.equal(revision,input.revision===2?'replacement':'mcp')
-  const {serve,store,raw}=start(input)
+  // The disposable listener's transport configuration is never a serving input.
+  const {endpoint,tls,port,revision:requestedRevision,...payload}=input
+  const {start,revision}=requestedRevision===2?await import('../../serving/out/replacement/index.mjs'):await import('../../serving/out/mcp/index.mjs')
+  assert.equal(revision,requestedRevision===2?'replacement':'mcp')
+  const {serve,store,raw}=start(payload)
   assert.equal(raw.user,undefined)
-  const server=createServer({...input.endpoint,ca:input.tls.ca,requestCert:true,rejectUnauthorized:true},(req,res)=>{
+  const server=createServer({...endpoint,ca:tls.ca,requestCert:true,rejectUnauthorized:true},(req,res)=>{
     if(req.socket.getPeerCertificate().subject.CN!=='proxy'||req.headers.forwarded||
        Object.keys(req.headers).some(k=>k.startsWith('x-forwarded-'))){
       res.writeHead(403);res.end();return
@@ -32,16 +34,27 @@ try{
     serve(req,res)
   })
   server.requestTimeout=12000
-  await new Promise((ok,no)=>server.once('error',no).listen(input.port,'127.0.0.1',ok))
+  await new Promise((ok,no)=>server.once('error',no).listen(port,'127.0.0.1',ok))
   process.stdout.write('READY '+process.pid+'\n')
   // Parent-only test control, no public administrative endpoint.
   for await(const line of lines){
     const command=JSON.parse(line)
     if(command.op==='stop')break
     if(command.op==='revoke'){
-      const rows=await store.list(input.config.pin)
+      const rows=(await store.list(input.config.pin)).filter(r=>!command.client||r.client===command.client)
       assert.equal(rows.length,1)
       await store.revoke(input.config.pin,rows[0].id)
+    }
+    else if(command.op==='rollback'){
+      const fault=new Error('deliberate synthetic transaction fault')
+      await assert.rejects(store.locked(input.config.pin.organizationId,async tx=>{
+        const [slots]=await tx.$queryRaw`SELECT count(*)::int AS n FROM pg_locks WHERE pid=pg_backend_pid()
+          AND locktype='advisory' AND classid=804554 AND objid IN (1,2) AND objsubid=2 AND granted`
+        assert.equal(slots.n,1)
+        await tx.$executeRaw`INSERT INTO analytics_private."Quota" (scope,minute,count) VALUES ('rollback-check',now(),1)`
+        await tx.$executeRaw`INSERT INTO mcp_private."Journal" (connection,tool,outcome) VALUES ('rollback-check','analytics_summary','allowed')`
+        throw fault
+      }),e=>e===fault)
     }
     else if(command.op==='probe'){
       const [stats]=await raw.$queryRaw`SELECT count(*)::int AS total,

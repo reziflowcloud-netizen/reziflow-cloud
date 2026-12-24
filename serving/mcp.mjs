@@ -1,7 +1,8 @@
 import {createPrivateKey,createPublicKey} from 'node:crypto'
 import privateDriver from './generated-private/index.js'
+import {approve} from './pilot.mjs'
 import {decisionClient,deny,nonce,trusted} from './protocol.mjs'
-import {privateFacade,lockedProjection} from './ledger.mjs'
+import {privateFacade,lockedProjection,validateProjection} from './ledger.mjs'
 import {HostedMcpPrivateStore} from '../src/lib/mcp/hostedProfileAdmission.mjs'
 import {createMcpApp} from '../src/lib/mcp/server.mjs'
 
@@ -41,6 +42,7 @@ export function start(input){
   if(Object.keys(process.env).some(k=>/DATABASE_URL|DIRECT_URL|CRM|JWT_SECRET|ANALYTICS_QA_URL/.test(k)))deny()
   const {config:c,attestation}=structuredClone(input)
   const {pin,issuer,crmOrigin}=c
+  const ticket=input.policy!==undefined||c.pilot!==undefined||input.proof!==undefined?approve(input):null
   const base=decisionClient(c,packet=>ask(crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority))
   const url=new URL(input.privateUrl)
   for(const [k,v] of Object.entries({connection_limit:'1',sslmode:'require',sslaccept:'strict',connect_timeout:'2',pool_timeout:'2',socket_timeout:'5'})){
@@ -49,7 +51,7 @@ export function start(input){
   if(url.protocol!=='postgresql:'||!url.password||url.username!==attestation.privateRole||
     [...url.searchParams.keys()].some(k=>!['connection_limit','sslmode','sslaccept','sslcert','connect_timeout','pool_timeout','socket_timeout'].includes(k)))deny()
   const raw=new privateDriver.PrismaClient({datasourceUrl:url.href,log:[]})
-  const store=new HostedMcpPrivateStore(privateFacade(raw,attestation),input.encryption,{requireConsent:true,consentPins:new Map([
+  const store=new HostedMcpPrivateStore(privateFacade(raw,attestation,ticket),input.encryption,{requireConsent:true,consentPins:new Map([
     [pin.organizationId,{consentActorId:pin.id,consentReference:c.consent}]
   ])})
   const pilot=Object.freeze({...base,
@@ -66,11 +68,22 @@ export function start(input){
   const {app}=createMcpApp({enabled:true,issuer,pathPrefix:'/api/legalhub',clients,
     cookieKeys:input.cookies,jwks:input.jwks,store,analytics:pilot,servingAuthority:pilot,ingressGuard:guard})
   function serve(req,res){
+    try{ticket?.assertFresh()}catch{res.writeHead(503);return res.end()}
     if(!guard(req)){res.writeHead(403);return res.end()}
     if(req.url==='/api/legalhub/bridge'&&req.method==='GET')return bridge(res,c)
     return app(req,res)
   }
-  return {serve,raw,store}
+  async function preflight(){
+    if(!ticket)deny()
+    return store.locked(pin.organizationId,async tx=>{
+      if(!await store.enabled(pin.organizationId,tx))deny()
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${pin.organizationId},0))`
+      const rows=await tx.$queryRaw`SELECT payload FROM analytics_private."Release" WHERE organization=${pin.organizationId} AND month='synthetic-projection-v2'`
+      validateProjection(rows,c)
+      return true
+    })
+  }
+  return {serve,raw,store,preflight}
 }
 let current
 export default function handle(req,res){
