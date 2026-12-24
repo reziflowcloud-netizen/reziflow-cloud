@@ -1,4 +1,4 @@
-import {platformNames,requestMetadata} from './platform.mjs'
+import {platformNames,requestMetadata,launcherNames} from './platform.mjs'
 import {createHash,createPublicKey,verify} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {physicalTargetHash} from '../src/lib/mcp/hostedProfile.mjs'
@@ -47,7 +47,7 @@ const liveNames=['MCP_ENABLED','MCP_SERVING_CONFIG','VERCEL','VERCEL_ENV','VERCE
   ...platformNames,...requestMetadata]
 function environment(){
   const names=Object.keys(process.env).sort()
-  if(names.some(k=>!baseNames.includes(k)&&!liveNames.includes(k)))deny()
+  if(names.some(k=>!baseNames.includes(k)&&!liveNames.includes(k)&&!launcherNames().includes(k)))deny()
   return digest(names.filter(k=>!requestMetadata.includes(k)).map(k=>[k,k==='MCP_SERVING_CONFIG'?'signed-config':process.env[k]]))
 }
 

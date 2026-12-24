@@ -26,11 +26,13 @@ No CRM schema change. No hosted authorization follows from a fixture PASS.
    Publisher NOLOGIN and zero sessions required before service.
 4. Build from the reviewed checkout following testrezidents.yml with the
    target Linux Prisma engine. Use node serving/build.mjs --release-roots
-   with JSON public Ed25519 PEM keys release and custody on stdin from two
-   independent controls. Never use --isolated-review or CI keys for release.
+   with distinct public Ed25519 PEM keys release and custody on stdin.
+   For synthetic TestRezidents only, authorization 8048402319 allows one
+   trusted operator to hold both separate protected keys. Check release
+   and custody facts separately. This does not provide two-person control. Never use --isolated-review or CI keys for release.
    Package each handler using pack(emptyRoot,'serving/out',side,publicCA).
-   Preserve the CRM login app, prepend only the /bridge and /decision
-   fragment, include the login continuation fix. Use the exact CA path
+   Preserve the CRM login app, include only /bridge on CRM and host
+   /session and /decision on the isolated authority, include the login continuation fix. Use the exact CA path
    for the function. For Session 5432 pin the private transport, username
    role.PROJECTREF, route hash and CA digest. Verify actual TLS and role.
 5. Pre-register two public PKCE clients with exact callbacks obtained on
@@ -42,7 +44,7 @@ No CRM schema change. No hosted authorization follows from a fixture PASS.
 6. Verify immutable bytes, effective environment and project assignments,
    control-plane permissions and secret versions independently at release.
    Use the strict release and custody schemas in pilot.mjs, approved-release
-   mode and actual issuance times. Each independent operator signs once
+   mode and actual issuance times. Sign each statement once
    with issue() in delivery.mjs. Deliver the linked pair once via deliver()
    after assignment of the exact ID. Do not copy application self-claims.
    Check the installation, backend graph and CRM witness before admitting

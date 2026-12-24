@@ -1,3 +1,4 @@
+import {launcherNames} from '../../serving/platform.mjs'
 import {generateKeyPairSync} from 'node:crypto'
 import {writeFileSync,readFileSync,renameSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -22,3 +23,15 @@ execFileSync(process.execPath,['serving/build.mjs','--release-roots'],{input:JSO
 renameSync('serving/out','serving/candidate')
 console.log('OFFLINE_PUBLIC_ROOTS_PASS')
 execFileSync(process.execPath,['serving/build.mjs','--isolated-review'],{stdio:'inherit'})
+
+{
+  const old=process.env
+  try {
+    process.env={VERCEL:'1',LD_PRELOAD:'/opt/rust/connect_guard.so',SHLVL:'0',OPENSSL_CONF:'/tmp/fake'}
+    assert.deepEqual(launcherNames(),['LD_PRELOAD','SHLVL'])
+    process.env.LD_PRELOAD='/tmp/fake'
+    assert.deepEqual(launcherNames(),['SHLVL'])
+    delete process.env.VERCEL
+    assert.deepEqual(launcherNames(),[])
+  } finally { process.env=old }
+}

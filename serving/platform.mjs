@@ -9,3 +9,14 @@ export const platformNames=[
   'VERCEL_GIT_COMMIT_AUTHOR_LOGIN','VERCEL_GIT_COMMIT_AUTHOR_NAME','VERCEL_GIT_PULL_REQUEST_ID'
 ]
 export const requestMetadata=['TRACEPARENT','TRACESTATE','VERCEL_PARENT_SPAN_ID','VERCEL_IPC_PATH']
+
+// Vercel's production Node 24 launcher injects these before the handler.
+const launcher={
+  LD_PRELOAD:'/opt/rust/connect_guard.so',
+  LD_LIBRARY_PATH:'/var/lang/lib:/lib64:/usr/lib64:/var/runtime:/var/runtime/lib:/var/task:/var/task/lib:/opt/lib',
+  OPENSSL_CONF:'/opt/rust/openssl/openssl-pqc-aws-node.cnf',
+  SHLVL:'0'
+}
+export function launcherNames(){
+  return process.env.VERCEL==='1' ? Object.keys(launcher).filter(k=>process.env[k]===launcher[k]) : []
+}
