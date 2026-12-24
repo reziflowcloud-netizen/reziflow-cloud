@@ -1,0 +1,54 @@
+name: Isolated MCP package (no deployment)
+on:
+  pull_request:
+    branches: ['codex/durable-split-8043356535']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      MCP_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - name: Build isolated Node handlers
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d /tmp/lh-app-XXXXXX)
+          chmod 755 "$dir"
+          echo "SPLIT_DIR=$dir" >> "$GITHUB_ENV"
+          git archive HEAD | tar -x -C "$dir"
+          cd "$dir"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/prisma/build/index.js generate
+          sed -i '/provider = "prisma-client-js"/a\  binaryTargets = ["native", "rhel-openssl-3.0.x"]' serving/private.prisma
+          node node_modules/prisma/build/index.js generate --schema serving/private.prisma
+          npm ci --prefix serving --ignore-scripts --no-audit --no-fund
+          node serving/build.mjs
+      - name: Package outside repository and smoke-test without credentials
+        run: |
+          set -euo pipefail
+          cd "$SPLIT_DIR"
+          stage=$(mktemp -d)
+          node serving/pack-off.mjs "$stage"
+          env -i PATH="$PATH" node tests/durable/off-package.mjs "$stage"
+          tar -C "$stage" -czf "$RUNNER_TEMP/legalhub-off.tgz" .vercel/output
+          cd "$RUNNER_TEMP"
+          sha256sum legalhub-off.tgz
+      - name: Retain isolated output only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: legalhub-off
+          path: ${{ runner.temp }}/legalhub-off.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
