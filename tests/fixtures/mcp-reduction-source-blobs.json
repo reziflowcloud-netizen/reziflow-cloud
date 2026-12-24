@@ -201,7 +201,9 @@
     {
       "path": "src/lib/mcp/runtime.ts",
       "source": "integrated54",
-      "blob": "73f8a6c20bb143cbfc708fb713b952fb75e6d0d6"
+      "blob": "658ce9b6e72c1fd4b77e75e056f9aee890e34bb9",
+      "hostedProfilePredecessorBlob": "73f8a6c20bb143cbfc708fb713b952fb75e6d0d6",
+      "hostedProfileReviewedDelta": "Dedicated profile uses same-session guarded readers/private store, bounded outer admission and one per-isolate shared runtime/client registry; legacy synthetic branches preserved."
     },
     {
       "path": "src/lib/mcp/schemas.mjs",
@@ -231,7 +233,9 @@
     {
       "path": "tests/mcp-https-edge.mjs",
       "source": "integrated54",
-      "blob": "cd927e8af259b0ae9ab69849159117a12b2dd877"
+      "blob": "b2bb69d31d4e10e4bb03910f9cc62283550861ae",
+      "hostedProfilePredecessorBlob": "cd927e8af259b0ae9ab69849159117a12b2dd877",
+      "hostedProfileReviewedDelta": "Retired unsafe legacy Production activation is now an expected refusal; standalone verified TLS/metadata/ingress helper scope remains, actual Next profile moved to the new full synthetic test."
     },
     {
       "path": "tests/mcp-pilot-preflight.mjs",
@@ -356,7 +360,9 @@
     {
       "path": "src/lib/authToken.ts",
       "source": "protected64",
-      "blob": "ed17d5bf6d119e4cde14d97f40579439e0ea38b6"
+      "blob": "5deb933313183a125b6ee5aa4b7f317c9384f215",
+      "hostedProfilePredecessorBlob": "ed17d5bf6d119e4cde14d97f40579439e0ea38b6",
+      "hostedProfileReviewedDelta": "Dedicated profile selects its own session key; ordinary and77 keys unchanged when mode is absent."
     },
     {
       "path": "src/lib/sharedDemo.ts",
@@ -670,27 +676,35 @@
     },
     {
       "path": "src/lib/mcp/hostedHandler.ts",
-      "blob": "113c730fd3361fec0a883c48f36bfa77947da446",
+      "blob": "0e2574ce14240fac7a953b68a3b1838bce1198ca",
       "previousReviewedBlob": "1ef06fe644fa45d7d0892c4e3f561f8aec7b3dd2",
-      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt"
+      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt",
+      "hostedProfilePredecessorBlob": "113c730fd3361fec0a883c48f36bfa77947da446",
+      "hostedProfileReviewedDelta": "Dedicated canonical middleware-to-Node ingress proof; existing77 ingress and WeakSet retained."
     },
     {
       "path": "src/lib/mcp/hostingConfig.mjs",
-      "blob": "ca1eb7c96763b5a17d8a7ffb6de075d07eba01dd",
+      "blob": "fb1e36fd25940691141aeba6f72cf5b162bdbd4e",
       "previousReviewedBlob": "ade00677926050dffe603d884a3cc42e9fe85ad6",
-      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt"
+      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt",
+      "hostedProfilePredecessorBlob": "ca1eb7c96763b5a17d8a7ffb6de075d07eba01dd",
+      "hostedProfileReviewedDelta": "Strict v2 dispatch and refusal of legacy Production activation; pure legacy manifest parser and77 synthetic paths retained."
     },
     {
       "path": "src/app/api/auth/login/route.ts",
-      "blob": "8eb93fcbabade04a94d0d00bbc1c4c30c2f59d75",
+      "blob": "6db6c2e7ca9655d91212d984f8630a0a83d9d006",
       "previousReviewedBlob": "c538c34b56e11a883d99a5f6b4d896872afda57c",
-      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt"
+      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt",
+      "hostedProfilePredecessorBlob": "8eb93fcbabade04a94d0d00bbc1c4c30c2f59d75",
+      "hostedProfileReviewedDelta": "Profile-only verified ingress, bounded body/shared quota, approved actor/tenant query, dedicated cookie and safe connections return; old modes retained."
     },
     {
       "path": "src/lib/prisma.ts",
-      "blob": "a302cee2ce298b0ad2efe64ecec16f3bccd0ffd5",
+      "blob": "1630808b5a7cfd7bd998fb23cca25f2cf20aed6a",
       "previousReviewedBlob": "46b7a16f77ccce6d338383a224ebbfafebdf1182",
-      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt"
+      "reviewedDelta": "Explicit isolated pilot guard; see isolatedPilotIntentionalDelta and actual fixture receipt",
+      "hostedProfilePredecessorBlob": "a302cee2ce298b0ad2efe64ecec16f3bccd0ffd5",
+      "hostedProfileReviewedDelta": "Profile-only registry-bound auth client with no legacy-client/main-datasource fallback; old modes retained."
     }
   ],
   "documentationPrivacyExceptions": [
@@ -705,5 +719,21 @@
     "src/lib/prisma.ts: default-OFF isolated synthetic auth datasource with strict CA verification and pool2; ordinary client unchanged",
     "src/lib/auth.ts: default-OFF same-session read-only current-session validation via isolated auth role",
     "src/middleware.ts: local host normalization, pilot-only route scope and private HTTPS proxy proof; ordinary exclusions preserved"
+  ],
+  "hostedProfileBaseline": "252d086690a7af7cd29aeb469777f4c884322a3b",
+  "hostedProfileIntentionalDelta": [
+    "src/lib/mcp/runtime.ts: Dedicated profile uses same-session guarded readers/private store, bounded outer admission and one per-isolate shared runtime/client registry; legacy synthetic branches preserved.",
+    "src/lib/authToken.ts: Dedicated profile selects its own session key; ordinary and77 keys unchanged when mode is absent.",
+    "src/lib/mcp/hostedHandler.ts: Dedicated canonical middleware-to-Node ingress proof; existing77 ingress and WeakSet retained.",
+    "src/lib/mcp/hostingConfig.mjs: Strict v2 dispatch and refusal of legacy Production activation; pure legacy manifest parser and77 synthetic paths retained.",
+    "src/app/api/auth/login/route.ts: Profile-only verified ingress, bounded body/shared quota, approved actor/tenant query, dedicated cookie and safe connections return; old modes retained.",
+    "src/lib/prisma.ts: Profile-only registry-bound auth client with no legacy-client/main-datasource fallback; old modes retained.",
+    "src/lib/auth.ts: profile-only independent ingress/current-role/tenant session validation; ordinary and77 behavior retained.",
+    "src/lib/mcp/server.mjs: cookie name selected by profile; OAuth/privacy/PKCE/locks remain unchanged.",
+    "src/middleware.ts: dedicated canonical ingress/inner proof and route isolation, profile login target; old exclusions/mode retained.",
+    "src/app/api/auth/logout/route.ts: dedicated ingress and secure dedicated-cookie deletion only; legacy cookie retained.",
+    "src/app/login/page.tsx: exact safe server return for dedicated login, consent return still first; normal login unchanged.",
+    "New hosted-profile modules/tests/SQL: measured in the new code commit; no source migration, Analytics or old77 mode change.",
+    "tests/mcp-https-edge.mjs: retired legacy Production Next-positive fixture replaced with explicit refusal plus standalone TLS/helper rehearsal; historical proof retained and new full Next profile tested separately."
   ]
 }

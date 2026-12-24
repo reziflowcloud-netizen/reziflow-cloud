@@ -1,3 +1,8 @@
+import {hostedProcessClients} from './hostedProfileClients'
+import {HostedMcpPrivateStore} from './hostedProfileAdmission.mjs'
+import {hostedProfileConfig} from './hostedProfile.mjs'
+import {guardedHostedClient} from './hostedProfileAttestation'
+import {hostedProfileAuthRead} from './hostedProfileAuth'
 import { PrismaClient } from '@prisma/client'
 import { prisma } from '../prisma'
 import { createAnalyticsService } from '../analytics/service'
@@ -9,6 +14,17 @@ import {assertHostingRole} from './hostingRoles'
 let singleton:ReturnType<typeof initialize>|undefined
 function initialize(){
   const hosted=mcpHostingConfig()
+  if(hosted?.hostedProfile){
+    const clients=hostedProcessClients(hosted),rawCrm=clients.reader,rawLedger=clients.private
+    const crm=guardedHostedClient(rawCrm,'reader',hosted),ledger=guardedHostedClient(rawLedger,'private',hosted),releases=new PostgresAnalyticsReleaseStore(ledger,{pins:new Map(hosted.manifest.pilots.map(p=>[p.organization,p.releaseHash]))})
+    const base=createAnalyticsService(crm,releases),allowed=new Map(hosted.manifest.pilots.map(p=>[p.organization,p]))
+    const pilot=(p:Parameters<typeof base.catalog>[0])=>{if(allowed.get(p.organizationId)?.consentActorId!==p.id)throw Error('MCP_PILOT_NOT_APPROVED')}
+    return {store:new HostedMcpPrivateStore(ledger,hosted.privateKey,{requireConsent:true,consentPins:allowed}),analytics:{catalog:async(p:Parameters<typeof base.catalog>[0])=>{pilot(p);return base.catalog(p)},query:async(p:Parameters<typeof base.query>[0],q:unknown)=>{pilot(p);return base.query(p,q)}},assertSeparate:async()=>{
+      const current=hostedProfileConfig()
+      if(!current?.enabled||current.profileDigest!==hosted.profileDigest)throw Error('MCP_HOSTED_PROFILE_REFUSED')
+      await Promise.all([hostedProfileAuthRead(prisma,async()=>undefined),releases.assertSeparateFrom(crm)])
+    }}
+  }
   if(hosted){
     const bounded=(raw:string)=>{const u=new URL(raw);for(const [k,v] of Object.entries({connection_limit:'2',connect_timeout:'5',pool_timeout:'5',socket_timeout:'5'}))u.searchParams.set(k,v);return u.href}
     const crm=new PrismaClient({datasourceUrl:bounded(hosted.crmUrl),log:[]}),ledger=new PrismaClient({datasourceUrl:bounded(hosted.privateUrl),log:[]}),releases=new PostgresAnalyticsReleaseStore(ledger,{pins:new Map(hosted.manifest.pilots.map(p=>[p.organization,p.releaseHash]))})
@@ -29,4 +45,16 @@ function initialize(){
   const ledger=new PrismaClient({datasourceUrl:target.href}),releases=new PostgresAnalyticsReleaseStore(ledger)
   return {store:new McpPrivateStore(ledger,key),analytics:createAnalyticsService(prisma,releases),assertSeparate:()=>releases.assertSeparateFrom(prisma)}
 }
-export async function mcpRuntime(){singleton??=initialize();await singleton.assertSeparate();return singleton}
+const hostedRuntimeKey=Symbol.for('legalhub.mcp.hosted-profile-v2.runtime')
+export async function mcpRuntime(){
+  const config=hostedProfileConfig()
+  if(config){
+    if(!config.enabled)throw Error('MCP_DISABLED')
+    const globals=globalThis as unknown as {[key:symbol]:{profileDigest:string;runtime:ReturnType<typeof initialize>}|undefined}
+    let retained=globals[hostedRuntimeKey]
+    if(retained&&retained.profileDigest!==config.profileDigest)throw Error('MCP_HOSTED_PROCESS_CONFIGURATION_REFUSED')
+    if(!retained){retained={profileDigest:config.profileDigest,runtime:initialize()};globals[hostedRuntimeKey]=retained}
+    await retained.runtime.assertSeparate();return retained.runtime
+  }
+  singleton??=initialize();await singleton.assertSeparate();return singleton
+}

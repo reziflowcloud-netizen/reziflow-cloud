@@ -56,6 +56,21 @@ and RU/UA/PL translations. Make targeted changes with evidence of need.
   deployment/merge, new spend, Stripe, R1/R2 or installed Runner switch. MCP stays
   OFF outside explicitly isolated synthetic tests. Never merge/deploy proof-only70.
 
+## Coordinator8027132641 — deployable profile, development offline only
+- Preserve accepted77 and78 plus original failed/success evidence. Implement the
+  separate deployable hosted auth/canonical-ingress profile on this dependent draft;
+  keep77 loopback-only mode strict and byte-unchanged. No main CRM datasource change.
+- Development uses disposable synthetic databases/origins and an explicit test
+  transport only. Real auth/reader must attest the same CRM physical target; private
+  store stays separate. Require strict TLS, exact roles/actors, pins and consent.
+- Derive/enforce aggregate runtime-instance and publisher connection budgets; no
+  inferred capacity, self-reported concurrency or unknown topology activation.
+- The30-minute external technical verification is CONDITIONAL on separate explicit
+  owner approval, not granted by executing this task. Without it remain offline.
+- No live pilot, Production/provider access, live auth SQL/credentials/grants,
+  env/deployment/merge/SSL/R1/R2/Runner change, new cost or Stripe. The accepted single
+  storage delivery must NEVER be repeated. No66/global cutover work in this batch.
+
 ## Verify and finish
 - Use isolated synthetic tenants and disposable DBs. Check target first. Reuse
   relevant .github/workflows and tests. Verify success and refusal across roles
