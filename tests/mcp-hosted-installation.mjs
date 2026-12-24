@@ -86,3 +86,21 @@ test('offline fleet envelope covers overlap, route limits, helpers and shared se
   assert.equal(check({}),'MODEL_FITS_ONLY')
  }finally{f.close()}
 })
+test('reported role ceilings fit only an enforced singleton with no rollout overlap',()=>{
+ const f=fixture()
+ try{
+  const p=f.p,c=p.capacity
+  Object.assign(c,{hardMaxInstances:1,readerPool:2,authPool:1,privatePool:2,
+    authRoleLimit:1,readerRoleLimit:2,privateRoleLimit:2,crmAllocation:3,privateAllocation:2})
+  c.credentialScopeSha256=sha(installationCredentialScopeDocument(p))
+  const side=k=>({cluster:c[k+'ClusterHash'],route:c[k+'RouteHash'],serverMax:40,reserved:3,
+    otherPeak:20,helpers:0,routeAvailable:4})
+  const e={scope:c.credentialScopeSha256,reference:c.reference,allRevisions:true,publisherOverlap:false,
+    enforcedMax:1,oldPeak:0,newPeak:1,crm:side('crm'),private:side('private')}
+  assert.equal(checkOfflineBudget(p,e),'MODEL_FITS_ONLY')
+  assert.equal(checkOfflineBudget(p,{...e,oldPeak:1}),'ADMISSION_REFUSED')
+  c.hardMaxInstances=2
+  c.credentialScopeSha256=sha(installationCredentialScopeDocument(p))
+  assert.equal(checkOfflineBudget(p,{...e,enforcedMax:2,scope:c.credentialScopeSha256}),'EVIDENCE_REFUSED')
+ }finally{f.close()}
+})

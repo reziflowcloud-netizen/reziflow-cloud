@@ -2,7 +2,7 @@
 
 ## Issue57 /8036761874 - offline preparation, pilot OFF
 
-See docs/issue57-8036761874.md. Nine role terms, private operator bootstrap and fleet budget modeled. Synthetic PG32 passed. Prior live STOP preserved, subterm and real pins unknown. Coordinator owns Supabase. No replay or activation.
+See docs/issue57-8036761874.md. Nine role terms, private operator bootstrap and fleet budget modeled. Synthetic PG18 passed 39 checks. STOP preserved. Coordinator 8037604837 confirmed exact active admin and outward ADMIN edge. Local pins absent. Delegation reproduced, no managed exception. Publisher LOGIN blocks serving. No replay or activation.
 
 ## Issue57 /8034198789 — DB tenant isolation fixed; live role safety STOP (2026-12-24)
 

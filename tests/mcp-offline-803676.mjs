@@ -71,3 +71,13 @@ test('SQL, physical target and single hosted pilot must match the same sealed pa
   p.pilots.push(p.pilots[0])
   assert.throws(run)
 })
+import {sealCoordinatorTransfer} from '../scripts/security/mcp-pin-handoff.mjs'
+test('offline coordinator transfer checks both private transcriptions with no SQL',()=>{
+  const entry={...plan.selector,...pins,target:plan.target,operator:plan.operator,matches:1,
+    status:'active',role:'admin',restrictedAccess:false}
+  const run=edit=>sealCoordinatorTransfer(plan,key,entry,{...entry,...edit})
+  assert.equal(verifyLocalPins(run({}),plan,key,pins),'LOCAL_PINS_MATCH')
+  for(const edit of [{matches:2},{restrictedAccess:true},{principalId:44},{organizationId:'foreign'},
+    {role:'employee'},{target:null},{operator:null},{email:'other@example.invalid'},{status:'inactive'}])
+    assert.throws(()=>run(edit),/PRIVATE_HANDOFF_REFUSED/)
+})

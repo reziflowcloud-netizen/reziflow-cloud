@@ -74,3 +74,21 @@ export function verifyInstallationPins(packet,plan,key,sql,template) {
     return 'INSTALLATION_PINS_MATCH'
   } catch { refuse() }
 }
+
+// Local-only import of two independent protected transcriptions, never a lookup.
+// Custody and operator identity must be established outside this comparison.
+export function sealCoordinatorTransfer(plan,key,observed,confirmed) {
+  try {
+    const aad=context(plan)
+    for(const entry of [observed,confirmed]){
+      if(entry.matches!==1 || entry.target!==plan.target || entry.operator!==plan.operator ||
+         entry.organizationName!==plan.selector.organizationName || entry.email!==plan.selector.email ||
+         entry.status!=='active'||entry.role!=='admin'||entry.restrictedAccess!==false) refuse()
+    }
+    const pins=check(observed,plan), other=check(confirmed,plan)
+    if(pins.organizationId!==other.organizationId||pins.principalId!==other.principalId) refuse()
+    const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',key,iv)
+    cipher.setAAD(aad)
+    return Buffer.concat([iv,cipher.update(JSON.stringify(pins)),cipher.final(),cipher.getAuthTag()])
+  } catch { refuse() }
+}
