@@ -84,6 +84,26 @@ and RU/UA/PL translations. Make targeted changes with evidence of need.
   missing identities and unavailable physical/fleet facts stay UNKNOWN. No main
   CRM or owner-credential substitution. Keep accepted79 app source unchanged.
 
+## Coordinator8031799142 +8031920168 — new authorized metadata window
+- New owner authorization8031920168 supersedes only the earlier pending-approval
+  sentence. Preserve original8031499480 intent/wrapper/approval/receipt untouched.
+  New scoped execution must have its own fixed durable record; no duplicate/replay.
+- Complete Windows-to-Node-to-real-Prisma-to-strict-TLS synthetic PostgreSQL and
+  sanitized receipt preflight first. Local preparation/dry runs/fixes are offline,
+  repeatable, and consume no live window. Bind validated inputs and recheck them.
+- Start live record immediately before first external dispatch. Thirty minutes
+  from dispatch; extension for the SAME defined verification is authorized when
+  needed, with reason/elapsed recorded and individual operations always bounded.
+- Existing approved profiles/selected LegalHub targets, own connection technical
+  metadata and approved configuration only. No business/auth queries, other
+  sessions, new access/credentials/grants or owner/main-app substitution. Missing
+  profile is UNKNOWN; historical NOLOGIN is not a current observed role state.
+- Continue independent auth/reader least-privilege setup/rollback and application
+  build/runtime binding on synthetic fixtures. Future pilot named admin only;
+  demo login remains, demo MCP denied. No assumption of continuous owner-PC host.
+- No Production mutation, live auth SQL/roles/grants, provider/model/tunnel calls,
+  deployment/merge/env/SSL, expense, Stripe, Runner/R1/R2 or storage replay/activation.
+
 ## Verify and finish
 - Use isolated synthetic tenants and disposable DBs. Check target first. Reuse
   relevant .github/workflows and tests. Verify success and refusal across roles

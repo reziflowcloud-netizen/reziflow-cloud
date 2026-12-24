@@ -1,0 +1,43 @@
+{
+  "task": "8031799142+8031920168",
+  "dependencyHead": "13055d66970158fc9208be46f9e8ee1e2e192e51",
+  "preservedApplicationBaseline": "e04c8150fe119f28cfe9cf2af47597fd80207311",
+  "originalCount": 446,
+  "expectedCount": 449,
+  "changes": {
+    "src/lib/mcp/hostedProfile.mjs": {
+      "before": "9c22cdd521bbf86845ad028f2a59db5099cc4b79",
+      "after": "7da0e1906a54dbd188c24189a0feba7ba8b5b883",
+      "reason": "Require packaged build/runtime policy binding; strict version3 transport username and namespace-aware route pins; legacy version2 unchanged."
+    },
+    "src/lib/mcp/hostedProfileAuth.ts": {
+      "before": "c4835cf71a01283028bd21e7e7cea9252dc2f047",
+      "after": "009b184b6efdd0495a473eeabf186f9fff6d70cb",
+      "reason": "Named pinned pilot current administrative capability guard in the existing bounded read-only transaction; ordinary CRM/demo branch unchanged."
+    },
+    "src/lib/mcp/hostedProfileClients.ts": {
+      "before": "160f5063d0b865e7a57d7891ac7dfd5d29b5f1c5",
+      "after": "af63cf81d3e89b5d8fbbed0cab5db05304b7831b",
+      "reason": "Actual typed CRM profile factory in existing cross-bundle registry; exactly one auth and one reader, private client unchanged."
+    },
+    "src/lib/mcp/hostedProfileIngress.ts": {
+      "before": "988cac0f8922758ec0c4825f0c271517bd520845",
+      "after": "fc708c70821246a6319ffcbe7a00b296541c3ee8",
+      "reason": "Edge-safe immutable build/runtime identity verification using the same profile SHA; no Node import in Edge."
+    }
+  },
+  "additions": {
+    "src/lib/mcp/applicationBuildIdentity.mjs": {
+      "after": "891e7015037870a0c558e9e4dcd73e4d308a1dea",
+      "reason": "NEW pure server/Edge immutable build identity validation with strict fields and no activation grant."
+    },
+    "src/lib/mcp/crmPilotProfiles.ts": {
+      "after": "7e4c57350fe5bc14042f11c967268c6da42dbec3",
+      "reason": "NEW typed profiles and actual Prisma adapters with explicit binding kind, missing-profile UNKNOWN, named-admin/current-role checks and narrow datasource purposes."
+    },
+    "src/lib/mcp/generatedBuildIdentity.mjs": {
+      "after": "d73f7ca1973757c3cb89750382826ea36e7b4d80",
+      "reason": "NEW tracked default-null module; approved isolated build may generate only nonsecret binding."
+    }
+  }
+}

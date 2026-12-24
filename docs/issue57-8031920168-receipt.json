@@ -1,0 +1,127 @@
+{
+  "task": [
+    "8031799142",
+    "8031920168"
+  ],
+  "authorization": "8031920168",
+  "dependencyHead": "13055d66970158fc9208be46f9e8ee1e2e192e51",
+  "status": "CODE_PREPARATION_COMPLETE_ACTUAL_QUALIFICATION_UNKNOWN_MCP_OFF",
+  "actualWindowReceiptSha256": "3af06baf8abff11987e944ef8a4b01a7640388b111fa93da7d92045b2f53780b",
+  "actualWindow": {
+    "authorization": "8031920168",
+    "scope": "own-technical-metadata",
+    "status": "PARTIAL_OR_UNKNOWN",
+    "phase": "external-window-closed",
+    "externalWindowStarted": true,
+    "actualConnectionRequests": 1,
+    "profiles": [
+      {
+        "blocker": "APPROVED_LOCAL_PROFILE_MISSING",
+        "status": "UNKNOWN",
+        "connectionRequested": false,
+        "purpose": "web-auth"
+      },
+      {
+        "blocker": "APPROVED_LOCAL_PROFILE_MISSING",
+        "status": "UNKNOWN",
+        "connectionRequested": false,
+        "purpose": "analytics-reader"
+      },
+      {
+        "type": "result",
+        "purpose": "private-runtime",
+        "status": "UNKNOWN",
+        "blocker": "LOCAL_OR_DRIVER_REFUSED",
+        "connectionRequested": true,
+        "networkCalls": null,
+        "prismaLoaded": true,
+        "driverCode": "P2024",
+        "sqlstate": null,
+        "driverCategory": "DRIVER_REFUSED"
+      }
+    ],
+    "businessQueries": 0,
+    "otherSessionQueries": 0,
+    "productionChanges": 0,
+    "integrationEnabled": false,
+    "replayAllowed": false,
+    "ownedNodeJobsStopped": true,
+    "extensions": [],
+    "validation": {
+      "provenanceFilesChecked": 8,
+      "sourceFilesChecked": 11,
+      "status": "PASS",
+      "prismaLoaded": false,
+      "networkCalls": 0
+    },
+    "firstDispatchUtc": "2026-12-24T12:27:09.7411362+00:00",
+    "endUtc": "2026-12-24T12:27:11.0000863+00:00",
+    "elapsedSeconds": 1.259
+  },
+  "actualConnectionRequestsMeaning": "logical Prisma database requests, not measured TCP handshakes",
+  "actualCallbackAndMetadataCounters": "NOT_RECORDED_IN_EXECUTED_VERSION",
+  "actualRemoteCause": "UNKNOWN; P2024 alone is not proof of role, TLS, physical target, NOLOGIN, fleet exhaustion or the synthetic latency cause",
+  "executedBeforeOfflineRepair": {
+    "wrapperSha256": "ea56523fbb29a8a9539de940a0906638de625e481fb3f9ccb28677f8b88256c1",
+    "probeSha256": "eecd95c78326df0f2f4f1e0aab048a4ee38ac282a529164ea26aa38850cfa3db",
+    "adapterSha256": "684ab2e613164f819d4dd00c0e3eb35ddd39a586e880a0dffd93535323c768b9",
+    "sourceCopiesAndOriginalResultFrozen": true,
+    "initialRuntimeLibraryPinOmissionLaterFoundAndRepaired": true
+  },
+  "old8031499480Preserved": true,
+  "actualWindowReopenedOrReplayed": false,
+  "externalExtensionUsed": false,
+  "correctedZeroNetworkPreflight": {
+    "status": "LOCAL_PREFLIGHT_PASS",
+    "networkCalls": 0,
+    "prismaLoaded": false,
+    "actualConnectionRequests": 0,
+    "sourceFilesChecked": 12,
+    "provenanceFilesChecked": 8,
+    "intentOrResultChanged": false
+  },
+  "localVerification": {
+    "actualWindowsPrismaTlsPipeline": "A3 executed-source proof PASS13 cases; A5 final corrected/pinned proof PASS15 cases, 76.594s",
+    "coldAcquisition": "controlled raw TCP delay1500ms: legacy P2024 before callback; corrected bounded pool5s/maxWait5s PASS; not retrospective live classification",
+    "focusedWindowTests": 10,
+    "crmServingAndRoleTests": "A8 PASS14 checks/14 phases in51.968s with exact16/31 setup/auth-only rollback",
+    "focusedCrmTests": 7,
+    "applicationBinding": "combined449 source ordinary-OFF and synthetic-bound/MCP-OFF Next builds PASS;14 focused tests;73535 artifact traces, identity absent79 client files",
+    "independentReview": "No unresolved blocking source findings; runtime/library.js required-pin finding closed after A5",
+    "allOwnedSyntheticProcessesStopped": true,
+    "proofs": [
+      "issue57-8031920168-window-proof.json",
+      "issue57-8031920168-latency-proof.json",
+      "issue57-8031920168-runtime-pin-proof.json",
+      "issue57-8031920168-crm-profiles.json",
+      "issue57-8031920168-build-binding.json",
+      "issue57-8031920168-ci-fixture-proof.json"
+    ],
+    "finalCombinedGuardRun": {
+      "tests": 67,
+      "pass": 67,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 12506.1149
+    },
+    "standaloneHttpsHelper": "PASS with explicit dead synthetic DATABASE_URL and MCP_ENABLED=false; initial unset-environment launch refused before helper work; no live effects",
+    "fixtureChildOwnerCorrection": "Focused PASS5.641s:3 exclusive current-owner/protected-DACL directories, existing-dir refusal unchanged, actual wrapper zero-network ValidateOnly, fixed-label redaction. Source/probe unchanged; first CI blocker not retrospectively identified."
+  },
+  "retainedLocalApprovalFlagsOnly": {
+    "requestedOrganizationAndNamedPersonalAccountMetadataPresent": true,
+    "personalAndDemoDistinct": true,
+    "resolvedPrincipalIdsVerified": false,
+    "providerPrivacyPreferencesVerified": false,
+    "providerRetentionEndDateVerified": false,
+    "immutableClosedMonthHashVerified": false,
+    "currentLiveConsentInspected": false
+  },
+  "remainingGates": [
+    "Current private-runtime transport/session/physical-target qualification remains UNKNOWN after P2024.",
+    "Complete approved CRM web-auth and reader runtime profiles are missing locally; actual NOLOGIN is not inferred.",
+    "Named-principal resolution, exact immutable release and provider privacy/retention verification remain unestablished by retained metadata; no auth/business query was permitted here.",
+    "Authoritative all-revision serving capacity/available backend headroom and exact deployment/profile/capacity receipt supply remain unqualified.",
+    "Real hosted ingress, isolated input/key custody, later specifically approved role/deployment/consent/vendor operations; no continuous owner-PC assumption."
+  ],
+  "ci": "PENDING_PUBLICATION; exact final HEAD/jobs in dependent Draft PR and single Issue57 reply"
+}

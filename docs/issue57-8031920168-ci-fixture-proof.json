@@ -1,0 +1,49 @@
+{
+  "scope": "fixture-only exclusive private child directory + actual wrapper zero-network preflight",
+  "status": "PASS",
+  "directoriesOwnerAndDaclVerified": 3,
+  "existingDirectoryRefusedWithoutMutation": true,
+  "actualWrapperStatus": "LOCAL_PREFLIGHT_PASS",
+  "driverConnectionRequests": 0,
+  "networkCalls": 0,
+  "prismaLoaded": false,
+  "intentCreated": false,
+  "resultCreated": false,
+  "ownedNodeJobsStopped": true,
+  "sanitizedFailureDiagnosticTested": true,
+  "unexpectedValuesNotPrinted": true,
+  "ownedFixtureRemoved": true,
+  "protectedProfilesRead": false,
+  "liveWindowAccessed": false,
+  "oldProofsModified": false,
+  "fixtureSha256": "4b28dd7b03a4ca8c6fe7f206b16ec9852d9bf2299bc5f364576600db997e11f6",
+  "elapsedSeconds": 5.641,
+  "initialCiRawBlockerPublished": false,
+  "initialCiCauseRetrospectivelyProven": false,
+  "initialCi": {
+    "head": "f733f7196e345fd558abd027af7a13e471e685aa",
+    "url": "https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51589544680",
+    "linuxGuards": {
+      "tests": 67,
+      "pass": 67,
+      "fail": 0,
+      "skipped": 0,
+      "standaloneTlsHelper": "PASS"
+    },
+    "actualNextBuilds": "PASS ordinary_OFF and bound_default_OFF; 73302 traces/79 client files",
+    "windowsUnitTests": {
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0
+    },
+    "approvedAdapterParse": "PASS_NO_EXECUTION",
+    "windowsFixture": "REFUSED at full-zero-network-preflight before any Prisma request; original raw blocker not published",
+    "ownedPostgresAndJobsStopped": true,
+    "actualDriverConnectionRequests": 0
+  },
+  "repair": "Only fresh fixture case directories now use the accepted exclusive owner/DACL creator; existing paths are refused, not taken over. Wrapper/probe remain unchanged. Closed allowlist failure labels/counts added; no raw output or secret values.",
+  "limits": "Focused current-user owner/DACL and actual wrapper ValidateOnly proof; no full local PostgreSQL repeat. Exact-head new Windows CI runs the full synthetic metadata and CRM fixtures. This does not retrospectively prove the first CI cause and does not qualify the actual live UNKNOWN.",
+  "finalCi": "PENDING; see final Draft PR81 and Issue57 result",
+  "independentSourceReview": "PASS no blocking finding; native exclusive fresh owner/DACL creator and current-run owned-controls reuse only, closed diagnostics; wrapper/probe byte-unchanged. Reviewer did not replay tests or access live profiles."
+}

@@ -233,9 +233,11 @@
     {
       "path": "tests/mcp-https-edge.mjs",
       "source": "integrated54",
-      "blob": "b2bb69d31d4e10e4bb03910f9cc62283550861ae",
+      "blob": "ad7b719377c190dbe24cd73768b6001101cc53d0",
       "hostedProfilePredecessorBlob": "cd927e8af259b0ae9ab69849159117a12b2dd877",
-      "hostedProfileReviewedDelta": "Retired unsafe legacy Production activation is now an expected refusal; standalone verified TLS/metadata/ingress helper scope remains, actual Next profile moved to the new full synthetic test."
+      "hostedProfileReviewedDelta": "Retired unsafe legacy Production activation is now an expected refusal; standalone verified TLS/metadata/ingress helper scope remains, actual Next profile moved to the new full synthetic test.",
+      "verifiedWindowPredecessorBlob": "b2bb69d31d4e10e4bb03910f9cc62283550861ae",
+      "verifiedWindowReviewedDelta": "Explicit synthetic build-artifact argument accompanies existing fake-env helper input; actual application uses the packaged artifact only. Standalone TLS/refusal helper scope unchanged."
     },
     {
       "path": "tests/mcp-pilot-preflight.mjs",
@@ -735,5 +737,10 @@
     "src/app/login/page.tsx: exact safe server return for dedicated login, consent return still first; normal login unchanged.",
     "New hosted-profile modules/tests/SQL: measured in the new code commit; no source migration, Analytics or old77 mode change.",
     "tests/mcp-https-edge.mjs: retired legacy Production Next-positive fixture replaced with explicit refusal plus standalone TLS/helper rehearsal; historical proof retained and new full Next profile tested separately."
+  ],
+  "verifiedWindowBaseline": "13055d66970158fc9208be46f9e8ee1e2e192e51",
+  "verifiedWindowIntentionalDelta": [
+    "Only the reviewed standalone HTTPS helper pin is updated among the133 retained rows;15 Analytics and55 migrations are unchanged.",
+    "Application deltas have a separate exact4-changes/3-additions manifest; no blanket preservation exception."
   ]
 }

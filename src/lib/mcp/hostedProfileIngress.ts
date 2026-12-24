@@ -1,3 +1,6 @@
+import packagedBuildIdentity from './generatedBuildIdentity.mjs'
+import {applicationBuildIdentityDocument} from './applicationBuildIdentity.mjs'
+
 // Dedicated hosted profile ingress. No Node-only imports: middleware runs at the edge.
 export const HOSTED_PROFILE_MODE='dedicated-readonly-v1'
 type Env=Record<string,string|undefined>
@@ -14,7 +17,7 @@ export function canonicalHostedPath(raw:string,origin:string){
 export function hostedProfileRequestAllowed(path:string){
   return ['/login','/settings','/settings/ai-connections','/api/auth/login','/api/auth/me','/api/auth/logout','/api/mcp-connections','/.well-known/oauth-authorization-server/api/legalhub','/.well-known/oauth-protected-resource/api/legalhub/mcp'].includes(path)||path==='/api/legalhub'||path.startsWith('/api/legalhub/')
 }
-export async function hostedProfileEdgeConfig(env:Env=process.env){
+export async function hostedProfileEdgeConfig(env:Env=process.env,buildIdentity=packagedBuildIdentity){
   if(!env.MCP_HOSTED_PROFILE_MODE)return null
   try{
     if(env.MCP_HOSTED_PROFILE_MODE!==HOSTED_PROFILE_MODE||env.MCP_ISOLATED_PILOT_MODE||env.MCP_ISOLATED_PILOT_TLS||!env.MCP_HOSTED_INGRESS_KEY||env.MCP_HOSTED_INGRESS_KEY.length<48)throw Error()
@@ -23,11 +26,16 @@ export async function hostedProfileEdgeConfig(env:Env=process.env){
     const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('')
     if(actual!==digest)throw Error()
     const profile=JSON.parse(raw),ingress=parseHostedIngress(profile.ingress),issuer=new URL(profile.issuer)
-    if(profile.version!==2||issuer.protocol!=='https:'||issuer.username||issuer.password||issuer.pathname!=='/api/legalhub'||issuer.search||issuer.hash||issuer.href!==profile.issuer||profile.projectId!==ingress.projectId||profile.deploymentId!==ingress.deploymentId||profile.environment!==ingress.environment)throw Error()
+    if(![2,3].includes(profile.version)||issuer.protocol!=='https:'||issuer.username||issuer.password||issuer.pathname!=='/api/legalhub'||issuer.search||issuer.hash||issuer.href!==profile.issuer||profile.projectId!==ingress.projectId||profile.deploymentId!==ingress.deploymentId||profile.environment!==ingress.environment)throw Error()
     const testTransport=Boolean(env.MCP_HOSTED_TEST_TRANSPORT_SECRET)
     if(testTransport){
       if(env.VERCEL||env.MCP_DATA_MODE!=='synthetic'||env.MCP_HOSTED_TEST_TRANSPORT_SECRET!.length<48||!env.MCP_HOSTED_TEST_ROOT||issuer.hostname!=='127.0.0.1'||Number(issuer.port)<=1024)throw Error()
-    }else if(env.MCP_DATA_MODE!=='production'||env.VERCEL!=='1'||env.VERCEL_PROJECT_ID!==ingress.projectId||env.VERCEL_DEPLOYMENT_ID!==ingress.deploymentId||env.VERCEL_ENV!==ingress.environment||['127.0.0.1','localhost','[::1]'].includes(issuer.hostname)||!issuer.hostname.includes('.'))throw Error()
+    }else{
+      const built=applicationBuildIdentityDocument(buildIdentity,env,digest)
+      const builtHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(built.json))),x=>x.toString(16).padStart(2,'0')).join('')
+      if(builtHash!==built.sha256)throw Error()
+      if(env.MCP_DATA_MODE!=='production'||env.VERCEL!=='1'||env.VERCEL_PROJECT_ID!==ingress.projectId||env.VERCEL_DEPLOYMENT_ID!==ingress.deploymentId||env.VERCEL_ENV!==ingress.environment||['127.0.0.1','localhost','[::1]'].includes(issuer.hostname)||!issuer.hostname.includes('.'))throw Error()
+    }
     return {profile,ingress,issuer:issuer.href,origin:issuer.origin,host:issuer.host,digest,testTransport}
   }catch{throw Error('MCP_HOSTED_INGRESS_REFUSED')}
 }

@@ -12,6 +12,7 @@ import {execFileSync} from 'node:child_process'
 import {once} from 'node:events'
 import http from 'node:http'
 import https from 'node:https'
+import {compileVercelBuildBinding} from '../scripts/security/mcp-hosted-build-binding.mjs'
 import {mcpHostingConfig,hostedDiscovery,hostedResource} from '../src/lib/mcp/hostingConfig.mjs'
 import {hostedProfileEdgeConfig,verifyHostedProfileIngress} from '../src/lib/mcp/hostedProfileIngress.ts'
 
@@ -25,7 +26,7 @@ const secret=()=>randomBytes(48).toString('base64url'),digest=s=>createHash('sha
 // an attestation of Vercel ingress or a deployable profile/capacity receipt.
 const projectId='prj_syntheticHelper0001',deploymentId='dpl_syntheticHelper0001',ingressKey=secret()
 const profile={version:2,issuer,projectId,deploymentId,environment:'preview',ingress:{kind:'vercel',projectId,deploymentId,environment:'preview'}}
-const raw=JSON.stringify(profile),helperEnv={MCP_HOSTED_PROFILE_MODE:'dedicated-readonly-v1',MCP_HOSTED_PROFILE:raw,MCP_HOSTED_PROFILE_SHA256:digest(raw),MCP_HOSTED_INGRESS_KEY:ingressKey,MCP_DATA_MODE:'production',VERCEL:'1',VERCEL_ENV:'preview',VERCEL_PROJECT_ID:projectId,VERCEL_DEPLOYMENT_ID:deploymentId}
+const raw=JSON.stringify(profile),helperEnv={MCP_HOSTED_PROFILE_MODE:'dedicated-readonly-v1',MCP_HOSTED_PROFILE:raw,MCP_HOSTED_PROFILE_SHA256:digest(raw),MCP_HOSTED_INGRESS_KEY:ingressKey,MCP_DATA_MODE:'production',VERCEL:'1',VERCEL_ENV:'preview',VERCEL_PROJECT_ID:projectId,VERCEL_DEPLOYMENT_ID:deploymentId,VERCEL_GIT_COMMIT_SHA:'a'.repeat(40)}
 let app,edge
 try{
   // Deliberate compatibility change: activation using the former shared-CRM
@@ -34,7 +35,9 @@ try{
   assert.throws(()=>mcpHostingConfig(retired),/MCP_HOSTED_PROFILE_REQUIRED/)
   assert.equal(mcpHostingConfig({...retired,MCP_ENABLED:'false'}),null)
   assert.throws(()=>mcpHostingConfig({MCP_ENABLED:'false',MCP_HOSTING_MODE:'hosted-profile-v2'}),/MCP_HOSTED_PROFILE_REQUIRED/)
-  const config=await hostedProfileEdgeConfig(helperEnv)
+  const artifact=compileVercelBuildBinding({approvedProjectId:projectId,environment:'preview',sourceCommit:helperEnv.VERCEL_GIT_COMMIT_SHA,policySha256:helperEnv.MCP_HOSTED_PROFILE_SHA256},helperEnv)
+  await assert.rejects(hostedProfileEdgeConfig(helperEnv),/INGRESS_REFUSED/)
+  const config=await hostedProfileEdgeConfig(helperEnv,{json:artifact.json,sha256:artifact.sha256})
   assert.ok(config);assert.equal(config.testTransport,false)
   const openssl=process.platform==='win32'?'C:/Program Files/Git/usr/bin/openssl.exe':'openssl'
   execFileSync(openssl,['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN='+host,'-addext','subjectAltName=DNS:'+host,'-keyout',key,'-out',cert],{stdio:'ignore',timeout:15000,windowsHide:true})
