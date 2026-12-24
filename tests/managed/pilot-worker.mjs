@@ -22,7 +22,7 @@ try{
     const command=JSON.parse(line)
     if(command.op==='stop')break
     if(command.op!=='advance')throw Error()
-    Date.now=()=>now()+31*60000
+    Date.now=()=>now()+command.days*86400000
     console.log('DONE')
   }
   server.closeAllConnections()

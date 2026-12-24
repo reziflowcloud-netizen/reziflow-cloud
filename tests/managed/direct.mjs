@@ -261,19 +261,35 @@ async function run(){
   await verify(original)
   await verify(second)
   console.log('NATIVE_OAUTH_TWO_CLIENTS_TWO_TOOLS_DEMO_TENANT_PASS')
-  step('refresh-after-31-minutes')
-  await control({op:'advance'})
-  for(const w of workers){w.send({op:'advance'});await w.wait('DONE')}
+  const advance=async (days,delta)=>{
+    await control({op:'advance',days:delta})
+    for(const w of workers){w.send({op:'advance',days});await w.wait('DONE')}
+  }
+  const limits=await owner.$queryRaw`SELECT model, bool_and(expires-now()>interval '89 days')::int AS ok
+    FROM mcp_private."Artifact" WHERE model IN ('Grant','RefreshToken') GROUP BY model`
+  assert.equal(limits.length,2)
+  assert.ok(limits.every(x=>x.ok===1))
+  const [check]=await owner.$queryRaw`SELECT count(*)::int AS n FROM mcp_private."Connection" WHERE expires>now()+interval '364 days'`
+  assert.equal(check.n,2)
+  step('refresh-day-32')
+  await advance(32,32)
   const refresh=async(tokens,client)=>{
     const r=await exchange({grant_type:'refresh_token',refresh_token:tokens.refresh_token},client)
     console.log('REFRESH_STATUS',r.status())
     assert.equal(r.status(),200)
-    return r.json()
+    const next=await r.json()
+    assert.ok(next.refresh_token&&next.refresh_token!==tokens.refresh_token&&next.expires_in<=300)
+    return next
   }
-  const freshA=await refresh(original,a.client_id),freshB=await refresh(second,b.client_id)
+  const midA=await refresh(original,a.client_id),midB=await refresh(second,b.client_id)
+  await verify(midA)
+  await verify(midB)
+  step('refresh-day-100')
+  await advance(100,68)
+  const freshA=await refresh(midA,a.client_id),freshB=await refresh(midB,b.client_id)
   await verify(freshA)
   await verify(freshB)
-  console.log('FIXED_DEPLOYMENT_31_MINUTES_PASS')
+  console.log('ROTATED_DAY_32_AND_100_PASS')
   step('revoke-one')
   const denied=async tokens=>assert.equal((await http.post(resource,{headers:{authorization:'Bearer '+tokens.access_token},data:{}})).status(),401)
   await crm.user.update({where:{id},data:{role:'employee'}})
@@ -287,8 +303,11 @@ async function run(){
   await verify(freshB)
   const journal=await owner.$queryRaw`SELECT connection,tool,count(*)::int AS n FROM mcp_private."Journal" WHERE outcome='allowed' GROUP BY connection,tool`
   assert.equal(journal.length,4)
-  assert.deepEqual(journal.map(r=>r.n).sort(),[2,2,3,3])
+  assert.deepEqual(journal.map(r=>r.n).sort(),[3,3,4,4])
   console.log('ROLE_REVOKE_INDEPENDENT_CLIENT_JOURNAL_PASS')
+  await advance(191,91)
+  assert.equal((await exchange({grant_type:'refresh_token',refresh_token:freshB.refresh_token},b.client_id)).status(),400)
+  console.log('INACTIVE_REFRESH_EXPIRED_PASS')
   for(const w of workers){w.send({op:'stop'});assert.equal((await w.exit)[0],0)}
 }
 try{await run()}catch(error){

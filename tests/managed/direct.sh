@@ -62,6 +62,7 @@ openssl rand -hex 32 > "$root/publisher"
   printf "CREATE ROLE fixture_runtime LOGIN NOINHERIT CONNECTION LIMIT 2 PASSWORD '%s';\n" "$(cat "$root/runtime")"
   printf "CREATE ROLE fixture_publisher LOGIN NOINHERIT CONNECTION LIMIT 1 PASSWORD '%s';\n" "$(cat "$root/publisher")"
   cat scripts/security/mcp-private-store.sql
+  cat serving/review/long-session.sql
   echo 'CREATE ROLE dedicated_controller LOGIN CREATEROLE NOINHERIT BYPASSRLS;'
   echo 'CREATE ROLE extra_login LOGIN NOINHERIT;'
   echo 'GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO fixture_runtime,fixture_publisher;'

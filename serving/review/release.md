@@ -51,7 +51,10 @@ No CRM schema change. No hosted authorization follows from a fixture PASS.
 7. Test on the real origins, check discovery, issuer and callbacks, then
    log in personally on CRM, connect each client separately and compare
    both tools to the approved month and allow journal. OAuth remains
-   300 seconds for access, 3600 seconds for refresh and grant. Do not promise
+   300 seconds for access. Rotate on refresh with 90 days of inactivity
+   and an absolute 365-day consent limit. Apply long-session.sql only on
+   the dedicated private store before first consent. To reverse, restore
+   the one-hour default and revoke the pilot grants. Do not promise
    indefinite background access. Leave both connected only on success.
 
 Rollback: block ingress first, turn both handlers OFF, revoke just the pilot

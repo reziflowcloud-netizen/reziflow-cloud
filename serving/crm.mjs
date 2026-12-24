@@ -96,7 +96,7 @@ export function crmHandler(db,input){
       const csrf=key('csrf',token,uid,client)
       if(req.method==='GET'){
         res.setHeader('Content-Type','text/html; charset=utf-8')
-        return res.end('<h1>LegalHub synthetic analytics</h1><p>'+client+' requests read-only access for one hour. No live data.</p><form method="post"><input type="hidden" name="csrf" value="'+csrf+'"><button name="allow" value="yes">Continue</button></form>')
+        return res.end('<h1>LegalHub synthetic analytics</h1><p>'+client+' requests read-only access '+(c.pilot?'for up to one year with a 90-day refresh inactivity limit':'for one hour')+'. No live data.</p><form method="post"><input type="hidden" name="csrf" value="'+csrf+'"><button name="allow" value="yes">Continue</button></form>')
       }
       const form=new URLSearchParams(body)
       if(req.method!=='POST'||req.headers.origin!==c.crmOrigin||form.get('csrf')!==csrf||form.get('allow')!=='yes')deny()
