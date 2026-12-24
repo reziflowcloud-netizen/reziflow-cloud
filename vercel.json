@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/pilot-authority-8038223521": false,
       "codex/mcp-offline-8036761874": false,
       "codex/mcp-tenant-isolation-8034198789": false,
       "codex/mcp-verified-window-8031920168": false,

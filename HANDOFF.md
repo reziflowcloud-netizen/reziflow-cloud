@@ -1,5 +1,9 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8038223521 - signed eligibility interface, OFF
+
+Dependent on #83. Local disposable PostgreSQL fixture --pilot-flow passes 16 new checks within 55. Synthetic loopback only, two in-process trust roles. No live identity custody, host, tenant installation or vendor claim. Prior managed-role STOP unchanged. See dependent PR and combined Issue result for exact CI.
+
 ## Issue57 /8036761874 - offline preparation, pilot OFF
 
 See docs/issue57-8036761874.md. Nine role terms, private operator bootstrap and fleet budget modeled. Synthetic PG18 passed 39 checks. STOP preserved. Coordinator 8037604837 confirmed exact active admin and outward ADMIN edge. Local pins absent. Delegation reproduced, no managed exception. Publisher LOGIN blocks serving. No replay or activation.
