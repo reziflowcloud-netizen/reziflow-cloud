@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/pilot-eligibility-8030395713": false,
       "codex/hosted-pilot-8027132641": false,
       "codex/pilot-settings-regression-20261224": false,
       "codex/readonly-pilot-8009095144": false,
