@@ -1,5 +1,12 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8046251311 - paired receipt rotation #91, OFF
+
+See serving/review/rotation.md, routes.md and native.md. Separate packages
+and clocked receipt delivery exercised in isolated CI. External signers and
+live custody evidence unavailable. Native CRM authority is a prototype pending
+owner decision. Keep #88 OFF. No live operations or storage delivery.
+
 ## Issue57 /8045541344 - TestRezidents candidate #91, OFF
 
 See serving/README.md for installation gates and rollback. Synthetic CI only.

@@ -38,8 +38,9 @@ Installation after separate authorization:
    Verify TLS destinations and session identities independently for every pool.
    Audit retrieval and impersonation rights. Re-provision untraceable inputs
    only on approval. Application claims alone are insufficient. CI signatures
-   are loopback only. Refresh receipts and replace workers before expiry
-   (maximum 15 minutes). No automatic renewal is installed.
+   are loopback only. Follow review/rotation.md for external signing and atomic
+   pickup without replacing workers. See review/routes.md for split packaging
+   and review/native.md for the unapproved alternative CRM trust boundary.
 4. Require start(input).preflight() on the exact artifact and a matching
    signed CRM decision. Keep external traffic disabled until separate approval.
    Collect distinct consent per client, test tools and independent revocation.

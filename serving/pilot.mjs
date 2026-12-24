@@ -58,7 +58,7 @@ export function deliveryIdentity(){
   if(!roots||!ref.safeParse(project).success||!ref.safeParse(deployment).success||
     (test?(process.env.VERCEL||project!=='isolated-project'||deployment!=='isolated-mcp'):process.env.VERCEL!=='1'))deny()
   environment()
-  return {project,deployment,epoch:Math.floor(Date.now()/period)}
+  return {project,deployment,epoch:Math.floor(Date.now()/period),checkServerClock:!test}
 }
 export function approve(input){
   if(!roots||input.policy!=='TestRezidents.private.v1'||input.config.pilot!=='TestRezidents')deny()
@@ -70,7 +70,7 @@ export function approve(input){
   const b=check(proof.custody,keys[1],custody)
   if(!test||process.env.MCP_SERVING_CONFIG!==undefined||a.epoch!==undefined||b.epoch!==undefined){
     const {epoch,project,deployment}=deliveryIdentity()
-    if(a.epoch!==epoch||b.epoch!==epoch||a.project!==project||a.deployment!==deployment||
+    if((process.env.VERCEL_GIT_COMMIT_SHA&&a.source!==process.env.VERCEL_GIT_COMMIT_SHA)||a.epoch!==epoch||b.epoch!==epoch||a.project!==project||a.deployment!==deployment||
       a.expires>(epoch+1)*period||b.expires>(epoch+1)*period)deny()
   }
   const t=a.target

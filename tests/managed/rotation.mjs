@@ -52,6 +52,11 @@ export async function exercise(boot,owner){
     await publish(original)
     await assert.rejects(publish(original))
     await warm.check(start,true)
+    await owner.$executeRawUnsafe('GRANT INSERT ON pilot_control.receipt TO fixture_runtime')
+    await warm.check(start,false)
+    await owner.$executeRawUnsafe('REVOKE INSERT ON pilot_control.receipt FROM fixture_runtime')
+    await warm.check(start,true)
+    console.log('RECEIPT_WRITER_DRIFT_RECOVERY_PASS')
     await warm.check(start+period,false)
     for(const minute of [15,30]){
       const time=start+minute*60000

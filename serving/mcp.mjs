@@ -95,12 +95,18 @@ export function start(input,shared){
 let current,pool,accepted
 async function resolvePilot(input){
   if(input.proof!==undefined||input.config.enabled!==true||input.policy!=='TestRezidents.private.v1')deny()
-  const {project,deployment,epoch}=deliveryIdentity()
+  const {project,deployment,epoch,checkServerClock}=deliveryIdentity()
   pool??=driver(input)
   const [row]=await protectedTransaction(pool,async tx=>{
     await tx.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
     return tx.$queryRaw`SELECT packet FROM pilot_control.receipt
       WHERE project=${project} AND deployment=${deployment} AND epoch=${epoch}
+      AND (NOT ${checkServerClock} OR floor(extract(epoch FROM statement_timestamp())/600)=epoch)
+      AND EXISTS(SELECT FROM pg_class c WHERE c.oid='pilot_control.receipt'::regclass
+        AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity
+        AND pg_get_userbyid(c.relowner)<>current_user
+        AND NOT has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
+        AND NOT has_table_privilege(current_user,c.oid,'DELETE,TRUNCATE,TRIGGER'))
       AND current_user=session_user AND current_user=${input.attestation.privateRole}
       AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND
         (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))`
