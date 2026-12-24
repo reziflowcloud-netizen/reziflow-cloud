@@ -12,10 +12,14 @@ assert not any(x.name in {'.env','.env.local','.env.production','.env.production
 source=ast.parse((repo/'scripts/run-hosted-profile-fixture.py').read_text(encoding='utf-8'))
 acl=next(ast.literal_eval(n.value) for n in source.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='acl_script' for t in n.targets))
 env={k:v for k,v in os.environ.items() if k.upper() in {'PATH','SYSTEMROOT','WINDIR','TEMP','TMP','LOCALAPPDATA','APPDATA','USERPROFILE','HOME','COMSPEC'}}
-subprocess.run(['pwsh','-NoProfile','-NonInteractive','-Command',acl],env={**env,'LH_FIXTURE_ROOT':str(root)},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=20)
+def create_private_directory(path):
+ assert path.is_absolute() and not path.exists() and path.parent.is_dir()
+ subprocess.run(['pwsh','-NoProfile','-NonInteractive','-Command',acl],env={**env,'LH_FIXTURE_ROOT':str(path)},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=20)
+ assert path.resolve()==path and path.is_dir() and not path.is_symlink() and not bool(getattr(path.lstat(),'st_file_attributes',0)&0x400)
+create_private_directory(root)
 assert root.resolve()==root
 (root/'MCP_VERIFIED_SYNTHETIC_8031920168').write_text('synthetic-only-8031920168-v1',encoding='utf-8')
-(root/'cases').mkdir();provenance=root/'synthetic-provenance';provenance.write_text('owned artificial profile provenance',encoding='utf-8')
+create_private_directory(root/'cases');owned_controls=set();provenance=root/'synthetic-provenance';provenance.write_text('owned artificial profile provenance',encoding='utf-8')
 pg=pathlib.Path(a.pg_bin).resolve();exe=lambda n:str(pg/(n+'.exe'))
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 assert port>1024 and port!=5432
@@ -39,7 +43,9 @@ def missing(purpose):return {'purpose':purpose,'status':'missing'}
 def run_wrapper(name,payload,validate=False,raw=None,control=None):
  global phase,all_jobs_stopped
  phase=name;control=control or root/'cases'/name
- if not control.exists():control.mkdir()
+ if not control.exists():
+  create_private_directory(control);owned_controls.add(str(control))
+ else:assert str(control) in owned_controls,'UNKNOWN_EXISTING_CONTROL_REFUSED'
  args=['pwsh','-NoProfile','-NonInteractive','-File',str(repo/'scripts/security/mcp-verified-window.ps1'),'-ControlRoot',str(control)]
  if validate:args.append('-ValidateOnly')
  job=OwnedWindowsJob();child=None;chunks=[[],[]];overflow=[False];threads=[]
@@ -72,6 +78,15 @@ def run_wrapper(name,payload,validate=False,raw=None,control=None):
  parsed=json.loads(stdout.strip().lstrip('\ufeff'));observations.append({'case':name,'driverConnectionRequests':parsed.get('actualConnectionRequests',0)});return parsed,control
 
 def record(name,result,checks):
+ if not checks:
+  # Closed labels/counts only: never print a raw wrapper object, paths or values.
+  statuses={'PASS','STOP','UNKNOWN','REFUSED','LOCAL_PREFLIGHT_PASS','PASS_OWN_METADATA_ONLY','PARTIAL_OR_UNKNOWN'}
+  phases={'local-preflight','validated-zero-network','external-window-closed'}
+  blockers={'CONTROL_OWNER_REFUSED','CONTROL_ACL_REFUSED','CONTROL_ROOT_REFUSED','VALIDATION_CHILD_REFUSED','VALIDATION_REFUSED','LOCAL_OR_CHILD_REFUSED','DISPATCH_FILE_PIN_REFUSED','DISPATCH_CA_PIN_REFUSED','NODE_START_REFUSED','NODE_OUTPUT_UNCERTAIN','OWN_NODE_JOB_NOT_STOPPED','NODE_OUTPUT_SIZE_REFUSED','NODE_OUTPUT_SHAPE_REFUSED','EXECUTE_RECEIPT_SHAPE_REFUSED','EXISTING_NEW_WINDOW_DO_NOT_REPLAY','NO_APPROVED_READY_PROFILE','FILE_PATH_REFUSED','FILE_PIN_REFUSED','SOURCE_PIN_INCOMPLETE','DRIVER_VERSION_REFUSED','PROFILE_SET_REFUSED','PROFILE_SHAPE_REFUSED','PROFILE_BINDING_REFUSED','CA_PIN_REFUSED','ENVELOPE_SHAPE_REFUSED','AUTHORIZATION_REFUSED','LOCAL_OR_DRIVER_REFUSED','DISPATCH_BINDING_REFUSED'}
+  count=lambda v:v if type(v) is int and 0<=v<=128 else None
+  validation=result.get('validation',{})
+  diagnostic={'case':name,'status':'REFUSED','reportedStatus':result.get('status') if result.get('status') in statuses else 'UNCLASSIFIED','phase':result.get('phase') if result.get('phase') in phases else 'UNCLASSIFIED','blocker':result.get('blocker') if result.get('blocker') in blockers else 'UNCLASSIFIED','windowStarted':result.get('externalWindowStarted') is True,'driverConnectionRequests':count(result.get('actualConnectionRequests')),'ownedNodeJobsStopped':result.get('ownedNodeJobsStopped') is True,'validationStatus':validation.get('status') if validation.get('status') in statuses else None,'validationBlocker':validation.get('blocker') if validation.get('blocker') in blockers else None,'sourceFilesChecked':count(validation.get('sourceFilesChecked')),'validationNetworkCalls':count(validation.get('networkCalls')),'validationPrismaLoaded':validation.get('prismaLoaded') is True}
+  print(json.dumps(diagnostic),flush=True)
  assert checks,'VERIFIED_WINDOW_ASSERTION_REFUSED'
  cases.append({'case':name,'status':'PASS','windowStarted':result.get('externalWindowStarted'),'driverConnectionRequests':result.get('actualConnectionRequests',0),'reportedStatus':result.get('status')})
  print(json.dumps({'case':name,'status':'PASS'}),flush=True)
@@ -92,7 +107,7 @@ try:
  for database in ['crm_metadata_qa','private_metadata_qa']:run('create-'+database,[exe('createdb'),database],extra=pg_env)
  roles={purpose:'lh_verified_'+purpose.replace('-','_')+'_'+secrets.token_hex(4) for purpose in ['web-auth','analytics-reader','private-runtime']}
  for purpose,role in roles.items():
-  passwords[role]=secrets.token_urlsafe(32)+'''@:/?#%+&=;[]\!"'é'''
+  passwords[role]=secrets.token_urlsafe(32)+'''@:/?#%+&=;[]\\!"'é'''
   escaped=passwords[role].replace("'","''")
   psql('postgres',f'''CREATE ROLE "{role}" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2 PASSWORD '{escaped}';''')
   db='private_metadata_qa' if purpose=='private-runtime' else 'crm_metadata_qa';psql(db,f'''GRANT CONNECT ON DATABASE "{db}" TO "{role}";GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO "{role}";''')

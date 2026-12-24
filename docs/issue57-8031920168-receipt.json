@@ -94,7 +94,8 @@
       "issue57-8031920168-latency-proof.json",
       "issue57-8031920168-runtime-pin-proof.json",
       "issue57-8031920168-crm-profiles.json",
-      "issue57-8031920168-build-binding.json"
+      "issue57-8031920168-build-binding.json",
+      "issue57-8031920168-ci-fixture-proof.json"
     ],
     "finalCombinedGuardRun": {
       "tests": 67,
@@ -103,7 +104,8 @@
       "skipped": 0,
       "durationMs": 12506.1149
     },
-    "standaloneHttpsHelper": "PASS with explicit dead synthetic DATABASE_URL and MCP_ENABLED=false; initial unset-environment launch refused before helper work; no live effects"
+    "standaloneHttpsHelper": "PASS with explicit dead synthetic DATABASE_URL and MCP_ENABLED=false; initial unset-environment launch refused before helper work; no live effects",
+    "fixtureChildOwnerCorrection": "Focused PASS5.641s:3 exclusive current-owner/protected-DACL directories, existing-dir refusal unchanged, actual wrapper zero-network ValidateOnly, fixed-label redaction. Source/probe unchanged; first CI blocker not retrospectively identified."
   },
   "retainedLocalApprovalFlagsOnly": {
     "requestedOrganizationAndNamedPersonalAccountMetadataPresent": true,
