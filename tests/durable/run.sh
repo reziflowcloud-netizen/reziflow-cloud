@@ -50,7 +50,7 @@ CREATE ROLE fixture_decider LOGIN NOINHERIT CONNECTION LIMIT 2;
 GRANT SELECT (id,email,password,"organizationId",role,"restrictedAccess","sessionVersion") ON "User" TO fixture_decider;
 GRANT SELECT (id,status) ON "Organization" TO fixture_decider;
 SQL
-psql -X -v ON_ERROR_STOP=1 -v authority=fixture_decider -h "$root/socket" -p 25431 -U synthetic crm_fixture -f serving/state.sql
+psql -X -v ON_ERROR_STOP=1 -v authority=fixture_decider -h "$root/socket" -p 25431 -U synthetic crm_fixture -f tests/durable/state.sql
 openssl rand -hex 32 > "$root/runtime"
 openssl rand -hex 32 > "$root/publisher"
 {

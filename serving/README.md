@@ -13,8 +13,12 @@ the worker. The replacement build changes the exported revision identity only.
   Preserve the original URL and raw body. Login and its host-only auth-token cookie stay here.
   MCP_AUTHORITY_ENABLED must explicitly equal true. AUTHORITY_CONFIG contains config, signing
   (authority Ed25519 private PEM) and peer (worker public PEM). JWT_SECRET belongs only to CRM.
-  AUTHORITY_DATABASE_URL is an explicit, limited connection. The synthetic DDL in state.sql
-  describes required durable storage. Only the new bridge schema needs state DML. Identity
+  AUTHORITY_DATABASE_URL is an explicit, limited connection. The reviewed installation candidate in state.sql
+  is locked to bridge_disposable. Use schema=bridge for the identity views. The runtime
+  has no base-table grants. The installer owns the views and must be trusted.
+  Pass authority, actor and tenant as psql variables. Require a dedicated role, no active
+  sessions or role memberships, no broad database rights and no shared default grants.
+  The old disposable-only setup now lives in tests/durable. Only bridge needs state DML. Identity
   reads need User id, organizationId, sessionVersion, role, restrictedAccess plus Organization
   id and status. Password access in the harness is for login setup only. Do not mount a new
   password endpoint. No implicit database fallback.
