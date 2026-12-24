@@ -201,7 +201,8 @@
     {
       "path": "src/lib/mcp/runtime.ts",
       "source": "integrated54",
-      "blob": "658ce9b6e72c1fd4b77e75e056f9aee890e34bb9",
+      "eligibilityPredecessorBlob": "658ce9b6e72c1fd4b77e75e056f9aee890e34bb9",
+      "blob": "7f740a78fbb1710efc87261ec88feb84138e4f1e",
       "hostedProfilePredecessorBlob": "73f8a6c20bb143cbfc708fb713b952fb75e6d0d6",
       "hostedProfileReviewedDelta": "Dedicated profile uses same-session guarded readers/private store, bounded outer admission and one per-isolate shared runtime/client registry; legacy synthetic branches preserved."
     },

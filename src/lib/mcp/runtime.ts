@@ -1,3 +1,4 @@
+import {withPilotEligibility} from './pilotEligibility'
 import {hostedProcessClients} from './hostedProfileClients'
 import {HostedMcpPrivateStore} from './hostedProfileAdmission.mjs'
 import {hostedProfileConfig} from './hostedProfile.mjs'
@@ -18,8 +19,15 @@ function initialize(){
     const clients=hostedProcessClients(hosted),rawCrm=clients.reader,rawLedger=clients.private
     const crm=guardedHostedClient(rawCrm,'reader',hosted),ledger=guardedHostedClient(rawLedger,'private',hosted),releases=new PostgresAnalyticsReleaseStore(ledger,{pins:new Map(hosted.manifest.pilots.map(p=>[p.organization,p.releaseHash]))})
     const base=createAnalyticsService(crm,releases),allowed=new Map(hosted.manifest.pilots.map(p=>[p.organization,p]))
-    const pilot=(p:Parameters<typeof base.catalog>[0])=>{if(allowed.get(p.organizationId)?.consentActorId!==p.id)throw Error('MCP_PILOT_NOT_APPROVED')}
-    return {store:new HostedMcpPrivateStore(ledger,hosted.privateKey,{requireConsent:true,consentPins:allowed}),analytics:{catalog:async(p:Parameters<typeof base.catalog>[0])=>{pilot(p);return base.catalog(p)},query:async(p:Parameters<typeof base.query>[0],q:unknown)=>{pilot(p);return base.query(p,q)}},assertSeparate:async()=>{
+    const pinFor=(p:Parameters<typeof base.catalog>[0])=>{
+      const pin=allowed.get(p.organizationId)
+      return pin && {id:pin.consentActorId,organizationId:pin.organization}
+    }
+    return {store:new HostedMcpPrivateStore(ledger,hosted.privateKey,{requireConsent:true,consentPins:allowed}),analytics:{
+      syntheticData:hosted.testTransport===true,
+      catalog:async(p:Parameters<typeof base.catalog>[0])=>withPilotEligibility(p,pinFor(p),base.catalog),
+      query:async(p:Parameters<typeof base.query>[0],q:unknown)=>withPilotEligibility(p,pinFor(p),actor=>base.query(actor,q))
+    },assertSeparate:async()=>{
       const current=hostedProfileConfig()
       if(!current?.enabled||current.profileDigest!==hosted.profileDigest)throw Error('MCP_HOSTED_PROFILE_REFUSED')
       await Promise.all([hostedProfileAuthRead(prisma,async()=>undefined),releases.assertSeparateFrom(crm)])

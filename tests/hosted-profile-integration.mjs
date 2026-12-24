@@ -84,14 +84,28 @@ async function authorize(ctx,client){
   const verifier=randomBytes(32).toString('base64url'),state=randomUUID(),params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,scope:'analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
   let response=await ctx.get(issuer+'/oauth/authorize?'+params,{maxRedirects:0});assert.equal(response.status(),303);assert.match(response.headers()['set-cookie']||'',/;\s*Secure/i)
   const consent=new URL(response.headers().location,origin);assert.equal(consent.origin,origin);assert.ok(consent.pathname.startsWith('/api/legalhub/consent/'))
-  response=await ctx.get(consent.href);assert.equal(response.status(),200);const csrf=(await response.text()).match(/name="csrf" value="([^"]+)"/)[1]
+  response=await ctx.get(consent.href);assert.equal(response.status(),200);const consentPage=await response.text();assert.match(consentPage,/SYNTHETIC ONLY/);const csrf=consentPage.match(/name="csrf" value="([^"]+)"/)[1]
   response=await ctx.post(consent.href,{headers:{Origin:origin},form:{csrf,decision:'allow'},maxRedirects:0});assert.equal(response.status(),303)
   const resume=new URL(response.headers().location,origin);assert.equal(resume.origin,origin);response=await ctx.get(resume.href,{maxRedirects:0});assert.equal(response.status(),303)
   const returned=new URL(response.headers().location);assert.equal(returned.origin,new URL(callback).origin);assert.equal(returned.searchParams.get('iss'),issuer);assert.equal(returned.searchParams.get('state'),state)
   response=await ctx.post(issuer+'/oauth/token',{form:{grant_type:'authorization_code',code:returned.searchParams.get('code'),code_verifier:verifier,redirect_uri:callback,client_id:client,resource}});assert.equal(response.status(),200);const grant=await response.json();assert.ok(grant.access_token);return grant
 }
 async function call(grant,name,args={}){const client=new Client({name:'hosted-profile-synthetic-not-vendor',version:'1'});try{await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+grant.access_token}}}));return await client.callTool({name,arguments:args})}finally{await client.close()}}
-async function summary(grant,expected){const result=await call(grant,'analytics_summary',{month:'2026-11',metric:'summary'});assert.equal(result.isError,undefined);assert.equal(result.structuredContent.metrics.leads_created.value,expected);return result.structuredContent}
+async function summary(grant,expected){
+  const result=await call(grant,'analytics_summary',{month:'2026-11',metric:'summary'})
+  assert.equal(result.isError,undefined)
+  const data=result.structuredContent
+  assert.equal(data.dataSource,'SYNTHETIC ONLY - NOT LIVE CRM DATA')
+  assert.equal(data.month,'2026-11')
+  assert.equal(data.asOf,'2026-12-15T12:00:00.000Z')
+  assert.equal(data.from,'2026-10-31T23:00:00.000Z')
+  assert.equal(data.toExclusive,'2026-11-30T23:00:00.000Z')
+  assert.equal(data.privacy.minimumCell,5)
+  assert.equal(data.metrics.leads_created.value,expected)
+  assert.deepEqual(data.metrics.clients_created,{state:'suppressed',value:null})
+  assert.doesNotMatch(JSON.stringify(result),/Artificial only|fixture-private|@example.test|organizationId|fullName/)
+  return data
+}
 async function denied(grant){const result=await fetch(resource,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream',Authorization:'Bearer '+grant.access_token},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'synthetic-fixture',version:'1'}}})});assert.equal(result.status,401);assert.equal((await result.json()).error,'invalid_token')}
 async function freshQuotaWindow(){
   const [clock]=await ledger.$queryRaw`SELECT EXTRACT(SECOND FROM clock_timestamp())::double precision AS seconds`
@@ -121,7 +135,10 @@ try{
     const org=await db.organization.create({data:{name:'Artificial pilot only',slug:'synthetic-'+randomUUID()}})
     const password=randomBytes(32).toString('base64url'),user=await db.user.create({data:{organizationId:org.id,role:'admin',name:'Synthetic designated representative',email:randomUUID()+'@example.test',password:await bcrypt.hash(password,10)}})
     await db.lead.createMany({data:Array.from({length:count},()=>({organizationId:org.id,fullName:'Artificial only',createdAt:new Date('2026-11-10Z'),source:'manual',status:'Новый'}))})
-    owners.push({...user,password,expected:count});await createAnalyticsService(reader,new PostgresAnalyticsReleaseStore(publisher),()=>new Date('2026-12-15T12:00Z')).query({id:user.id,organizationId:org.id,sessionVersion:0},{month:'2026-11',metric:'summary'})
+    await db.client.create({data:{organizationId:org.id,firstName:'fixture-private',lastName:'protected',createdAt:new Date('2026-11-12Z')}})
+    const expected=await db.lead.count({where:{organizationId:org.id,createdAt:{gte:new Date('2026-10-31T23:00Z'),lt:new Date('2026-11-30T23:00Z')}}})
+    assert.equal(expected,count)
+    owners.push({...user,password,expected});await createAnalyticsService(reader,new PostgresAnalyticsReleaseStore(publisher),()=>new Date('2026-12-15T12:00Z')).query({id:user.id,organizationId:org.id,sessionVersion:0},{month:'2026-11',metric:'summary'})
     const [row]=await ledger.$queryRaw`SELECT payload FROM analytics_private."Release" WHERE organization=${org.id} AND month='organization-v2'`;hashes.set(org.id,releaseDigest(org.id,'organization-v2',row.payload))
   }
   await publisher.$disconnect();await db.$executeRawUnsafe(`ALTER ROLE "${roles.publisher}" NOLOGIN`)
@@ -164,12 +181,21 @@ try{
   const tlsAttempt=options=>new Promise((resolve,reject)=>{const req=httpsRequest({hostname:'127.0.0.1',port:3244,path:'/login',method:'GET',...options},response=>{response.resume();resolve(response.statusCode)});req.setTimeout(3000,()=>req.destroy(Error('SYNTHETIC_HTTPS_TIMEOUT')));req.on('error',reject);req.end()})
   await assert.rejects(tlsAttempt({ca:readFileSync(join(root,'wrong-ca.crt'))}),e=>/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|UNABLE_TO_GET_ISSUER/.test(e.code||''));await assert.rejects(tlsAttempt({ca:readFileSync(join(root,'ca.crt')),servername:'wrong.synthetic.invalid'}),e=>e.code==='ERR_TLS_CERT_ALTNAME_INVALID')
   const discovery=await(await fetch(origin+'/.well-known/oauth-authorization-server/api/legalhub')).json();assert.equal(discovery.issuer,issuer);assert.equal(discovery.token_endpoint,issuer+'/oauth/token')
+  const alternate={email:randomUUID()+'@example.test',password:randomBytes(32).toString('base64url')}
+  await db.user.create({data:{organizationId:owners[0].organizationId,role:'admin',name:'Unpinned admin',email:alternate.email,password:await bcrypt.hash(alternate.password,10)}})
+  const unpinned=await request.newContext();contexts.push(unpinned)
+  assert.equal((await unpinned.post(origin+'/api/auth/login',{headers:{Origin:origin},data:alternate})).status(),401)
   const sessions=[],tokens=[]
   for(let i=0;i<owners.length;i++){
     const ctx=await login(owners[i]);sessions.push(ctx);assert.equal((await ctx.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true}})).status(),403)
     assert.equal((await ctx.post(origin+'/api/mcp-connections',{headers:{Origin:origin},data:{action:'configure',enabled:true,acknowledged:true}})).status(),200)
-    tokens.push(await authorize(ctx,baseProfile.clients[i].client_id));assert.equal((await call(tokens[i],'analytics_catalog')).isError,undefined);await summary(tokens[i],owners[i].expected)
+    tokens.push(await authorize(ctx,baseProfile.clients[i].client_id));assert.match((await call(tokens[i],'analytics_catalog')).structuredContent.dataSource,/SYNTHETIC ONLY/);await summary(tokens[i],owners[i].expected)
   }
+  const override=await call(tokens[1],'analytics_summary',{month:'2026-11',metric:'summary',organizationId:owners[0].organizationId})
+  assert.ok(override.isError&&!override.structuredContent)
+  // A later CRM insert must not silently change a preapproved aggregate.
+  await db.lead.create({data:{organizationId:owners[0].organizationId,fullName:'fixture-private',createdAt:new Date('2026-11-20Z'),source:'manual'}})
+  await summary(tokens[0],owners[0].expected)
   const measured=await verifyBudget();assert.equal(measured.auth,2);assert.equal(measured.reader,2);assert.ok(measured.private>=2&&measured.private<=4)
   console.log(JSON.stringify({event:'HOSTED_PROFILE_BUDGET_PASS',admittedInstances:2,excessRefusedBeforeSpawn:true,measured,crmBound:4,privateBound:4,publisherServing:0,allRevisionsGate:true,liveCapacityAttested:false}))
   const concurrent=await Promise.allSettled([summary(tokens[0],10),summary(tokens[1],5),summary(tokens[0],10)])
@@ -181,7 +207,18 @@ try{
   const revoke={headers:{Origin:origin},data:{action:'revoke',id:toRevoke.id}}
   assert.equal((await sessions[1].post(origin+'/api/mcp-connections',revoke)).status(),200);assert.ok((await connections(sessions[0])).every(r=>!r.revoked))
   for(const restriction of [{role:'employee'},{restrictedAccess:true},{sessionVersion:1}]){await db.user.update({where:{id:owners[0].id},data:restriction});try{assert.equal((await sessions[0].get(origin+'/api/mcp-connections')).status(),403);await denied(also);await summary(tokens[1],5)}finally{await db.user.update({where:{id:owners[0].id},data:{role:'admin',restrictedAccess:false,sessionVersion:0}})}}
-  assert.equal((await sessions[0].post(origin+'/api/mcp-connections',revoke)).status(),200);await denied(also);await summary(tokens[0],10)
+  const [writer,observer]=instances.keys()
+  assert.ok(writer&&observer&&writer!==observer)
+  try{
+    gateway.prefer(observer)
+    await summary(also,owners[0].expected)
+    gateway.prefer(writer)
+    assert.equal((await sessions[0].post(origin+'/api/mcp-connections',revoke)).status(),200)
+    gateway.prefer(observer)
+    await denied(also)
+    await summary(tokens[0],owners[0].expected)
+  }finally{gateway.prefer(null)}
+  console.log('NEXT_METRICS_CROSS_REVISION_PASS')
   const old=[...instances.keys()][0];await stopInstance(old);await startInstance(baseProfile);await summary(tokens[0],10);await verifyBudget()
   const changed=structuredClone(baseProfile);changed.pilots[0].consentReference='new-synthetic-reviewed-reference'
   await stopAll();await startFleet(changed)
@@ -220,6 +257,7 @@ try{
   const journal=await ledger.$queryRaw`SELECT tool,outcome,count(*)::int AS count FROM mcp_private."Journal" GROUP BY tool,outcome ORDER BY tool,outcome`
   for(const tool of ['analytics_catalog','analytics_summary'])assert.ok(journal.some(r=>r.tool===tool&&r.outcome==='allowed'&&r.count>0))
   console.log(JSON.stringify({event:'HOSTED_PROFILE_JOURNAL_AGGREGATE',rows:journal}))
+  console.log('NEXT_METRICS_CRM_PASS sealed=true labeled=true suppression=true overrideRefused=true')
   console.log('HOSTED_PROFILE_SYNTHETIC_PASS actual deployable auth/target/role/capacity/ingress code through verified test transport; two admitted revisions; tools10/5; privacy/pins/demo/PKCE/revocation/restart. No hosted/vendor/Production proof.')
 }catch(error){primaryFailure=error;console.log(JSON.stringify({event:'HOSTED_PROFILE_PRIMARY_REFUSAL',errorClass:error?.constructor?.name,actualNumber:typeof error?.actual==='number'&&Number.isFinite(error.actual)?error.actual:undefined,expectedNumber:typeof error?.expected==='number'&&Number.isFinite(error.expected)?error.expected:undefined,code:typeof error?.code==='string'?error.code:undefined,sqlstate:error?.meta?.code,site:String(error?.stack||'').split('\n').find(line=>line.includes('/tests/')||line.includes('\\tests\\'))?.replace(/file:\/\/\/.*\/tests\//,'tests/')}));throw error}
 finally{

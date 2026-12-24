@@ -43,6 +43,12 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   const core = 'src/lib/mcp/server.mjs';
   assert.equal(expected[core], 'a9b881f5bf776f69aafca0af60bf7e5fb0674984');
   expected[core] = '06b90bf83796723150f7f15f881c7fe92de2bdc5';
+  // 8038509428 builds on the exact #84 OAuth core and shares its eligibility check.
+  assert.equal(expected['src/lib/mcp/runtime.ts'],'658ce9b6e72c1fd4b77e75e056f9aee890e34bb9')
+  assert.equal(expected['src/lib/mcp/pilotEligibility.ts'],undefined)
+  expected[core]='28c11c0e85c2deb63b8ce740c493c19f6e6d8017'
+  expected['src/lib/mcp/runtime.ts']='7f740a78fbb1710efc87261ec88feb84138e4f1e'
+  expected['src/lib/mcp/pilotEligibility.ts']='47ebe681bd8e160af0cf9c8a0921b0fce2a7db44'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -61,5 +67,5 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   }).trim().split(/\r?\n/);
   assert.equal(blobs.length, actual.length);
   for (let i = 0; i < actual.length; i++) assert.equal(blobs[i], expected[actual[i]], actual[i]);
-  assert.equal(actual.length, scoped.expectedCount);
+  assert.equal(actual.length, scoped.expectedCount+1);
 });

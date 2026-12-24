@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/next-metrics-8038509428": false,
       "codex/pilot-authority-8038223521": false,
       "codex/mcp-offline-8036761874": false,
       "codex/mcp-tenant-isolation-8034198789": false,

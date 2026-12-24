@@ -136,6 +136,14 @@ def run(label,args,timeout=90,cwd=repo,extra=None,input=None,cleanup=False):
     exit_code=child.returncode if child else None
     ok=exit_code==0 and not execution_error and not timed_out and complete and not overflow[0] and job_stopped
     steps.append({'name':label,'exit':exit_code,'timedOut':timed_out,'outputReaderComplete':complete,'outputOverflow':overflow[0],**({'ownedProcessJobStopped':job_stopped} if job else {})})
+    if ok and label=='actual-hosted-profile':
+        for marker in ('NEXT_METRICS_CROSS_REVISION_PASS','NEXT_METRICS_CRM_PASS','HOSTED_PROFILE_SYNTHETIC_PASS'):
+            assert marker in captured,'MISSING_NEXT_PROOF'
+            print(marker,flush=True)
+        for line in captured.splitlines():
+            if line.startswith('{"event":"HOSTED_PROFILE_BUDGET_PASS"'):
+                counts=json.loads(line)['measured']
+                print('NEXT_METRICS_SESSIONS',*[int(counts[k]) for k in ('auth','reader','private','publisher')],flush=True)
     print(json.dumps({'step':label,'status':'PASS' if ok else 'REFUSED'}),flush=True)
     if not ok:raise RuntimeError('LOCAL_FIXTURE_STEP_REFUSED')
 

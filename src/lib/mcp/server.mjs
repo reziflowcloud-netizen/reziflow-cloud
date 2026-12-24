@@ -22,6 +22,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   const base=new URL(issuer)
   if(!['','/api/legalhub'].includes(pathPrefix)||base.origin+pathPrefix!==issuer||base.username||base.password||!(base.protocol==='https:'||(syntheticHttp&&base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname))))throw new Error('Canonical HTTPS issuer required')
   const origin=base.origin
+  const synthetic=Boolean(pilot)||analytics?.syntheticData===true
   const label='SYNTHETIC ONLY - NOT LIVE CRM DATA'
   if(analytics?.syntheticOnly && !pilot)throw Error('PILOT_REFUSED')
   if(pilot!==undefined){
@@ -118,7 +119,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     // provider-validated preregistered callback origin, never an arbitrary URL.
     res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
     const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection for up to one hour without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
-    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${pilot?'<p>'+label+'</p>':''}<p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${synthetic?'<p>'+label+'</p>':''}<p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
   }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent(pathPrefix+'/consent/'+req.params.uid));next(error)}})
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
     if(req.headers.origin!==origin)throw new AnalyticsError(403,'CSRF_REJECTED')
@@ -144,11 +145,11 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     await store.quota('actor:'+row.organization+':'+row.actor,60)
     await store.quota('org:'+row.organization,120)
     const server=new McpServer({name:'LegalHub Analytics',version:'0.1.0'})
-    const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:pilot?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:pilot?outputSchema.extend({dataSource:z.literal(label)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async input=>{
+    const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(label)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async input=>{
       try{return await store.locked(row.organization,async tx=>{
         const current=await live(row.id,tx,token.clientId),value=outputSchema.parse(await run(principalOf(current),input))
         await live(row.id,tx,token.clientId) // role/session/org changes while computing fail closed
-        if(pilot)value.dataSource=label
+        if(synthetic)value.dataSource=label
         if(Buffer.byteLength(JSON.stringify(value))>32768)throw new AnalyticsError(503,'RESPONSE_LIMIT')
         await tx.$executeRaw`INSERT INTO mcp_private."Journal" (connection,tool,outcome) VALUES (${storeHash(row.id)},${name},'allowed')`
         return {content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value}
