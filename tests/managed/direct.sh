@@ -66,6 +66,8 @@ openssl rand -hex 32 > "$root/publisher"
   echo 'CREATE ROLE extra_login LOGIN NOINHERIT;'
   echo 'GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO fixture_runtime,fixture_publisher;'
 } | psql -X -v ON_ERROR_STOP=1 -v runtime_role=fixture_runtime -v publisher_role=fixture_publisher -h "$root/ledger" -p 25432 -U synthetic private_fixture >"$root/setup.log"
+psql -X -v ON_ERROR_STOP=1 -h "$root/ledger" -p 25432 -U synthetic private_fixture -c 'CREATE ROLE fixture_delivery NOLOGIN'
+psql -X -v ON_ERROR_STOP=1 -h "$root/ledger" -p 25432 -U synthetic private_fixture -v reader=fixture_runtime -v writer=fixture_delivery -f serving/review/receipts.sql
 export NODE_EXTRA_CA_CERTS="$PWD/tests/durable/public-ca.crt"
 timeout 90 node tests/managed/direct.mjs
 python3 tests/managed/measure.py "$root/private.log"

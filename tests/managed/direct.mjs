@@ -370,6 +370,9 @@ async function run(){
   await stop(workers[0])
   await stats(0)
   await verifyInstallation(boot,owner)
+  step('delivery')
+  const {exercise}=await import('./rotation.mjs')
+  await exercise(boot,owner)
 
   console.log('DIRECT_RECOVERY_PASS remaining=0')
 }

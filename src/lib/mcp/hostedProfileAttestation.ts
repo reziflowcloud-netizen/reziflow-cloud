@@ -92,7 +92,9 @@ async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig,expect
         const allowed=kind==='auth'?authColumns:readerColumns
         if(c.schema!=='public'||!allowed[c.table as keyof typeof allowed]?.includes(c.column as never)||c.insert||c.update||!c.select)refused()
       }else{
-        const allowed=privateRights[c.schema+'.'+c.table]
+        if(expectedEdges===1&&c.schema==='pilot_control'&&c.table==='receipt'&&
+             ['project','deployment','epoch','packet'].includes(c.column)&&c.select&&!c.insert&&!c.update)continue
+          const allowed=privateRights[c.schema+'.'+c.table]
         if(!allowed||c.select&&!allowed.select)refused()
         for(const permission of ['insert','update'] as const){const permitted=allowed[permission];if(c[permission]&&!(permitted===true||Array.isArray(permitted)&&permitted.includes(c.column)))refused()}
       }

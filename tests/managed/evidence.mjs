@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {scopeOf,digest} from '../../serving/protocol.mjs'
-const env={SSL_CERT_FILE:'/etc/ssl/certs/ca-certificates.crt',SSL_CERT_DIR:'/etc/ssl/certs',PATH:'/usr/bin:/bin',HOME:'/nonexistent',NEXT_TELEMETRY_DISABLED:'1',NODE_ENV:'production',
+export const env={SSL_CERT_FILE:'/etc/ssl/certs/ca-certificates.crt',SSL_CERT_DIR:'/etc/ssl/certs',PATH:'/usr/bin:/bin',HOME:'/nonexistent',NEXT_TELEMETRY_DISABLED:'1',NODE_ENV:'production',
   NODE_EXTRA_CA_CERTS:resolve('tests/durable/public-ca.crt')}
 const environment=digest(Object.entries(env).sort(([a],[b])=>a<b?-1:1))
 let target

@@ -3,8 +3,8 @@ import {summaryOutput} from '../src/lib/mcp/schemas.mjs'
 import {AnalyticsError} from '../src/lib/analytics/policy.ts'
 import {deny,digest} from './protocol.mjs'
 // McpPrivateStore.locked owns one transaction. Never call the pool recursively.
-export function privateFacade(raw,attestation,ticket){
-  const transaction=fn=>raw.$transaction(async tx=>{
+export function protectedTransaction(raw,fn){
+  return raw.$transaction(async tx=>{
     await tx.$executeRawUnsafe("SET LOCAL statement_timeout='3000ms'")
     await tx.$executeRawUnsafe("SET LOCAL lock_timeout='500ms'")
     // Shared across all workers, clients, and revisions. No queue or replay.
@@ -13,12 +13,17 @@ export function privateFacade(raw,attestation,ticket){
       WHEN pg_catalog.pg_try_advisory_xact_lock(804554,1) THEN 1
       WHEN pg_catalog.pg_try_advisory_xact_lock(804554,2) THEN 2 ELSE 0 END AS n`
     if(!slot?.n)throw new AnalyticsError(503,'REQUEST_UNAVAILABLE')
+    return fn(tx)
+  },{maxWait:500,timeout:8500})
+}
+export function privateFacade(raw,attestation,ticket){
+  const transaction=fn=>protectedTransaction(raw,async tx=>{
     if(ticket)await assertTestRezidentsBackend(tx,attestation,ticket)
     else await assertServingBackend(tx,attestation)
     const result=await fn(tx)
     ticket?.assertFresh()
     return result
-  },{maxWait:500,timeout:8500})
+  })
   return Object.freeze({$transaction:transaction,
     $queryRaw:(...args)=>transaction(tx=>tx.$queryRaw(...args)),
     $executeRaw:(...args)=>transaction(tx=>tx.$executeRaw(...args))})

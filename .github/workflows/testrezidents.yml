@@ -30,15 +30,17 @@ jobs:
           git archive HEAD | tar -x -C "$dir"
           cd "$dir"
           npm ci --ignore-scripts --no-audit --no-fund
+          sed -i '/provider = "prisma-client-js"/a\  binaryTargets = ["native", "rhel-openssl-3.0.x"]' serving/private.prisma prisma/schema.prisma
           node node_modules/prisma/build/index.js generate
           node node_modules/prisma/build/index.js generate --schema serving/private.prisma
           npm ci --prefix serving --ignore-scripts --no-audit --no-fund
           export CONTROL_ROOT=$(mktemp -d /tmp/lh-control-XXXXXX)
           echo "CONTROL_ROOT=$CONTROL_ROOT" >> "$GITHUB_ENV"
           node tests/managed/build.mjs
+          node tests/managed/routes.mjs serving/unprovisioned
       - name: Private policy, two clients, concurrent tools and replacement revision
         run: cd "$SPLIT_DIR" && bash tests/managed/direct.sh
-  bridge:
+  native:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -56,4 +58,4 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node node_modules/prisma/build/index.js generate
-      - run: bash tests/managed/bridge.sh
+      - run: bash tests/managed/native.sh

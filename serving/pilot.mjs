@@ -14,7 +14,8 @@ const role=z.strictObject({id,name:z.string().min(1).max(63)})
 const ref=z.string().regex(/^[A-Za-z0-9._:-]{8,160}$/)
 const target=z.strictObject({system:id,database:z.string().min(1),databaseOid:id,
   runtime:role,publisher:role,manager:role,grantor:role})
-const stamps={issued:z.number().int(),expires:z.number().int(),mode:z.literal(test?'isolated-test':'approved-release')}
+export const period=600000
+const stamps={epoch:z.number().int().nonnegative().optional(),issued:z.number().int(),expires:z.number().int(),mode:z.literal(test?'isolated-test':'approved-release')}
 const versions=z.strictObject({privateUrl:ref,encryption:ref,signing:ref,authority:ref,cookies:ref,jwks:ref})
 const release=z.strictObject({...stamps,project:ref,deployment:ref,source:z.string().regex(/^[a-f0-9]{40}$/),
   build:hash,scope:hash,policy:z.literal('TestRezidents.private.v1'),tenant:z.literal('synthetic-only'),
@@ -41,13 +42,24 @@ export function buildDigest(){
     .update(readFileSync(new URL('./generated-private/schema.prisma',import.meta.url))).digest('hex')
 }
 const baseNames=['SSL_CERT_FILE','SSL_CERT_DIR','HOME','NODE_ENV','PATH','NODE_EXTRA_CA_CERTS','NEXT_TELEMETRY_DISABLED']
-const liveNames=['MCP_ENABLED','MCP_SERVING_CONFIG','VERCEL','VERCEL_ENV','VERCEL_PROJECT_ID','VERCEL_DEPLOYMENT_ID','VERCEL_REGION']
+const liveNames=['MCP_ENABLED','MCP_SERVING_CONFIG','VERCEL','VERCEL_ENV','VERCEL_PROJECT_ID','VERCEL_DEPLOYMENT_ID','VERCEL_REGION',
+  'VERCEL_TARGET_ENV','VERCEL_URL','VERCEL_BRANCH_URL','VERCEL_PROJECT_PRODUCTION_URL','VERCEL_PROJECT_NAME',
+  'VERCEL_SKEW_PROTECTION_ENABLED','VERCEL_GIT_PROVIDER','VERCEL_GIT_REPO_SLUG','VERCEL_GIT_REPO_OWNER',
+  'VERCEL_GIT_REPO_ID','VERCEL_GIT_COMMIT_REF','VERCEL_GIT_COMMIT_SHA','VERCEL_GIT_COMMIT_MESSAGE',
+  'VERCEL_GIT_COMMIT_AUTHOR_LOGIN','VERCEL_GIT_COMMIT_AUTHOR_NAME','VERCEL_GIT_PULL_REQUEST_ID']
 function environment(){
   const names=Object.keys(process.env).sort()
-  if(names.some(k=>!baseNames.includes(k)&&(test||!liveNames.includes(k))))deny()
+  if(names.some(k=>!baseNames.includes(k)&&!liveNames.includes(k)))deny()
   return digest(names.map(k=>[k,k==='MCP_SERVING_CONFIG'?'signed-config':process.env[k]]))
 }
 
+export function deliveryIdentity(){
+  const {VERCEL_PROJECT_ID:project,VERCEL_DEPLOYMENT_ID:deployment}=process.env
+  if(!roots||!ref.safeParse(project).success||!ref.safeParse(deployment).success||
+    (test?(process.env.VERCEL||project!=='isolated-project'||deployment!=='isolated-mcp'):process.env.VERCEL!=='1'))deny()
+  environment()
+  return {project,deployment,epoch:Math.floor(Date.now()/period)}
+}
 export function approve(input){
   if(!roots||input.policy!=='TestRezidents.private.v1'||input.config.pilot!=='TestRezidents')deny()
   const {config:c,attestation,policy,proof,versions:refs,privateUrl,encryption,signing,authority,cookies,jwks,...extra}=input
@@ -56,6 +68,11 @@ export function approve(input){
   if(keys.some(k=>k.asymmetricKeyType!=='ed25519')||new Set(keys.map(k=>k.export({format:'der',type:'spki'}).toString('hex'))).size!==4)deny()
   const a=check(proof.release,keys[0],release)
   const b=check(proof.custody,keys[1],custody)
+  if(!test||process.env.MCP_SERVING_CONFIG!==undefined||a.epoch!==undefined||b.epoch!==undefined){
+    const {epoch,project,deployment}=deliveryIdentity()
+    if(a.epoch!==epoch||b.epoch!==epoch||a.project!==project||a.deployment!==deployment||
+      a.expires>(epoch+1)*period||b.expires>(epoch+1)*period)deny()
+  }
   const t=a.target
   if(new Set([t.manager.id,t.grantor.id,t.runtime.id,t.publisher.id]).size!==4||
      a.build!==buildDigest()||a.scope!==scopeOf(c)||a.approvedRelease!==c.release||
