@@ -26,6 +26,13 @@ for (const [name,version] of Object.entries(pkg.dependencies)) {
 write(join(fn,'package.json'),pkg)
 lock.packages[''] = pkg
 write(join(fn,'package-lock.json'),lock)
+// Trim the application lock to the worker dependency graph before installing.
+execFileSync('npm',['install','--package-lock-only','--offline','--ignore-scripts','--no-audit','--no-fund'],{cwd:fn,stdio:'inherit'})
+const pruned=read(join(fn,'package-lock.json'))
+for(const [path,entry] of Object.entries(pruned.packages)){
+  if(!path)continue
+  assert(entry.integrity && entry.integrity===lock.packages[path]?.integrity,'unverified dependency: '+path)
+}
 execFileSync('npm',['ci','--ignore-scripts','--omit=dev','--no-bin-links','--no-audit','--no-fund'],{cwd:fn,stdio:'inherit'})
 rmSync(join(fn,'package-lock.json'))
 for(const name of ['index.mjs','generated-private']) cpSync(join(src,name),join(fn,name),{recursive:true})
