@@ -45,7 +45,7 @@ export function crmHandler(db,input){
   }
   return async(req,res)=>{
     res.setHeader('Cache-Control','no-store')
-    res.setHeader('Referrer-Policy','no-referrer')
+    res.setHeader('Referrer-Policy','same-origin')
     res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' "+new URL(c.issuer).origin)
     try{
       if(!trusted(req,c.crmOrigin))deny()
@@ -92,6 +92,7 @@ export default function handle(req,res){
   try{
     if(!handler){
       if(process.env.MCP_AUTHORITY_ENABLED!=='true'){res.writeHead(404);return res.end()}
+      if(!process.env.AUTHORITY_DATABASE_URL||!process.env.JWT_SECRET)deny()
       handler=crmHandler(new PrismaClient({datasourceUrl:process.env.AUTHORITY_DATABASE_URL,log:[]}),
         JSON.parse(process.env.AUTHORITY_CONFIG))
     }

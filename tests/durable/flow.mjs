@@ -5,10 +5,10 @@ import {resolve} from 'node:path'
 import {spawn,fork} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {once} from 'node:events'
-import {generateKeyPairSync,randomUUID,createHash} from 'node:crypto'
+import {X509Certificate,generateKeyPairSync,randomUUID,createHash} from 'node:crypto'
 import {PrismaClient} from '@prisma/client'
 import bcrypt from 'bcryptjs'
-import {request} from 'playwright'
+import {request,chromium} from 'playwright'
 import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
 import {createAnalyticsService} from '../../src/lib/analytics/service.ts'
 import {PostgresAnalyticsReleaseStore} from '../../src/lib/analytics/releaseStore.ts'
@@ -311,6 +311,36 @@ async function run(){
   assert.equal((await raw(next)).status(),401)
   await crm.user.update({where:{id},data:{restrictedAccess:false}})
   await crm.$disconnect()
+  step('browser')
+  const pins=['gateway','authority'].map(name=>createHash('sha256').update(
+    new X509Certificate(cert(name).cert).publicKey.export({format:'der',type:'spki'})).digest('base64'))
+  await listen(createServer(cert('gateway'),(_req,res)=>{res.setHeader('Content-Type','text/plain');res.end('complete')}),3445)
+  const browser=await chromium.launch({channel:'chrome',args:['--disable-background-networking',
+    '--ignore-certificate-errors-spki-list='+pins.join(',')]})
+  try{
+    const page=await browser.newPage()
+    page.setDefaultTimeout(7500)
+    const verifier=nonce(),state=nonce()
+    await page.context().addCookies([{name:'auth-token',value:await signToken(actor),url:crmOrigin,secure:true,httpOnly:true,sameSite:'Lax'}])
+    await page.route('**/*',route=>{
+      const u=new URL(route.request().url())
+      if(u.origin+u.pathname===callback)return route.fulfill({body:'complete',contentType:'text/plain'})
+      if(![new URL(issuer).origin,crmOrigin].includes(u.origin))return route.abort()
+      return route.continue()
+    })
+    const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,scope:'analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
+    await page.goto(issuer+'/oauth/authorize?'+params)
+    step('browser-crm')
+    await page.getByText('Continue',{exact:true}).click()
+    step('browser-mcp')
+    await page.getByText('Allow analytics access',{exact:true}).click()
+    await page.waitForURL(callback+'?**')
+    const result=new URL(page.url())
+    assert.equal(result.searchParams.get('state'),state)
+    const issued=await exchange({grant_type:'authorization_code',code:result.searchParams.get('code'),redirect_uri:callback,code_verifier:verifier})
+    assert.equal(issued.status(),200)
+    console.log('BROWSER_PASS')
+  }finally{await browser.close()}
   step('outage')
   await stopAuthority()
   assert.equal((await raw(next)).status(),401)

@@ -14,10 +14,10 @@ async function ask(origin,packet){
   return text
 }
 
-function bridge(res){
+function bridge(res,c){
   const id=nonce()
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
-    'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+id+"'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"})
+    'Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+id+"'; connect-src 'self'; form-action 'self' "+c.callbacks.map(u=>new URL(u).origin).join(' ')+"; frame-ancestors 'none'; base-uri 'none'"})
   res.end(`<!doctype html><body>Verifying consent<script nonce="${id}">
     (async()=>{
       const [uid,view,approve]=location.hash.slice(1).split('.')
@@ -67,7 +67,7 @@ export function start(input){
     cookieKeys:input.cookies,jwks:input.jwks,store,analytics:pilot,servingAuthority:pilot,ingressGuard:guard})
   function serve(req,res){
     if(!guard(req)){res.writeHead(403);return res.end()}
-    if(req.url==='/api/legalhub/bridge'&&req.method==='GET')return bridge(res)
+    if(req.url==='/api/legalhub/bridge'&&req.method==='GET')return bridge(res,c)
     return app(req,res)
   }
   return {serve,raw,store}
