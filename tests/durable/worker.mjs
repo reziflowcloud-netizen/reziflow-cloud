@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {createServer} from 'node:https'
 import {createInterface} from 'node:readline'
 import privateDriver from '../../serving/out/mcp/generated-private/index.js'
-import {start} from '../../serving/out/mcp/index.mjs'
+
 
 let stage='startup'
 try{
@@ -18,6 +18,8 @@ try{
   assert.equal(url.username,'fixture_runtime')
   assert.equal(url.searchParams.get('connection_limit'),'1')
   assert.equal(url.searchParams.get('sslaccept'),'strict')
+  const {start,revision}=input.revision===2?await import('../../serving/out/replacement/index.mjs'):await import('../../serving/out/mcp/index.mjs')
+  assert.equal(revision,input.revision===2?'replacement':'mcp')
   const {serve,store,raw}=start(input)
   assert.equal(raw.user,undefined)
   const server=createServer({...input.endpoint,ca:input.tls.ca,requestCert:true,rejectUnauthorized:true},(req,res)=>{

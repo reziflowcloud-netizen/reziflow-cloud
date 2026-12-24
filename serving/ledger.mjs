@@ -30,4 +30,3 @@ export async function lockedProjection(tx,config){
   if(digest(['synthetic',org,bundle])!==release)deny()
   return bundle
 }
-

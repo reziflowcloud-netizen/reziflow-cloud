@@ -133,7 +133,8 @@ async function run(){
     if(/(__Host-crm|auth-token|legalhub-mcp-session)=/.test(req.headers.cookie||'')){
       res.writeHead(403);res.end();return
     }
-    const index=active
+    const index=Number(req.headers['x-test-worker']??active)
+    delete req.headers['x-test-worker']
     const upstream=forward({hostname:'127.0.0.1',port:workers[index].port,method:req.method,path:req.url,headers:req.headers,ca,...cert('proxy'),agent:false},r=>{
       if(r.headers['x-synthetic-next']!==workers[index].pid){res.writeHead(502);res.end();r.resume();return}
       hits.add(index)
@@ -229,7 +230,7 @@ async function run(){
   async function overflow(index){
     active=index
     const time=Date.now()
-    const result=await http.get(issuer+'/.well-known/oauth-protected-resource')
+    const result=await http.get(issuer+'/.well-known/oauth-protected-resource',{headers:{'x-test-worker':String(index)}})
     assert.equal(result.status(),503)
     assert.ok(Date.now()-time<6000)
     assert.equal(gate.stats().open,2)
@@ -272,7 +273,7 @@ async function run(){
   assert.equal(out.month,'2026-11')
   assert.match(out.dataSource,/SYNTHETIC ONLY/)
   assert.doesNotMatch(JSON.stringify(out),/private-canary|example.invalid/)
-  assert.equal(hits.size,2)
+  assert.equal(hits.size,4)
   for(mode of ['replay','expired']){
     await control({mode})
     assert.equal((await raw(grant)).status(),401)
@@ -297,8 +298,11 @@ async function run(){
   assert.equal((await refresh(grant)).status(),400)
   const next=await authorize()
   await restart()
+  await stop(workers[active])
+  await worker({...boot,port:3455,revision:2})
+  workers[active]=workers.pop()
   assert.equal((await raw(grant)).status(),401)
-  assert.equal((await raw(next)).status(),200)
+  assert.equal((await tool(next)).structuredContent.metrics.leads_created.value,10)
   await crm.user.update({where:{id},data:{restrictedAccess:true}})
   assert.equal((await raw(next)).status(),401)
   await crm.user.update({where:{id},data:{restrictedAccess:false}})
@@ -313,7 +317,7 @@ async function run(){
   const [stats]=await owner.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename IN ('fixture_runtime','fixture_publisher')`
   assert.equal(stats.n,0)
   const journal=await owner.$queryRaw`SELECT tool,outcome FROM mcp_private."Journal"`
-  assert.equal(journal.filter(r=>r.tool==='analytics_summary'&&r.outcome==='allowed').length,2)
+  assert.equal(journal.filter(r=>r.tool==='analytics_summary'&&r.outcome==='allowed').length,3)
   assert.equal(journal.filter(r=>r.tool==='analytics_catalog'&&r.outcome==='allowed').length,1)
   assert.ok(journal.some(r=>r.tool==='analytics_summary'&&r.outcome==='denied'))
   await gate.expect(0)
