@@ -7,8 +7,7 @@ import MarketingLanguageSelect from '@/components/MarketingLanguageSelect'
 import PasswordEyeIcon from '@/components/PasswordEyeIcon'
 import { useMarketingLanguage } from '@/hooks/useMarketingLanguage'
 import { getAuthCopy } from '@/lib/authI18n'
-import { safeNotificationReturn } from '@/lib/notificationPolicy'
-import { mcpConsentReturn } from '@/lib/mcpConsentReturn'
+import { loginReturnAfterAuthentication } from '@/lib/hostedProfileLoginReturn'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -38,12 +37,12 @@ export default function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       })
-      await res.json()
+      const result=await res.json()
       if (!res.ok) setError(copy.loginError)
       else {
-        const next=new URLSearchParams(window.location.search).get('next'),consent=mcpConsentReturn(next)
-        if(consent)window.location.assign(consent)
-        else router.push(safeNotificationReturn(next))
+        const next=new URLSearchParams(window.location.search).get('next'),target=loginReturnAfterAuthentication(next,result?.integrationReturn)
+        if(target.consent)window.location.assign(target.path)
+        else router.push(target.path)
       }
     } catch {
       setError(copy.connectionError)

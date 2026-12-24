@@ -1,3 +1,4 @@
+import {hostedProfileConfig} from './hostedProfile.mjs'
 import {createHash} from 'node:crypto'
 import {z} from 'zod'
 import {unambiguousDatabaseUrl} from './databaseUrlPolicy.mjs'
@@ -26,6 +27,8 @@ export function parseHostedManifest(raw) {
 export const databaseBinding=raw=>{const u=new URL(raw);return createHash('sha256').update([u.hostname,u.port||'5432',u.pathname,decodeURIComponent(u.username)].join('|')).digest('hex')}
 const local=(raw,name)=>{const u=new URL(raw);return Boolean(u.hostname==='127.0.0.1'&&u.port&&u.port!=='5432'&&u.pathname==='/'+name)}
 export function mcpHostingConfig(env=process.env){
+  const profile=hostedProfileConfig(env)
+  if(profile)return profile.enabled?profile:null
   if(env.MCP_ENABLED!=='true'||env.MCP_HOSTING_MODE!=='vercel')return null
   try{
     if(env.DEBUG||env.RUST_LOG||env.PRISMA_QUERY_ENGINE_LOG_LEVEL)throw Error('verbose logging')
@@ -46,7 +49,7 @@ export function mcpHostingConfig(env=process.env){
     const cookieKeys=JSON.parse(env.MCP_COOKIE_KEYS||'null'),jwks=JSON.parse(env.MCP_JWKS||'null'),privateKey=env.MCP_PRIVATE_KEY
     if(!Array.isArray(cookieKeys)||!cookieKeys.length||cookieKeys.length>3||cookieKeys.some(k=>typeof k!=='string'||k.length<32)||!jwks?.keys?.length||jwks.keys.length>3||jwks.keys.some(k=>k.kty!=='RSA'||k.alg!=='RS256'||typeof k.d!=='string'||typeof k.kid!=='string'||Buffer.from(k.n||'','base64url').length<256)||Buffer.from(privateKey||'','base64').length!==32||Buffer.from(privateKey,'base64').toString('base64')!==privateKey)throw Error('keys')
     if(env.MCP_ISOLATED_PILOT_TLS&&!localTls)throw Error('local TLS mode')
-    return {manifest,issuer:manifest.issuer,origin:issuer.origin,host:issuer.host,localQa,localTls,crmUrl,privateUrl,cookieKeys,jwks,privateKey}
+    return {hostedProfile:/** @type {false} */(false),testTransport:false,manifest,issuer:manifest.issuer,origin:issuer.origin,host:issuer.host,localQa,localTls,crmUrl,privateUrl,cookieKeys,jwks,privateKey}
   }catch{throw new Error('MCP_HOSTING_CONFIGURATION_REFUSED')}
 }
 export function hostedDiscovery(config){const issuer=config.issuer;return {issuer,authorization_response_iss_parameter_supported:true,authorization_endpoint:issuer+'/oauth/authorize',token_endpoint:issuer+'/oauth/token',revocation_endpoint:issuer+'/oauth/revoke',jwks_uri:issuer+'/jwks',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],token_endpoint_auth_methods_supported:['none'],code_challenge_methods_supported:['S256'],scopes_supported:['openid','analytics:read','offline_access']}}

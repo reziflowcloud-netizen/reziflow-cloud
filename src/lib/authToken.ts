@@ -1,9 +1,10 @@
+import {hostedProfileSessionSecret} from './mcp/hostedProfileSession.ts'
 import { isSharedDemo } from './sharedDemo.ts'
 import { CONFERENCE_DEMO_SESSION_MODE } from './conferenceDemo.ts'
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 
 function jwtSecret() {
-  const value = process.env.JWT_SECRET?.trim()
+  const value = hostedProfileSessionSecret() ?? process.env.JWT_SECRET?.trim()
   if (!value) throw new Error('JWT_SECRET is required')
   return new TextEncoder().encode(value)
 }

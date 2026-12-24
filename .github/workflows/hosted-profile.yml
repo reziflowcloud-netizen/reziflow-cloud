@@ -1,0 +1,49 @@
+name: Dedicated MCP hosted-profile proof (synthetic transport)
+on:
+  pull_request:
+    branches: [main, 'codex/pilot-settings-regression-20261224']
+    paths: ['src/**', 'scripts/run-hosted-profile-fixture.py', 'scripts/readonly_pilot_job.py', 'scripts/security/mcp-web-auth-reader.sql', 'tests/hosted-profile-*.mjs', 'tests/mcp-hosted-profile-*.mjs', 'tests/fixtures/hosted-profile-*.mjs', 'tests/run-hosted-profile-integration.mjs', 'package*.json', '.github/workflows/hosted-profile.yml']
+permissions:
+  contents: read
+jobs:
+  hosted-profile:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate the unchanged Prisma client
+        run: npx prisma generate
+      - name: Dedicated profile, ingress, admission, and bounded password-body controls
+        run: node --test tests/mcp-hosted-profile-config.mjs tests/mcp-hosted-profile-admission.mjs tests/mcp-hosted-profile-login-body.mjs tests/mcp-hosted-profile-login-failure.mjs tests/mcp-hosted-profile-quota-boundary.mjs tests/hosted-profile-ingress.mjs
+      - name: Default OFF build with unreachable synthetic ordinary datasource
+        env:
+          JWT_SECRET: synthetic-public-build-only-not-serving-key-8027132641
+        run: npm run build
+      - name: Reject private files in deployed function artifacts
+        run: node tests/framework-artifacts.mjs
+      - name: Install Chromium for actual browser forms through the verified test transport
+        run: npx playwright install chromium
+      - name: Actual hosted profile over fresh owned TLS PostgreSQL and HTTPS transport
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidate = Get-ChildItem -LiteralPath 'C:\Program Files\PostgreSQL' -Directory | Where-Object { $_.Name -in @('17','18') } | Sort-Object { [int]$_.Name } -Descending | Select-Object -First 1
+          if (-not $candidate) { throw 'Preinstalled PostgreSQL17/18 tools are required; no implicit install permitted.' }
+          $pgBin = Join-Path $candidate.FullName 'bin'
+          foreach ($binary in @('postgres.exe','initdb.exe','pg_ctl.exe','psql.exe','createdb.exe')) { if (-not (Test-Path -LiteralPath (Join-Path $pgBin $binary))) { throw 'Incomplete existing PostgreSQL tools.' } }
+          $tlsTool = 'C:\Program Files\Git\usr\bin\openssl.exe'
+          if (-not (Test-Path -LiteralPath $tlsTool)) { throw 'Existing OpenSSL is required.' }
+          $fixtureRoot = Join-Path $env:RUNNER_TEMP ('legalhub-hosted-profile-' + [Guid]::NewGuid().ToString('N'))
+          python scripts/run-hosted-profile-fixture.py --root $fixtureRoot --pg-bin $pgBin --openssl $tlsTool
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

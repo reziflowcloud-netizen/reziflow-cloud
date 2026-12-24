@@ -1,3 +1,4 @@
+import {hostedProfileSessionCookieName} from './hostedProfileSession.ts'
 import express from 'express'
 import Provider, { errors } from 'oidc-provider'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
@@ -75,7 +76,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     return row
   }
   async function session(req){
-    const raw=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('auth-token='))?.slice(11)
+    const cookiePrefix=hostedProfileSessionCookieName()+'='
+    const raw=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookiePrefix))?.slice(cookiePrefix.length)
     const payload=raw&&await verifyToken(raw)
     if(!payload)throw new AnalyticsError(401,'CRM_LOGIN_REQUIRED')
     if(isMcpDemo(payload))throw new AnalyticsError(403,'FORBIDDEN')
