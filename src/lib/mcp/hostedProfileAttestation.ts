@@ -39,7 +39,18 @@ export async function assertServingBackend(db:Db,config:HostedConfig){
      config.privateRole===config.profile.publisher.role)refused()
   await checkSession(db,'private',config)
 }
-async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig){
+// Not selected by configuration or by either serving handler. Review harness only.
+export async function assertIsolatedReview(db:Db,config:HostedConfig,anchor:unknown,attestation:unknown){
+  if(process.env.VERCEL||process.env.GITHUB_ACTIONS!=='true'||config.profile.capacity.privateRoleLimit!==2)refused()
+  const {reviewCustody}=await import('../../../serving/review/custody.mjs')
+  await db.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
+  const pin=await reviewCustody(db,anchor,attestation)
+  if(pin.runtime.name!==config.privateRole||pin.runtime.name!==config.profile.private.role||
+    pin.publisher.name!==config.profile.publisher.role)refused()
+  await checkSession(db,'private',config,1)
+  await reviewCustody(db,anchor,attestation)
+}
+async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig,expectedEdges:0|1=0){
   try{
     await db.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
     const expected=kind==='auth'?config.profile.crm.authRole:kind==='reader'?config.profile.crm.readerRole:config.profile.private.role
@@ -52,7 +63,7 @@ async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig){
         (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()) AS ssl,(SELECT version FROM pg_stat_ssl WHERE pid=pg_backend_pid()) AS tls,
         current_setting('transaction_read_only') AS "readOnly",current_setting('max_connections')::int AS "maxConnections",current_setting('superuser_reserved_connections')::int+COALESCE(current_setting('reserved_connections',true),'0')::int AS reserved
       FROM pg_roles r WHERE rolname=current_user`
-    if(!session||session.name!==expected||session.session!==expected||session.privileged||session.inherit||!session.login||session.memberships||session.limit!==roleLimit||session.connections>roleLimit||session.ssl!==true||!/^TLSv1\.[23]$/.test(session.tls)||kind!=='private'&&session.readOnly!=='on')refused()
+    if(!session||session.name!==expected||session.session!==expected||session.privileged||session.inherit||!session.login||session.memberships!==expectedEdges||session.limit!==roleLimit||session.connections>roleLimit||session.ssl!==true||!/^TLSv1\.[23]$/.test(session.tls)||kind!=='private'&&session.readOnly!=='on')refused()
     const target=kind==='private'?config.profile.private.targetHash:config.profile.crm.targetHash
     const server=kind==='private'?config.profile.capacity.privateServerMaxConnections:config.profile.capacity.crmServerMaxConnections
     if(physicalTargetHash(session.database,session.oid,session.cluster)!==target||session.maxConnections!==server||hostedClusterHash(session.cluster)!==(kind==='private'?config.profile.capacity.privateClusterHash:config.profile.capacity.crmClusterHash)||session.reserved!==(kind==='private'?config.profile.capacity.privateReservedConnections:config.profile.capacity.crmReservedConnections))refused()
@@ -97,7 +108,7 @@ async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig){
         SELECT rolcanlogin AS login,rolinherit AS inherit,(rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls) AS privileged,rolconnlimit AS "limit",
           (SELECT count(*)::int FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid) AS memberships,(SELECT count(*)::int FROM pg_stat_activity WHERE usename=r.rolname) AS sessions
         FROM pg_roles r WHERE rolname=${config.profile.publisher.role}`
-      if(!publisher||publisher.login||publisher.inherit||publisher.privileged||publisher.limit!==1||publisher.memberships||publisher.sessions)refused()
+      if(!publisher||publisher.login||publisher.inherit||publisher.privileged||publisher.limit!==1||publisher.memberships!==expectedEdges||publisher.sessions)refused()
     }
   }catch{refused()}
 }
