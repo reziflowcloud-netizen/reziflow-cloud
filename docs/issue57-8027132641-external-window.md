@@ -33,7 +33,10 @@ Read only the following technical facts, retaining values privately:
    an assertion that the existing Vercel plan supplies such a feature.
 5. Eligibility of a separate dedicated HTTPS pilot origin/deployment, with main
    CRM origin/alias/input untouched. Read only approved selected configuration;
-   do not enumerate unrelated environments or retrieve secret values.
+   do not enumerate unrelated environments or retrieve secret values. Establish a
+   supported way to bind the immutable profile to the exact selected deployment ID
+   and isolated input scope. Do not assume variable interpolation or mutation of
+   a ready deployment; unsupported binding is a refusal condition.
 
 Stop on mismatch, unsupported route/admission, missing authorization or unknown
 capacity. Do not widen rights, create credentials, install auth SQL, mutate
