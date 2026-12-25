@@ -36,14 +36,14 @@ const packagePins={
   }
 }
 
-export function verifyCrm(crm){
+export function verifyCrm(crm,source=pins){
   const read=p=>readFileSync(join(crm,p))
-  check(read('src/lib/consent97.mjs'),pins.adapter)
+  check(read('src/lib/consent97.mjs'),source.adapter)
   check(read('src/app/bridge/route.js'),pins.route)
   check(read('src/middleware.ts').toString().replaceAll('\r\n','\n'),pins.middleware)
   // Check every tracked CRM source blob, including demo, PATCH, filters, lists and scheduler.
-  const paths=['src','prisma','certs','package-lock.json','package.json','next.config.js','vercel.json']
-  const blobs=execFileSync('git',['ls-tree','-rz',pins.crm,'--',...paths]).toString().split('\0').filter(Boolean)
+  const paths=['src','public','prisma','certs','package-lock.json','package.json','next.config.js','vercel.json']
+  const blobs=execFileSync('git',['ls-tree','-rz',source.crm,'--',...paths]).toString().split('\0').filter(Boolean)
   const expected=new Set(['src/lib/consent97.mjs','src/app/bridge/route.js'])
   for(const entry of blobs){
     const [,id,name]=entry.match(/^100\d+ blob (\w+)\t(.+)$/)
@@ -63,8 +63,8 @@ export function verifyCrm(crm){
   }
   assert.deepEqual(JSON.parse(read('vercel.json')).regions,['dub1'])
 }
-export function verifyStage(root,exact){
-  verifyCrm(join(root,'crm'))
+export function verifyStage(root,exact,source=pins){
+  verifyCrm(join(root,'crm'),source)
   for(const [side,p] of Object.entries(packagePins)){
     const out=join(root,side,'.vercel/output')
     const fn=join(out,'functions','lh-'+side+'.func')
@@ -80,11 +80,11 @@ export function verifyStage(root,exact){
     check(readFileSync(join(fn,driver,'libquery_engine-rhel-openssl-3.0.x.so.node')),
       '35860a5c0fb2f79e7b38c40747c4d212318d97e1910ca528b133c802716de0b8')
     const code=readFileSync(join(fn,'index.mjs'),'utf8')
-    if(side==='authority'||exact)check(code,pins[side+'JS'])
+    if(side==='authority'||exact)check(code,source[side+'JS'])
     else{
       const keys=/-----BEGIN PUBLIC KEY-----.*?-----END PUBLIC KEY-----/g
       assert.equal(code.match(keys)?.length,2)
-      check(code.replace(keys,'PUBLIC_KEY'),pins.mcpSynthetic)
+      check(code.replace(keys,'PUBLIC_KEY'),source.mcpSynthetic)
     }
   }
   console.log(exact?'PINNED_COMPONENTS_PASS':'ISOLATED_COMPONENTS_PASS')

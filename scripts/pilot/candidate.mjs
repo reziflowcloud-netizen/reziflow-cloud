@@ -1,0 +1,73 @@
+// Distinct #102 + #98 release gate. The historical #101 pins remain independent.
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {readFileSync,readdirSync,realpathSync,lstatSync} from 'node:fs'
+import {join,resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {pins,verifyStage} from './verify.mjs'
+
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
+export function candidateSource(){
+  const crm=git('rev-parse','HEAD')
+  const authority='6b5734235d13574a1976427d36d27ea234b83cea'
+  // Bind all executable inputs to the reviewed payment and settings revision.
+  const reviewed='43aaa79f226589c201ee465feffe1dc802e90c9f'
+  assert.equal(git('diff','--name-only',reviewed,crm,'--','src','public','certs','prisma',
+    'package*.json','*.config.*','tsconfig.json','vercel.json'),'','Review new CRM inputs')
+  assert.equal(git('rev-parse',authority+'^{commit}'),authority)
+  // Preserve fast list/PATCH paths, filters, demo login, notifications, schema and TLS.
+  assert.equal(git('diff','--name-only',pins.crm,crm,'--',
+    ':(literal)src/app/api/cases/[id]/route.ts','src/app/api/cases/route.ts',
+    'src/app/api/clients/route.ts','src/app/api/leads/route.ts','src/app/cases/page.tsx',
+    'src/app/clients/page.tsx','src/app/api/auth','src/app/login','src/app/conference',
+    'src/lib/authToken.ts','src/lib/sharedDemo.ts','src/lib/conferenceDemo.ts',
+    'src/app/api/internal/notifications','src/app/api/notifications','public','prisma',
+    'certs','package*.json','next.config.js'),'','Unexpected change from #97')
+  return {crm,authority,mcp:authority,
+    adapter:'e13f298a521a36045ec32b8c9682feb08be16ad2a307248981b807b18ac7ab83',
+    authorityJS:'95c0af68350fde764f30eb4916146f6a54e25bd40c1a0a9e3061f49941b33c3d',
+    mcpJS:'558736987ab3a44a256314ef464bac1f070595fd8b4d1f631168381961f539ab',
+    mcpSynthetic:'48b2563bac13a6d23b16218ae6a6a341c54817b5a8a9f0c959ca2d3a361ec3fc'}
+}
+
+function verifyBuild(root){
+  const next=join(root,'crm','.next'), standalone=join(next,'standalone')
+  const routes=JSON.parse(readFileSync(join(next,'server/app-paths-manifest.json'),'utf8'))
+  for(const name of ['/bridge/route','/api/auth/login/route','/api/internal/notifications/route',
+    '/conference/demo/route','/login/page','/settings/ai-connections/page',
+    '/api/cases/[id]/payments/route','/api/cases/[id]/payments/[paymentId]/route']){
+    assert(routes[name],name)
+    assert(lstatSync(join(standalone,'.next/server',routes[name])).isFile(),name)
+  }
+  assert(lstatSync(join(standalone,'server.js')).isFile())
+  const files=readFileSync(new URL('./standalone-files.txt',import.meta.url),'utf8').trim().split(/\r?\n/)
+  assert.equal(new Set(files).size,27)
+  for(const file of files){
+    const rel=join('node_modules',file)
+    const actual=join(standalone,rel)
+    assert.equal(realpathSync(actual),actual,file)
+    assert(readFileSync(join(root,'crm',rel)).equals(readFileSync(actual)),file)
+  }
+  let statusFound=false
+  const chunks=join(next,'static/chunks')
+  for(const file of readdirSync(chunks,{recursive:true}).filter(p=>p.endsWith('.js'))){
+    const text=readFileSync(join(chunks,file),'utf8')
+    assert(!/BRIDGE_CONFIG|BEGIN (?:RSA |EC )?PRIVATE KEY|MCP_SERVING_CONFIG|AUTHORITY_DATABASE_URL|JWT_SECRET/.test(text),file)
+    if(text.includes('/bridge?status=1')){
+      statusFound=true
+      assert(!/authorityOrigin|currentManagement|@[a-z0-9-]+\.(?:com|pl|net)\b/i.test(text),file)
+    }
+  }
+  assert(statusFound,'Missing status UI')
+  console.log('CANDIDATE_STANDALONE_27_ROUTES_CLIENT_PASS')
+}
+
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+  const root=resolve(process.argv[2])
+  assert(['exact','isolated'].includes(process.argv[3]))
+  const source=candidateSource()
+  verifyStage(root,process.argv[3]==='exact',source)
+  verifyBuild(root)
+  execFileSync(process.execPath,['tests/framework-artifacts.mjs'],{cwd:join(root,'crm'),stdio:'inherit'})
+  console.log('CANDIDATE_COMBINED_PASS',source.crm,source.authority,process.argv[3])
+}

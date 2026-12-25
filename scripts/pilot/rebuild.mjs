@@ -7,6 +7,8 @@ import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {pins, check, verifyStage} from './verify.mjs'
 
+const candidate=process.argv.at(-1)==='--candidate'
+if(candidate)process.argv.pop()
 const [dir,reference,...extra]=process.argv.slice(2)
 assert(dir&&!extra.length&&process.versions.node==='24.14.0'&&!process.env.VERCEL)
 const root=resolve(dir)
@@ -32,11 +34,12 @@ function roots(){
 const keys=JSON.stringify(roots())
 const changed=git('diff','--name-only',pins.authority,pins.mcp,'--','src','serving','current','prisma','package*.json').toString().trim()
 assert.equal(changed,'src/lib/mcp/server.mjs','review the whole service delta')
+const source=candidate?(await import('./candidate.mjs')).candidateSource():pins
 mkdirSync(root)
 mkdirSync(services)
 mkdirSync(crm)
-from(pins.crm,crm)
-from(pins.authority,services,'serving','current','src','prisma','package.json','package-lock.json')
+from(source.crm,crm)
+from(source.authority,services,'serving','current','src','prisma','package.json','package-lock.json')
 const env={...process.env,NEXT_TELEMETRY_DISABLED:'1',PRISMA_HIDE_UPDATE_MESSAGE:'1'}
 for(const name of Object.keys(env))if(/(?:DATABASE_URL|PRIVATE_STORE|DIRECT_URL|MCP_|BRIDGE_|AUTHORITY_|^PG|JWT_SECRET|DEMO_BINDING)/i.test(name))delete env[name]
 function run(command,args,cwd=services,input){
@@ -65,7 +68,7 @@ const bundle=await build({absWorkingDir:services,entryPoints:['serving/crm.mjs']
 // esbuild annotated zod paths using the original machine's dependency junction.
 // Reproduce only these comments. The final bytes must match the shipped file.
 const adapter=bundle.outputFiles[0].text.replace(/^\/\/ node_modules\/zod\//gm,'// ../LegalHub-8047800755-edc4de08/node_modules/zod/')
-check(adapter,pins.adapter)
+check(adapter,source.adapter)
 mkdirSync(join(crm,'src/app/bridge'))
 // The approved adapter had LF between lines and one final CRLF.
 const route=readFileSync(new URL('./route.js',import.meta.url),'utf8').replaceAll('\r\n','\n').replace(/\n$/,'\r\n')
@@ -77,7 +80,7 @@ const ca=join(crm,'certs/supabase-prod-ca-2021.pem')
 check(readFileSync(ca),pins.ca)
 const {pack}=await import(pathToFileURL(join(services,'serving/pack-split.mjs')))
 for(const side of ['authority','mcp']){
-  if(side==='mcp')from(pins.mcp,services,changed)
+  if(side==='mcp'&&!candidate)from(pins.mcp,services,changed)
   node(['serving/build.mjs','--release-roots'],services,keys)
   const dst=join(root,side)
   mkdirSync(dst)
@@ -85,9 +88,10 @@ for(const side of ['authority','mcp']){
   process.chdir(services)
   try{pack(dst,'serving/out',side,ca)}finally{process.chdir(old)}
 }
-verifyStage(root,Boolean(reference))
+verifyStage(root,Boolean(reference),source)
 install(crm)
 node(['scripts/check-pilot-adapter.mjs',crm],process.cwd())
+if(candidate)node(['scripts/pilot/check-status.mjs',crm],process.cwd())
 if(!reference){
   writeFileSync(join(root,'isolated-fixture'),'synthetic',{flag:'wx'})
   console.log('ISOLATED_PUBLIC_KEYS_ONLY_NOT_RELEASE_ELIGIBLE')
