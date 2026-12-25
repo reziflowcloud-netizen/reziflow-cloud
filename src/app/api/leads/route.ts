@@ -73,70 +73,72 @@ export async function GET(request: NextRequest) {
   if (status.length) where.status = { in: status }
   if (source.length) where.source = { in: source }
 
-  const leads = await (prisma as any).lead.findMany({
-    where,
-    ...(listView
-      ? {
-          select: {
-            id: true,
-            assignedToId: true,
-            employeeId: true,
-            convertedClientId: true,
-            status: true,
-            source: true,
-            firstName: true,
-            lastName: true,
-            fullName: true,
-            phone: true,
-            email: true,
-            instagram: true,
-            facebook: true,
-            city: true,
-            voivodeship: true,
-            country: true,
-            language: true,
-            serviceInterest: true,
-            budget: true,
-            urgency: true,
-            statusReason: true,
-            statusReasonComment: true,
-            notes: true,
-            deadlineAt: true,
-            lastContactAt: true,
-            lastContactNote: true,
-            nextContactAt: true,
-            nextContactNote: true,
-            createdAt: true,
-            updatedAt: true,
-            assignedTo: { select: { id: true, name: true } },
-            employee: { select: { id: true, name: true } },
-          },
-        }
-      : {
-          include: {
-            assignedTo: { select: { id: true, name: true } },
-            employee: { select: { id: true, name: true } },
-            phones: { orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] },
-          },
-        }),
-    orderBy: { updatedAt: 'desc' },
-  })
-
-  const current = await currentMetaUser(user)
+  // Scope first. Only the message queries require the selected Lead IDs.
+  const [leads, current, tasks] = await Promise.all([
+    (prisma as any).lead.findMany({
+      where,
+      ...(listView
+        ? {
+            select: {
+              id: true,
+              assignedToId: true,
+              employeeId: true,
+              convertedClientId: true,
+              status: true,
+              source: true,
+              firstName: true,
+              lastName: true,
+              fullName: true,
+              phone: true,
+              email: true,
+              instagram: true,
+              facebook: true,
+              city: true,
+              voivodeship: true,
+              country: true,
+              language: true,
+              serviceInterest: true,
+              budget: true,
+              urgency: true,
+              statusReason: true,
+              statusReasonComment: true,
+              notes: true,
+              deadlineAt: true,
+              lastContactAt: true,
+              lastContactNote: true,
+              nextContactAt: true,
+              nextContactNote: true,
+              createdAt: true,
+              updatedAt: true,
+              assignedTo: { select: { id: true, name: true } },
+              employee: { select: { id: true, name: true } },
+            },
+          }
+        : {
+            include: {
+              assignedTo: { select: { id: true, name: true } },
+              employee: { select: { id: true, name: true } },
+              phones: { orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] },
+            },
+          }),
+      orderBy: { updatedAt: 'desc' },
+    }),
+    currentMetaUser(user),
+    prisma.task.findMany({
+      where: applyUserStaffScope(taskWhereForScope(scope, organizationId, {
+        status: { not: 'done' },
+        description: { contains: '"leadId":"' },
+      }), staffScope),
+      select: { id: true, title: true, description: true, dueDate: true, assignedTo: { select: { id: true, name: true } } },
+      orderBy: { dueDate: 'asc' },
+    }),
+  ])
   const leadIdList: string[] = leads.map((lead: any) => lead.id)
   const leadIds = new Set(leadIdList)
   const [unread, lastMessageByLead] = await Promise.all([
     current ? metaUnreadCounts(current, leadIdList) : new Map<string, number>(),
     latestLeadMessages(organizationId, leadIdList),
   ])
-  const tasks = await prisma.task.findMany({
-    where: applyUserStaffScope(taskWhereForScope(scope, organizationId, {
-      status: { not: 'done' },
-      description: { contains: '"leadId":"' },
-    }), staffScope),
-    select: { id: true, title: true, description: true, dueDate: true, assignedTo: { select: { id: true, name: true } } },
-    orderBy: { dueDate: 'asc' },
-  })
 
   const remindersByLead: Record<string, any[]> = {}
   for (const task of tasks) {
