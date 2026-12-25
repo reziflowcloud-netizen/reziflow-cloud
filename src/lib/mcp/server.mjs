@@ -81,6 +81,16 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     renderError:(ctx,_out,error)=>{ctx.status=error.statusCode||400;ctx.type='text';ctx.body='OAuth request rejected'},
   })
   // Never emit provider error objects, request URLs, headers, tokens or body logs.
+  // Each pilot connection has a distinct accountId, even for the same CRM user.
+  // Start and resume with explicit CRM consent. Preserve interaction/resume cookies.
+  if(servingAuthority)app.use('/oauth/authorize',(req,_res,next)=>{
+    if(req.headers.cookie){
+      const session=provider.cookieName('session')
+      req.headers.cookie=req.headers.cookie.split(';').map(s=>s.trim())
+        .filter(s=>!s.startsWith(session+'=')&&!s.startsWith(session+'.sig=')).join('; ')
+    }
+    next()
+  })
   provider.silent=true
   provider.on('server_error',()=>{})
   provider.on('error',()=>{})
