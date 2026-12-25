@@ -180,6 +180,7 @@ try{
   let ready=false
   for(let n=0;n<100;n++){try{if((await fetch(origin+'/login')).status===200){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200))}
   assert.ok(ready,'Production build must start without Production configuration')
+  assert.equal((await fetch(origin+'/api/webhooks/stripe-lifecycle',{method:'POST',redirect:'manual'})).status,404)
   browser=await chromium.launch({headless:true})
   const context=await browser.newContext(),page=await context.newPage(),errors=[]
   page.on('pageerror',e=>errors.push(e.message))

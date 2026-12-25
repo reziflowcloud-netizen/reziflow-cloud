@@ -2,7 +2,7 @@ name: Framework security and actual CRM browser regression
 on:
   pull_request:
     branches: [main]
-    paths: ['tests/billing-counts.mjs','tests/manual-billing-synthetic.mjs','vercel.json','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','tests/*.test.mjs','.github/workflows/framework-readiness.yml']
+    paths: ['tests/stripe-lifecycle.*','tests/billing-counts.mjs','tests/manual-billing-synthetic.mjs','vercel.json','src/**','package*.json','next.config.js','tsconfig.json','tests/framework-upgrade-browser.mjs','tests/*.test.mjs','.github/workflows/framework-readiness.yml']
 permissions:
   contents: read
 jobs:
@@ -79,5 +79,9 @@ jobs:
         env:
           LEAD_WEBHOOK_POOL_TEST_DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/legalhub_webhook_qa?connection_limit=1&pool_timeout=10
         run: node --test tests/lead-webhook-pool-timeout.test.mjs
+      - name: Stripe lifecycle with signed synthetic events and loopback provider
+        env:
+          DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/legalhub_webhook_qa
+        run: node tests/stripe-lifecycle.mjs
       - name: Entity writes, autosave, mobile, messages and reminders
         run: node --test --test-concurrency=1 tests/{entity-autosave,entity-write-compatibility,mobile-refresh-autosave,mobile-lead-subtitle,leads-responsible-persistence,decision-received,meta-message-snapshot,document-actualization-policy}.test.mjs
