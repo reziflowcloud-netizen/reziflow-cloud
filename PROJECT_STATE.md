@@ -1,5 +1,11 @@
 # Project State
 
+## TestRezidents baseline · 2026-12-25
+
+[Operator evidence](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8063735220) records live CRM #97 plus the 17a41ffe consent adapter, authority 17a41ffe and MCP fbc3e2d2. Both providers read synthetic TestRezidents data via separate scoped approvals. Aggregate-only grants keep the static guide. Per-client revocation is at /bridge?manage=1. Older OFF and candidate notes below are historical. Other tenants and shared demo remain excluded.
+
+[Reproduction, source and deployment IDs, synchronization and rollback](docs/pilot-crm-packaging.md). Rebuild all components with scripts/pilot/rebuild.mjs. Never deploy a plain main checkout. Branch codex/package-8064495284 has Git publication disabled. This packaging change has no production effect.
+
 NOTIFICATIONS — PRODUCTION COMPLETE
 
 Development 12 completed on 2026-10-11. Application merge `4adbf2f3e73aa54c38ee7e84e2f4ca266e0454e2`, Production deployment `dpl_He27oNwevfbt1KDc4sB2XyjUV7uU` READY. This documentation follow-up records the verified rollout; application code is unchanged. Canonical evidence: [notifications-production-complete.md](docs/notifications-production-complete.md).

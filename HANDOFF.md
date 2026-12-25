@@ -1,5 +1,11 @@
 # LegalHub CRM Handoff
 
+## TestRezidents baseline · 2026-12-25
+
+[Operator evidence](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8063735220) records live CRM #97 plus the 17a41ffe consent adapter, authority 17a41ffe and MCP fbc3e2d2. Both providers read synthetic TestRezidents data via separate scoped approvals. Aggregate-only grants keep the static guide. Per-client revocation is at /bridge?manage=1. Older OFF and candidate notes below are historical. Other tenants and shared demo remain excluded.
+
+[Reproduction, source and deployment IDs, synchronization and rollback](docs/pilot-crm-packaging.md). Rebuild all components with scripts/pilot/rebuild.mjs. Never deploy a plain main checkout. Branch codex/package-8064495284 has Git publication disabled. This packaging change has no production effect.
+
 ## Case status filter candidate — 2026-12-23
 
 Existing case rows may store a default translation absent from the tenant's
