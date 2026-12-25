@@ -1,4 +1,5 @@
 /** Offline packaging only. Never copy a deployment environment or modify a checkout. */
+import {pins} from './pilot/verify.mjs'
 import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {join,resolve} from 'node:path'
@@ -8,8 +9,8 @@ const [mode,dir,artifact]=process.argv.slice(2)
 const root=resolve(dir)
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const files={
-  'src/app/bridge/route.js':'8041cd0ac7f752331183104c76fec4be58442638cde03df5b804fa0f1997e5a2',
-  'src/lib/consent97.mjs':'3eb2d8cf23d8e1cf86b673f3c56cb88497fb88f8fd841f1d3509535fd060b113'
+  'src/app/bridge/route.js':pins.route,
+  'src/lib/consent97.mjs':pins.adapter
 }
 function verified(base){
   return Object.entries(files).map(([name,digest])=>{
@@ -22,6 +23,10 @@ const read=name=>readFileSync(join(root,name),'utf8')
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 if(mode==='stage'){
   const overlay=verified(artifact)
+  // Never publish the plain baseline or accidentally discard the #97 reads.
+  for(const name of ['src/app/api/cases/[id]/route.ts','src/app/api/clients/route.ts','src/app/api/leads/route.ts','src/app/cases/page.tsx','src/app/clients/page.tsx']){
+    assert.equal(git('rev-parse','HEAD:'+name),git('rev-parse',pins.crm+':'+name),'Review speed-path delta: '+name)
+  }
   const rev=git('rev-parse','HEAD')
   assert(!existsSync(root),'Use a new empty staging path')
   mkdirSync(root)
@@ -44,7 +49,7 @@ if(mode==='stage'){
   for(const path of ['/bridge/route','/api/auth/login/route','/api/internal/notifications/route','/conference/demo/route','/login/page']){
     assert(routes[path]&&existsSync(join(root,'.next/server',routes[path])),path)
   }
-}else throw Error('Expected stage NEW_DIR PREVIOUS_CRM_SOURCE or verify BUILT_DIR')
+}else throw Error('Expected stage NEW_DIR VERIFIED_OVERLAY or verify BUILT_DIR')
 verified(root)
 assert.match(read('src/middleware.ts'),/const PUBLIC_PATHS = \[\s*'\/bridge',/)
 assert.deepEqual(JSON.parse(read('vercel.json')).regions,['dub1'])

@@ -1,0 +1,39 @@
+name: Rebuild pinned pilot components
+on:
+  pull_request:
+    branches: ['codex/speed-release-8062046839', main]
+    paths: ['scripts/pilot/**', 'scripts/*pilot*.mjs', '.github/workflows/pilot-packaging.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      MCP_ENABLED: 'false'
+      MCP_BRIDGE_ENABLED: 'false'
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - name: Isolated bundle comparison with disposable public keys
+        run: |
+          set -euo pipefail
+          node scripts/pilot/rebuild.mjs "$RUNNER_TEMP/pilot"
+          node scripts/pilot/test.mjs "$RUNNER_TEMP/pilot"
+      - name: Build the exact CRM with the consent adapter and verify routes
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/pilot"
+          npm --prefix "$root/crm" run build
+          node scripts/stage-pilot-crm.mjs verify "$root/crm"
+          node scripts/pilot/verify.mjs "$root" isolated
+          (cd "$root/crm" && node tests/framework-artifacts.mjs)
