@@ -62,7 +62,7 @@ export function start(input,shared){
   const {config:c,attestation}=structuredClone(input)
   const {pin,issuer,crmOrigin}=c
   const ticket=input.policy!==undefined||c.pilot!==undefined||input.proof!==undefined?approve(input):null
-  const base=decisionClient(c,packet=>ask(c.pilot?c.authorityOrigin:crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority),ticket?.witness)
+  const base=decisionClient(c,packet=>ask(c.pilot?c.authorityOrigin:crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority),ticket?.witness,ticket?.transition)
   const raw=shared??driver(input)
   const store=new HostedMcpPrivateStore(privateFacade(raw,attestation,ticket),input.encryption,{requireConsent:true,consumeApproval:c.pilot?base.consumeApproval:undefined,consentPins:new Map([
     [pin.organizationId,{consentActorId:pin.id,consentReference:c.consent}]

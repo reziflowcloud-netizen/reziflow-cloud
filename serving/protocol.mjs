@@ -37,7 +37,7 @@ export function read(packet,key,schema,lifetime=3000) {
 export function distinctKeys(signing,peer){
   if(signing.asymmetricKeyType!=='ed25519'||peer.asymmetricKeyType!=='ed25519'||createPublicKey(signing).equals(peer))deny()
 }
-export function decisionClient(config,transport,privateKey,authorityKey,witness) {
+export function decisionClient(config,transport,privateKey,authorityKey,witness,transition) {
   distinctKeys(privateKey,authorityKey)
   const scope=scopeOf(config), {pin,clients,issuer,consent}=structuredClone(config)
   async function check(phase,client,handle,binding,version=null) {
@@ -48,7 +48,7 @@ export function decisionClient(config,transport,privateKey,authorityKey,witness)
       const packet=await Promise.race([transport(seal(body,privateKey)),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),3000)})])
       const result=read(packet,authorityKey,response)
-      if((config.pilot&&(!witness||witness!==result.witness))||result.challenge!==digest(body)||Date.now()-body.time>3000) deny()
+      if((config.pilot&&(!witness||(witness!==result.witness&&!transition?.(result.witness))))||result.challenge!==digest(body)||Date.now()-body.time>3000) deny()
       return {id:pin.id,organizationId:pin.organizationId,sessionVersion:result.version}
     } catch {deny()} finally {clearTimeout(timer)}
   }
