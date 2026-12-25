@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isSharedDemo } from '@/lib/sharedDemo'
 import { prisma } from '@/lib/prisma'
 import { signToken, verifyToken } from '@/lib/auth'
 import {
@@ -65,12 +66,16 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const userId = Number.parseInt(String(process.env.CONFERENCE_DEMO_USER_ID || ''), 10)
+  const rawId = (process.env.CONFERENCE_DEMO_USER_ID || '').trim()
+  const userId = /^[1-9][0-9]*$/.test(rawId) ? Number(rawId) : NaN
   const organizationId = String(process.env.CONFERENCE_DEMO_ORGANIZATION_ID || '').trim()
 
-  if (!process.env.JWT_SECRET || !Number.isInteger(userId) || userId <= 0 || !organizationId) {
+  if (!process.env.JWT_SECRET || !Number.isSafeInteger(userId) || userId <= 0 || !organizationId) {
     return unavailable(request)
   }
+
+  // Password-only accounts must never receive an anonymous demo session.
+  if (isSharedDemo({ id: userId, organizationId })) return unavailable(request)
 
   try {
     const user = await prisma.user.findFirst({
@@ -97,7 +102,7 @@ export async function GET(request: NextRequest) {
       },
     })
 
-    if (!user?.organization || user.organization.id !== organizationId || user.organization.status !== 'active') {
+    if (!user?.organization || user.role !== 'employee' || user.organization.id !== organizationId || user.organization.status !== 'active') {
       return unavailable(request)
     }
 
