@@ -10,7 +10,7 @@ assert.equal(url.username,'synthetic')
 assert(!url.search&&!process.env.VERCEL)
 const db=new PrismaClient()
 try{
-  const {principal:p,other,first,second,cases,payment,clients,leads,job,progress,foreignClient,foreignEmployee,foreignService}=await seed(db)
+  const {principal:p,other,first,second,cases,payment,clients,leads,job,progress,foreign,foreignClient,foreignEmployee,foreignService}=await seed(db)
   const ask=async(input={},principal=p)=>{
     const data=await query(db,principal,{domain:'cases',...input})
     assert(!JSON.stringify(data).includes('PRIVATE_SENTINEL'))
@@ -95,6 +95,10 @@ try{
     await assert.rejects(ask())
     await db.case.update({where:cases[0],data:restore})
   }
+  const invalid=await db.caseChecklistItem.create({data:{caseId:foreign.id,name:'private',nameKey:'private'}})
+  await db.caseDocument.updateMany({where:{caseId:cases[0].id},data:{checklistItemId:invalid.id}})
+  await assert.rejects(ask())
+  await db.caseDocument.updateMany({where:{caseId:cases[0].id},data:{checklistItemId:null}})
   await db.lead.update({where:leads[0],data:{convertedClientId:foreignClient.id}})
   await assert.rejects(ask({domain:'leads'}))
   await db.case.createMany({data:Array.from({length:497},()=>({organizationId:p.organizationId,clientId:clients[0].id}))})

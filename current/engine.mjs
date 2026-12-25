@@ -162,6 +162,16 @@ async function cases(db,ctx){
     ...(field!=='payment'&&{[field]:true}),documentsReady:true,
     _count:{select:{caseDocuments:true,documents:true}},
   },...cap}))
+  // Legacy/new documents inherit the case tenant. A checklist association may
+  // not connect two different cases, even if both belong to the same tenant.
+  if(rows.length){
+    const conflict=await db.$queryRaw`SELECT 1 FROM "CaseDocument" d
+      JOIN "Case" c ON c.id=d."caseId"
+      LEFT JOIN "CaseChecklistItem" item ON item.id=d."checklistItemId"
+      WHERE c."organizationId"=${organizationId} AND c.id IN (${Prisma.join(rows.map(c=>c.id))})
+        AND d."checklistItemId" IS NOT NULL AND item."caseId" IS DISTINCT FROM c.id LIMIT 1`
+    if(conflict.length)deny()
+  }
   // Separate bounded payments scan. A JOIN here would multiply case totals.
   const paid=new Map()
   const payments=bounded(await db.payment.findMany({

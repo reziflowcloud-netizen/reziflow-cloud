@@ -14,12 +14,12 @@ await once(socket,'listening')
 const port=String(socket.address().port)
 socket.close()
 const env={...process.env,PGHOST:'127.0.0.1',PGPORT:port,PGUSER:'synthetic',PGPASSWORD:password,PGDATABASE:'postgres',PGCONNECT_TIMEOUT:'4'}
-const run=(bin,args,input)=>{try{return execFileSync(bin,args,{env,input,stdio:['pipe','pipe','pipe'],timeout:300000,encoding:'utf8'})}
-catch(e){console.error(String(e.stderr).split('\n').filter(l=>/CURRENT_|Error|current[\\/].*mjs:\d+/.test(l)).map(l=>l.match(/(?:CURRENT_[A-Z_]+|[\w]+Error|P\d{4}|ERR_[A-Z_]+|\d{3} !== \d{3}|current[\\/][\w-]+\.mjs:\d+)/)?.[0]).filter(Boolean).slice(-10));throw Error(bin+' failed '+e.status)}}
+const run=(bin,args,input)=>{try{return execFileSync(bin,args,{env,input,stdio:bin==='pg_ctl'?'ignore':['pipe','pipe','pipe'],timeout:300000,encoding:'utf8'})}
+catch(e){console.error(String(e.stderr).split('\n').map(l=>l.match(/(?:CURRENT_[A-Z_]+|[\w]+Error|P\d{4}|ERR_[A-Z_]+|\d{3} !== \d{3}|current[\\/][\w-]+\.mjs:\d+)/)?.[0]).filter(Boolean).slice(-10));throw Error(bin+' failed '+e.status)}}
 const sql=(database,input)=>run('psql',['-X','-v','ON_ERROR_STOP=1','-d',database],input)
 writeFileSync(pw,password,{mode:0o600})
 try{run('initdb',['-D',db,'-U','synthetic','--pwfile='+pw,'--auth=scram-sha-256','--no-sync','--no-locale','-E','UTF8'])}finally{unlinkSync(pw)}
-run('pg_ctl',['-D',db,'-l',join(dir,'startup.log'),'-o','-h 127.0.0.1 -p '+port+' -c log_min_error_statement=panic','-w','start'])
+run('pg_ctl',['-D',db,'-l',join(dir,'startup.log'),'-o',(process.platform==='win32'?'':'-k '+dir+' ')+'-h 127.0.0.1 -p '+port+' -c log_min_error_statement=panic','-w','start'])
 try{
   assert.equal(sql('postgres',"SELECT current_user='synthetic' AND inet_server_addr()='127.0.0.1'::inet;").trim().split(/\s+/).includes('t'),true)
   sql('postgres','CREATE DATABASE current_fixture; CREATE DATABASE detail_private;')
