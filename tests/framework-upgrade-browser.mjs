@@ -361,6 +361,31 @@ try{
     assert.equal(saved.payments.length,1)
     assert.equal(saved.payments[0].amount,1.23)
     assert.equal(new URL(page.url()).pathname,'/cases/'+item.id)
+    // A second independent payment for the same amount commits on loopback.
+    // Drop its response and verify the UI performs only a journal read.
+    const paymentUrl=origin+'/api/cases/'+item.id+'/payments'
+    await page.route(paymentUrl,async route=>{
+      const committed=await route.fetch({maxRetries:0})
+      assert.equal(committed.status(),200)
+      await route.abort('failed')
+    },{times:1})
+    page.on('request',countPost)
+    const warning=page.waitForEvent('dialog')
+    await amount.fill('1.23')
+    const clicked=button.click()
+    const dialog=await warning
+    const message=dialog.message()
+    await dialog.accept()
+    await clicked
+    assert.match(message,/проверьте журнал оплат перед повторным вводом/)
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[type=number][step="0.01"]')).some(x=>x.getClientRects().length&&x.value===''))
+    await button.click()
+    const afterLoss=await db.case.findUniqueOrThrow({where:{id:item.id},include:{payments:true}})
+    page.off('request',countPost)
+    assert.equal(posted,2)
+    assert.equal(afterLoss.totalPaid,12.47)
+    assert.deepEqual(afterLoss.payments.map(p=>p.amount),[1.23,1.23])
+    console.log('PAYMENT_LOST_RESPONSE_PASS',width)
     console.log('PAYMENT_CARD_PASS',width)
   }
   await db.case.deleteMany({where:{organizationId:a.id,clientId:local.id}})

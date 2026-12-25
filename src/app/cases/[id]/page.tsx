@@ -647,10 +647,25 @@ export default function CaseDetailPage() {
     try {
       await autosave.flush()
       if (autosave.state === 'error' || autosave.state === 'conflict') return
-      const saved = await fetch(`/api/cases/${id}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: payAmount, note: payNote, specialMethod: paySpecialMethod }) })
-      if (!saved.ok) return alert(t('save_error'))
+      // A lost response can follow a commit. Reconcile with a GET only.
+      let confirmed = false
+      try {
+        const saved = await fetch(`/api/cases/${id}/payments`, {
+          method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: payAmount, note: payNote, specialMethod: paySpecialMethod }),
+        })
+        if ([400, 401, 403, 404, 409].includes(saved.status)) return alert(t('save_error'))
+        if (saved.ok) {
+          const receipt = await saved.json()
+          confirmed = Boolean(receipt?.id && receipt.caseId === id)
+        }
+      } catch {
+        // No reliable receipt. Check the journal below.
+      }
+      const refreshed = await refreshCase().then(() => true, () => false)
       setPayAmount(''); setPayNote(''); setPaySpecialMethod(false)
-      await refreshCase()
+      if (!confirmed) alert(t('payment_unconfirmed'))
+      else if (!refreshed) alert(t('payment_refresh_failed'))
     } finally {
       paymentSubmitting.current = false
     }
