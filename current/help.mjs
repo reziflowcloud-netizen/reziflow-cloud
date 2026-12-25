@@ -14,9 +14,9 @@ const cards = [
    'Відкрийте документи справи й створіть перелік за послугою. Команда бачить, які обов’язкові й додаткові документи готові, на які ще чекають і що позначено для MOS.',
    'Otwórz dokumenty sprawy i utwórz listę dla usługi. Zespół widzi, które dokumenty obowiązkowe i dodatkowe są gotowe, czego brakuje i co oznaczono do MOS.'],
   ['cases','cases','gJrXtWAT9SM',
-   'Чтобы понять загрузку команды, выберите ответственного в делах и сравните счётчики по статусам. Откройте нужный статус, чтобы перейти от числа к конкретным делам.',
+   'Откройте карточку дела и проверьте ответственного. Чтобы понять загрузку команды, выберите ответственного в делах и сравните счётчики по статусам. Откройте нужный статус, чтобы перейти от числа к конкретным делам.',
    'Щоб оцінити навантаження команди, виберіть відповідального у справах і порівняйте лічильники за статусами. Відкрийте потрібний статус, щоб перейти до конкретних справ.',
-   'Aby ocenić obciążenie zespołu, wybierz osobę odpowiedzialną w sprawach i porównaj liczniki według statusu. Kliknij status, aby otworzyć listę spraw.'],
+   'Wybierz sprawę na liście i sprawdź osobę odpowiedzialną w jej karcie. Aby ocenić obciążenie zespołu, wybierz osobę odpowiedzialną w sprawach i porównaj liczniki według statusu. Kliknij status, aby otworzyć listę spraw.'],
   ['leads','leads','2PgsiQ5sy2Q',
    'Чтобы не терять обращения, отберите лиды по нескольким статусам и дате контакта. Назначьте ответственного, запланируйте следующий контакт и переведите лида в клиенты, когда он готов начать работу.',
    'Щоб не втрачати звернення, відберіть ліди за кількома статусами й датою контакту. Призначте відповідального, заплануйте наступний контакт і перетворіть лід на клієнта, коли він готовий почати роботу.',
@@ -29,6 +29,18 @@ const cards = [
    'Чтобы договорённость не осталась только в переписке, создайте задачу со сроком и ответственным. Сверяйте работу со списком задач и календарём.',
    'Щоб домовленість не залишилася лише в листуванні, створіть завдання зі строком і відповідальним. Звіряйте роботу зі списком завдань і календарем.',
    'Ustalenia z rozmowy zamień w zadanie z terminem i osobą odpowiedzialną. Kontroluj pracę na liście zadań i w kalendarzu.'],
+  ['meta','leads','2PgsiQ5sy2Q',
+   'При включённой интеграции Meta откройте «Лиды» и отберите обращения из форм Facebook или Instagram. Назначьте ответственного за первый контакт.',
+   'За ввімкненої інтеграції Meta відкрийте «Ліди» та відберіть заявки з форм Facebook або Instagram. Призначте відповідального за перший контакт.',
+   'Przy włączonej integracji Meta otwórz listę leadów i odfiltruj zgłoszenia z formularzy Facebooka lub Instagrama. Wyznacz osobę do pierwszego kontaktu.'],
+  ['bulk','cases','gJrXtWAT9SM',
+   'В разделе «Дела» отфильтруйте дела, отметьте нужные строки и выберите массовое действие. Перед подтверждением сверьте количество, например при передаче дел коллеге.',
+   'У розділі «Справи» застосуйте фільтри, позначте рядки й виберіть масову дію. Перед передачею справ колезі перевірте кількість.',
+   'Na liście spraw ustaw filtry, zaznacz wiersze i wybierz operację zbiorczą. Przed przekazaniem spraw współpracownikowi sprawdź liczbę pozycji.'],
+  ['workflow','stages','gJrXtWAT9SM',
+   'Откройте этапы и настройте процесс для услуги, например от сбора документов до решения. В делах фильтруйте по статусу и ответственному. В карточке дела проверьте, кому оно назначено.',
+   'Відкрийте етапи та налаштуйте процес послуги від збору документів до рішення. У справах відфільтруйте статус та відповідального. У картці справи перевірте призначення.',
+   'Otwórz etapy i dopasuj proces do usługi, od kompletowania dokumentów po decyzję. Otwórz Sprawy, wybierz konkretną sprawę i sprawdź osobę odpowiedzialną w jej karcie.'],
   ['setup','settings','VxGUsadsPxo',
    'Начните со своих услуг, статусов дел и команды. Добавьте клиента и первое дело, чтобы проверить весь процесс на привычном для вашей компании примере.',
    'Почніть із власних послуг, статусів справ і команди. Додайте клієнта й першу справу, щоб перевірити процес на типовому для вашої компанії прикладі.',
@@ -40,6 +52,6 @@ export function guide({topic='overview',lang='ru'}={}) {
   if(column<0 || !topics.includes(topic)) throw Error('INVALID_HELP_QUERY')
   return {kind:'product_guide', lang, cards:cards
     .filter(row=>topic==='overview'||row[0]===topic)
-    .map(row=>({topic:row[0],section:'https://legalhubcrm.com/'+row[1],
+    .map(row=>({topic:row[0],section:'https://app.legalhubcrm.com/'+row[1],
       video:'https://youtu.be/'+row[2],text:row[3+column]}))}
 }

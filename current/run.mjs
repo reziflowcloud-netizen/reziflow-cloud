@@ -42,7 +42,7 @@ try{
   env.DETAIL_TEST_URL=url('detail_private')
   env.DETAIL_RUNTIME_URL='postgresql://detail_runtime:'+privatePassword+'@127.0.0.1:'+port+'/detail_private'
   delete env.PGPASSWORD
-  for(const name of ['engine-test','e2e']){
+  for(const name of ['engine-test','e2e','https-test']){
     console.log('RUN',name)
     const result=run(process.execPath,['--experimental-strip-types','current/'+name+'.mjs'])
     console.log(result.split('\n').filter(l=>/^CURRENT_[A-Z0-9_]+_PASS$/.test(l)).join('\n'))

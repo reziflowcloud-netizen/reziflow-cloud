@@ -52,6 +52,10 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   if(!Array.isArray(cookieKeys)||!cookieKeys.length||cookieKeys.some(key=>typeof key!=='string'||key.length<32)||!jwks?.keys?.length)throw new Error('Persistent signing and cookie keys required')
   if(!clients.length||clients.some(c=>!c.client_id||!c.redirect_uris?.length||c.redirect_uris.some(uri=>{const u=new URL(uri);return u.protocol!=='https:'&&!(syntheticHttp&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname))})))throw new Error('Exact preregistered clients required')
   const resource=issuer+'/mcp',scope=detailApp?'crm.current:read':'analytics:read'
+  const extension=servingAuthority?.currentTools
+  const currentScope='crm.current:read'
+  const supported=extension?[scope,currentScope]:[scope]
+  const requested=details=>extension&&String(details.params.scope).split(' ').includes(currentScope)
   const callbackOrigins=[...new Set(clients.flatMap(client=>client.redirect_uris.map(uri=>new URL(uri).origin)))].join(' ')
   app.use(async(req,res,next)=>{
     // oidc-provider adds a hash for its own account-switch form script when a
@@ -75,11 +79,11 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   })
   const provider=new Provider(issuer,{
     adapter:store.adapter(),clients,cookies:{keys:cookieKeys},jwks,
-    responseTypes:['code'],scopes:['openid',scope,'offline_access'],claims:{openid:['sub']},
+    responseTypes:['code'],scopes:['openid',...supported,'offline_access'],claims:{openid:['sub']},
     pkce:{required:()=>true},
     features:{devInteractions:{enabled:false},revocation:{enabled:true,allowedPolicy:(_ctx,client,token)=>client.clientId===token.clientId},userinfo:{enabled:false},
       resourceIndicators:{enabled:true,defaultResource:()=>{throw new errors.InvalidTarget()},useGrantedResource:()=>false,
-        getResourceServerInfo:async(_ctx,target)=>{if(target!==resource)throw new errors.InvalidTarget();return {scope,audience:resource,accessTokenFormat:'opaque',accessTokenTTL:300}}}},
+        getResourceServerInfo:async(_ctx,target)=>{if(target!==resource)throw new errors.InvalidTarget();return {scope:supported.join(' '),audience:resource,accessTokenFormat:'opaque',accessTokenTTL:300}}}},
     ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:servingAuthority?90*86400:3600,Grant:servingAuthority?365*86400:3600,Session:3600,Interaction:300,IdToken:300},
     issueRefreshToken:(ctx,client,source)=>client.grantTypeAllowed('refresh_token')&&source.scopes.has('offline_access')&&ctx.oidc.grant.getOIDCScopeFiltered(['offline_access'])==='offline_access',rotateRefreshToken:true,
     extraTokenClaims:async(ctx)=>{if(ctx.oidc.params.resource!==resource)throw new errors.InvalidTarget();return undefined},
@@ -127,8 +131,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     const principal={id:Number(payload.id),organizationId:payload.organizationId,sessionVersion:tokenSessionVersion(payload)}
     await analytics.catalog(principal);return principal
   }
-  const challenge=async res=>{await store.journal('unauthenticated','transport','denied');return res.status(401).set('WWW-Authenticate',`Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="${scope}"`).json({error:'invalid_token'})}
-  app.get('/.well-known/oauth-protected-resource',(_req,res)=>res.json({resource,authorization_servers:[issuer],scopes_supported:servingAuthority?[scope,'offline_access']:[scope],bearer_methods_supported:['header']}))
+  const challenge=async res=>{await store.journal('unauthenticated','transport','denied');return res.status(401).set('WWW-Authenticate',`Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="${extension?[...supported,'offline_access'].join(' '):scope}"`).json({error:'invalid_token'})}
+  app.get('/.well-known/oauth-protected-resource',(_req,res)=>res.json({resource,authorization_servers:[issuer],scopes_supported:servingAuthority?[...supported,'offline_access']:[scope],bearer_methods_supported:['header']}))
   const consentAdapter=new (store.adapter())('Consent')
   app.get('/consent/:uid',async(req,res,next)=>{try{
     const details=await provider.interactionDetails(req,res)
@@ -149,7 +153,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     // provider-validated preregistered callback origin, never an arbitrary URL.
     res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
     const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection '+(servingAuthority?'for up to one year with a 90-day refresh inactivity limit':'for up to one hour')+' without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
-    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${synthetic?'<p>'+label+'</p>':''}<p>${detailApp?'Allow this separate client to read current CRM counts including small groups, financial sums and paged individual records with links. No messages, credentials, personal contact fields, file contents or changes.':'Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.'}</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
+    const option=requested(details)?'<p>TestRezidents · Только вымышленные данные. Дополнительно разрешить этой организации и выбранному приложению чтение актуальных сумм, малых выборок, статусов, меток сотрудников и ссылок на дела. Без контактов, файлов, переписки и изменений. Отзыв в CRM /bridge?manage=1.</p><button name="decision" value="current">Разрешить текущие данные и отчёты</button>':''
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${synthetic?'<p>'+label+'</p>':''}<p>${detailApp?'Allow this separate client to read current CRM counts including small groups, financial sums and paged individual records with links. No messages, credentials, personal contact fields, file contents or changes.':'Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.'}</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}">${option}<button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
   }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent(pathPrefix+'/consent/'+req.params.uid));next(error)}})
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
     if(req.headers.origin!==origin)throw new AnalyticsError(403,'CSRF_REJECTED')
@@ -157,18 +162,26 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     const details=await provider.interactionDetails(req,res),pending=await consentAdapter.find(details.uid)
     if(details.uid!==req.params.uid||!pending||pending.consumed||!safeEqual(req.body.csrf,pending.csrf)||details.params.resource!==resource)throw new AnalyticsError(403,'CSRF_REJECTED')
     // A denied or forged form must never activate durable CRM approval.
-    if(servingAuthority&&req.body.decision!=='allow'){
+    const includeCurrent=req.body.decision==='current'&&requested(details)
+    if(servingAuthority&&!includeCurrent&&req.body.decision!=='allow'){
       await consentAdapter.consume(details.uid)
       return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
     }
     const principal=ordinary??await session(req,details)
     if(JSON.stringify(pending.principal)!==JSON.stringify(principal))throw new AnalyticsError(403,'CSRF_REJECTED')
     await consentAdapter.consume(details.uid)
-    if(req.body.decision!=='allow')return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
+    if(!includeCurrent&&req.body.decision!=='allow')return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
     const accountId=await store.connect(principal,details.params.client_id)
     const grant=new provider.Grant({accountId,clientId:details.params.client_id})
     grant.addOIDCScope(String(details.params.scope).split(' ').filter(s=>['openid','offline_access',scope].includes(s)).join(' '))
     grant.addResourceScope(resource,scope)
+    if(includeCurrent){
+      grant.addOIDCScope(currentScope)
+      grant.addResourceScope(resource,currentScope)
+    }else if(requested(details)){
+      grant.rejectOIDCScope(currentScope)
+      grant.rejectResourceScope(resource,currentScope)
+    }
     const grantId=await grant.save()
     await provider.interactionFinished(req,res,{login:{accountId},consent:{grantId}},{mergeWithLastSubmission:false})
   }catch(error){next(error)}})
@@ -182,19 +195,25 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     await store.quota('actor:'+row.organization+':'+row.actor,60)
     await store.quota('org:'+row.organization,120)
     const server=new McpServer({name:'LegalHub Analytics',version:'0.1.0'})
-    const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:detailApp?detailApp.descriptions[name]:servingAuthority?label+(name==='analytics_catalog'
+    const detailsEnabled=Boolean(extension&&token.scopes.has(currentScope))
+    const register=(name,inputSchema,outputSchema,run)=>{
+      const source=extension&&name.startsWith('crm_')?(name==='crm_help'?'LegalHub product guide':'TestRezidents - current synthetic CRM'):label
+      return server.registerTool(name,{description:extension&&name.startsWith('crm_')?extension.descriptions[name]:detailApp?detailApp.descriptions[name]:servingAuthority?label+(name==='analytics_catalog'
       ?' List available periods, asOf and case availability. Case kind means service.'
-      :' Use month YYYY-MM and omit metric for the full report including cases.atRelease (all existing), createdInMonth, active, closed, byStatus and byService. Suppressed and missing values are not zero.'):synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(label)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async input=>{
+      :' Use month YYYY-MM and omit metric for the full report including cases.atRelease (all existing), createdInMonth, active, closed, byStatus and byService. Suppressed and missing values are not zero.'):synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(source)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:extension&&['crm_query','crm_records'].includes(name)?[scope,currentScope]:[scope]}]}},async input=>{
       try{return await store.locked(row.organization,async tx=>{
         const current=await live(row.id,tx,token.clientId),value=outputSchema.parse(await run(principalOf(current),input,tx,current.id))
         await live(row.id,tx,token.clientId) // role/session/org changes while computing fail closed
-        if(synthetic)value.dataSource=label
+        if(synthetic)value.dataSource=source
         if(Buffer.byteLength(JSON.stringify(value))>32768)throw new AnalyticsError(503,'RESPONSE_LIMIT')
-        await tx.$executeRaw`INSERT INTO mcp_private."Journal" (connection,tool,outcome) VALUES (${storeHash(row.id)},${name},'allowed')`
+        if(extension&&name.startsWith('crm_'))await extension.audit(tx,storeHash(row.id),name,'allowed')
+        else await tx.$executeRaw`INSERT INTO mcp_private."Journal" (connection,tool,outcome) VALUES (${storeHash(row.id)},${name},'allowed')`
         return {content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value}
-      })}catch(error){try{await store.journal(row.id,name,'denied')}catch{}return {isError:true,content:[{type:'text',text:error instanceof AnalyticsError?error.code:'ANALYTICS_UNAVAILABLE'}]}}
+      })}catch(error){try{if(extension&&name.startsWith('crm_'))await store.locked(row.organization,tx=>extension.audit(tx,storeHash(row.id),name,'denied'));else await store.journal(row.id,name,'denied')}catch{}return {isError:true,content:[{type:'text',text:error instanceof AnalyticsError?error.code:'ANALYTICS_UNAVAILABLE'}]}}
     })
+    }
     if(detailApp)detailApp.register(register);else{
+    extension?.register(register,detailsEnabled)
     register('analytics_catalog',catalogInput,servingAuthority?servingCatalog:catalogOutput,servingAuthority?(principal,_args,tx)=>pilot.boundCatalog(tx,principal):async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
     register('analytics_summary',summaryInput,servingAuthority?servingSummary:summaryOutput,(principal,input,tx)=>(servingAuthority||pilot?.splitLoopback)?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
     }

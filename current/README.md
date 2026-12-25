@@ -1,7 +1,14 @@
 # Current CRM questions — isolated candidate #96
 
-This is a distinct, disabled-by-default application based on #92. It cannot
-run in Vercel. No principal, SQL, arbitrary field name, custom URL or query
+Serving mode is enabled only by a signed TestRezidents.current.v1 configuration.
+The existing OAuth issuer offers a separate crm.current:read choice for each
+new approval. Old grants can read the static guide and existing aggregates.
+CRM /bridge?manage=1 disconnects one provider. CurrentJournalV1 events use
+private Artifact storage with a 30-day expiry and never contain inputs or results.
+The authority verifies signed requests on /current with an independent restricted
+database connection. Selection cursors are encrypted for cross-instance paging.
+
+The remainder describes the isolated test harness. No principal, SQL, arbitrary field name, custom URL or query
 fragment is accepted from a model. The current public #91 service only serves
 the synthetic immutable report. Its scope and k=5 policy stay unchanged.
 

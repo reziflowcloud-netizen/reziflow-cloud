@@ -102,7 +102,7 @@ try{
   for(const fn of [A,B]){
     const help=await fn({lang:'ru'},'crm_help')
     assert.equal(help.kind,'product_guide')
-    assert.equal(help.cards.length,8)
+    assert.equal(help.cards.length,11)
     assert.equal((await fn({lang:'pl',topic:'deadlines'},'crm_help')).cards.length,1)
     const all=await fn({domain:'cases'})
     assert.equal(all.total.count,4)

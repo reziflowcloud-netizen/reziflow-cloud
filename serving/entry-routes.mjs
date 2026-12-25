@@ -8,7 +8,7 @@ const aliases=new Map([
 const escape=s=>s.replaceAll('.','\\.')
 export function selector(side){
   if(side==='crm')return '^/bridge$'
-  if(side==='authority')return '^/(?:session|decision)$'
+  if(side==='authority')return '^/(?:session|decision|current)$'
   if(side!=='mcp')throw Error('unknown service')
   return '^(?:'+prefix+'/.*|'+[...aliases.keys()].map(escape).join('|')+')$'
 }
