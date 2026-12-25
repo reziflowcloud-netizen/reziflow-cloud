@@ -1,4 +1,4 @@
-# Stripe lifecycle candidate · Issue #57 / 8060692963
+# Stripe lifecycle candidate · Issue #57 / 8061471434
 
 ## Boundary
 
@@ -16,6 +16,17 @@ Run the framework-readiness webhook job with Node 24, Prisma and fresh PostgreSQ
 - A scheduled cancellation keeps the paid period. Past-due or unpaid status preserves its previous boundary. Payment recovery verifies the newer paid invoice. A partial refund leaves the period and records the amount for review. In this simulation a fully refunded current charge is marked past_due with a refunded receipt and no period extension. A later valid payment can restore active billing. Older charge events flag review without canceling a newer period. Disputes and early warnings flag review. The review flag is sticky. No automatic money movement, account blocking, plan downgrade, deletion or tax decision.
 - See [Stripe webhook verification](https://docs.stripe.com/webhooks/signature) and [subscription events and payment graph](https://docs.stripe.com/billing/subscriptions/webhooks#refund-events).
 
+## Durable fixture and recovery drill
+
+Use a fresh disposable PostgreSQL cluster. The test only accepts the loopback database legalhub_webhook_qa on a nonstandard port. The owner provisions the separate stripe_qa schema and a fresh stripe_qa_worker login. The worker has no direct rights on User or Organization, cannot enroll a binding, unpause, rewrite incoming identifiers, change plans, delete receipts or roll back. A security-barrier view exposes only matched synthetic subscriptions and three writable billing fields. This is a trusted service across enrolled synthetic tenants. No end-user can invoke the recovery or rollback functions.
+
+1. After signature verification, store an immutable projection of the event key and provider references before attempting provider reads. No raw payload, customer text, credential or signature is persisted. Reusing an event key with a different projection fails. Rejected associations are quarantined. Transient errors leave a pending row due in 30 seconds.
+2. Run tests/stripe-lifecycle.mjs. Its independent Node child processes reopen the PostgreSQL ledger with only the restricted login. Each recovery pass selects up to 32 due events. A fresh worker reconciles one exact binding per call against GET-only loopback responses. This detects missed current-state changes, including a scheduled cancellation and reversal without webhooks. It does not reconstruct missing historical disputes or other events absent from current state. No scheduler is installed.
+3. The test injects an outage, advances the fixture retry deadline and uses a new process. It also reproduces the gap after committing a receipt and before marking the queue entry done. The unique event and revision constraints prevent double application. Final evidence is 17 webhook receipts plus 3 reconciliation receipts across the two fixtures.
+4. For rollback, stop new input and use the fixture owner helper tests/stripe-lifecycle.rollback.mjs with the exact tenant and latest receipt ID. It locks that binding, checks the revision and after-image, pauses the binding, restores its earlier billing fields, retains sticky review and appends an audit row atomically. Stale, foreign, worker, drift and repeat attempts must fail. The test restores a canceled synthetic B to its original state and verifies two rollbacks with all 20 receipts intact. Leave both paused. A real subscription or provider balance is never modified.
+
+Only the isolated QA harness creates the role, view and tables. No scheduled tasks, automatic retries in Production, production schema changes or real entitlements are part of this draft.
+
 ## Before any live proposal
 
-Obtain explicit owner choices for catalog prices, VAT/Stripe Tax, grace, entitlements on cancellation and refunds, and review ownership. Design the production ledger, least-privilege roles, verified backfill and subscription replacement separately. Validate versioned payloads and restricted read transport including out-of-order provider visibility, split payments, discounts and tax. Provide queue/reconciliation, receipt retention, risk alerts, replay operations and rollback evidence. The QA route cannot be activated in Vercel. Leave existing manual billing and demo login unchanged.
+Obtain explicit owner choices for catalog prices, VAT/Stripe Tax, grace, entitlements on cancellation and refunds, and review ownership. Review the fixture ledger and worker grants before designing any production migration, verified backfill or subscription replacement. Validate versioned payloads and restricted read transport including out-of-order provider visibility, split payments, discounts and tax. Approve production scheduling, receipt retention, risk alerts, replay operations and a production rollback drill. The QA route cannot be activated in Vercel. Leave existing manual billing and demo login unchanged.

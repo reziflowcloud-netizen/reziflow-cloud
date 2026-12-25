@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import type { PrismaClient } from '@prisma/client'
 
 // Continuation of #53 after activation. No Checkout, provider API key, or live transport.
@@ -11,7 +11,7 @@ const eventObjects = new Map([
 type Binding = {
   organization: string; customer: string; subscription: string; price: string
   plan: 'starter'|'pro'; amount: number; currency: string; revision: number
-  status: string; period: Date; invoice: string|null; refunded: number
+  status: string; period: Date; invoice: string|null; refunded: number; cancel:boolean; review:boolean
 }
 type Read = (path: string) => Promise<unknown>
 class Invalid extends Error {}
@@ -123,18 +123,90 @@ async function reconcile(b:Binding,read:Read,now:number) {
     cancel:sub.cancel_at_period_end,refund,charge:cid}
 }
 
+type Trigger=NonNullable<ReturnType<typeof verify>>
+// Keep only bounded provider references. No bodies, headers or credentials on disk.
+function project({key,kind,type,data}:Trigger):Trigger {
+  let minimal:Record<string,unknown>
+  if(kind==='invoice')minimal={id:id(data.id,'in'),customer:id(data.customer,'cus'),created:invoiceCreated(data),
+    parent:{type:'subscription_details',subscription_details:{subscription:invoiceSub(data)}}}
+  else if(kind==='subscription')minimal={id:id(data.id,'sub'),customer:id(data.customer,'cus')}
+  else if(kind==='charge'){
+    check(typeof data.amount_refunded==='number' && Number.isSafeInteger(data.amount_refunded) && data.amount_refunded>0)
+    minimal={id:id(data.id,'ch'),customer:id(data.customer,'cus'),amount_refunded:data.amount_refunded}
+  }else minimal={charge:id(data.charge,'ch')}
+  check(eventObjects.get(type)===kind)
+  return {key:id(key,'evt'),type,kind,data:minimal}
+}
+
+async function worker(db:PrismaClient) {
+  const [target]=await db.$queryRaw<{ok:boolean}[]>`
+    SELECT current_database()='legalhub_webhook_qa' AND current_user='stripe_qa_worker'
+      AND session_user=current_user AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls) AS ok
+    FROM pg_roles WHERE rolname=current_user`
+  if(!target?.ok)throw Error('WORKER_REQUIRED')
+}
+
+async function consume(db:PrismaClient,read:Read,event:Trigger) {
+  try{
+    await processEvent(db,read,event)
+    await db.$executeRaw`UPDATE stripe_qa.inbox SET status='done' WHERE id=${event.key} AND status='pending'`
+  }catch(error){
+    await db.$executeRaw`UPDATE stripe_qa.inbox SET attempts=attempts+1,
+      status=${error instanceof Invalid?'rejected':'pending'},
+      next_attempt=now()+interval '30 seconds'
+      WHERE id=${event.key} AND status='pending'`
+    throw error
+  }
+}
+
+async function accept(db:PrismaClient,read:Read,input:Trigger) {
+  const event=project(input),json=JSON.stringify(event)
+  await worker(db)
+  await db.$executeRaw`INSERT INTO stripe_qa.inbox (id,trigger_data)
+    VALUES (${event.key},${json}::jsonb) ON CONFLICT(id) DO NOTHING`
+  const [stored]=await db.$queryRaw<{status:string}[]>`SELECT status FROM stripe_qa.inbox
+    WHERE id=${event.key} AND trigger_data=${json}::jsonb`
+  check(stored && stored.status!=='rejected')
+  if(stored.status==='pending')await consume(db,read,event)
+}
+
+// One bounded pass, no scheduled work. Replay after a process exit between SQL commits
+// is safe because the receipt is written in the transaction changing the subscription.
+export async function recoverStripeFixture(db:PrismaClient,read:Read) {
+  await worker(db)
+  const rows=await db.$queryRaw<{id:string,trigger_data:Trigger}[]>`SELECT id,trigger_data FROM stripe_qa.inbox
+    WHERE status='pending' AND next_attempt<=now() ORDER BY next_attempt,id LIMIT 32`
+  let done=0
+  for(const row of rows){
+    check(row.id===row.trigger_data.key)
+    try {await consume(db,read,project(row.trigger_data));done++} catch { /* retry or quarantine stored above */ }
+  }
+  return {scanned:rows.length,done}
+}
+
+// One exact binding per call. No unbounded scan or external route.
+export async function reconcileStripeFixture(db:PrismaClient,read:Read,organization:string) {
+  await worker(db)
+  const [b]=await db.$queryRaw<Binding[]>`SELECT * FROM stripe_qa.binding
+    WHERE organization=${organization} AND NOT paused`
+  check(b && b.organization.startsWith('stripe-fixture-'))
+  const key='sync_'+createHash('sha256').update(JSON.stringify([organization,b.subscription,b.revision])).digest('hex')
+  return processEvent(db,read,{kind:'subscription',type:'reconcile',key,data:{id:b.subscription,customer:b.customer}},b)
+}
+
 // Compare-and-swap around remote reads. No network I/O while holding a row lock.
-async function processEvent(db:PrismaClient,read:Read,event:NonNullable<ReturnType<typeof verify>>) {
+async function processEvent(db:PrismaClient,read:Read,event:Trigger,repair?:Binding) {
   const {key,type}=event
   const source=await resolve(event,read)
   const {sub,customer}=source
   const [b]=await db.$queryRaw<Binding[]>`
-    SELECT b.*, o."billingStatus" AS status, o."currentPeriodEndsAt" AS period
-    FROM stripe_qa.binding b JOIN public."Organization" o ON o.id=b.organization
+    SELECT b.*, o."billingStatus" AS status, o."currentPeriodEndsAt" AS period, o."cancelAtPeriodEnd" AS cancel
+    FROM stripe_qa.binding b JOIN stripe_qa.contract o ON o.id=b.organization
     WHERE b.subscription=${sub} AND b.customer=${customer} AND o."billingProvider"='stripe'
       AND o."billingCustomerId"=b.customer AND o."billingSubscriptionId"=b.subscription
       AND o."billingPriceId"=b.price AND o.plan=b.plan AND o.status='active'`
   check(b && b.organization.startsWith('stripe-fixture-') && b.period instanceof Date)
+  if(repair && (repair.organization!==b.organization||repair.revision!==b.revision))throw Error('RETRY')
   const duplicate=async()=>{
     const [existing]=await db.$queryRaw<{same:boolean}[]>`
       SELECT organization=${b.organization} AND subscription=${sub} AND type=${type} AS same
@@ -153,11 +225,16 @@ async function processEvent(db:PrismaClient,read:Read,event:NonNullable<ReturnTy
   if(!historical && type==='invoice.paid' && state.status==='past_due' && !state.refund)throw Error('PAYMENT_NOT_VISIBLE')
   if(!historical && type==='charge.refunded' && state.charge && state.refund<Number(event.data.amount_refunded))throw Error('REFUND_NOT_VISIBLE')
   const review=Boolean(source.charge || state.refund)
+  const previous={invoice:b.invoice,status:b.status,period:b.period,cancel:b.cancel,refund:b.refunded,review:b.review}
+  const applied={invoice:state.invoice,status:state.status,period:state.period,cancel:state.cancel,
+    refund:state.refund,review:b.review||review}
+  if(repair && JSON.stringify(previous)===JSON.stringify(applied))return 'unchanged'
   const result=historical?'historical':state.refund===b.amount?'refunded':state.refund?'partial_refund':state.status
   return db.$transaction(async tx=>{
     const inserted=await tx.$executeRaw`
-      INSERT INTO stripe_qa.receipt (id,organization,subscription,type,invoice,result)
-      VALUES (${key},${b.organization},${sub},${type},${source.invoice??state.invoice},${result})
+      INSERT INTO stripe_qa.receipt (id,organization,subscription,type,invoice,result,revision,previous,applied)
+      VALUES (${key},${b.organization},${sub},${type},${source.invoice??state.invoice},${result},
+        ${b.revision+1},${JSON.stringify(previous)}::jsonb,${JSON.stringify(applied)}::jsonb)
       ON CONFLICT (id) DO NOTHING`
     if(!inserted){
       const [match]=await tx.$queryRaw<unknown[]>`SELECT 1 FROM stripe_qa.receipt WHERE id=${key} AND
@@ -169,14 +246,14 @@ async function processEvent(db:PrismaClient,read:Read,event:NonNullable<ReturnTy
       UPDATE stripe_qa.binding SET revision=revision+1, invoice=${state.invoice}, refunded=${state.refund},
         review=review OR ${review}
       WHERE organization=${b.organization} AND customer=${customer} AND subscription=${sub}
-        AND revision=${b.revision} AND price=${b.price} AND amount=${b.amount} AND currency=${b.currency} AND plan=${b.plan}`
+        AND revision=${b.revision} AND NOT paused AND price=${b.price} AND amount=${b.amount} AND currency=${b.currency} AND plan=${b.plan}`
     if(changed!==1)throw Error('RETRY')
-    const row=await tx.organization.updateMany({
-      where:{id:b.organization,status:'active',plan:b.plan,billingProvider:'stripe',billingCustomerId:customer,
-        billingSubscriptionId:sub,billingPriceId:b.price,billingStatus:b.status,currentPeriodEndsAt:b.period},
-      data:{billingStatus:state.status,currentPeriodEndsAt:state.period,cancelAtPeriodEnd:state.cancel}
-    })
-    if(row.count!==1)throw Error('RETRY')
+    const changedContract=await tx.$executeRaw`UPDATE stripe_qa.contract SET "billingStatus"=${state.status},
+      "currentPeriodEndsAt"=(${state.period}::timestamptz AT TIME ZONE 'UTC'),"cancelAtPeriodEnd"=${state.cancel}
+      WHERE id=${b.organization} AND "billingSubscriptionId"=${sub} AND "billingCustomerId"=${customer}
+      AND "billingStatus"=${b.status} AND "cancelAtPeriodEnd"=${b.cancel}
+      AND "currentPeriodEndsAt"=(${b.period}::timestamptz AT TIME ZONE 'UTC')`
+    if(changedContract!==1)throw Error('RETRY')
     return result
   })
 }
@@ -198,7 +275,7 @@ export function lifecycleEndpoint(db:PrismaClient,read:Read,secret:string) {
         chunks.push(Buffer.from(value))
       }
       const event=verify(Buffer.concat(chunks),signature,secret)
-      if(event)await processEvent(db,read,event)
+      if(event)await accept(db,read,event)
       return new Response(null,{status:204})
     }catch(error){
       return new Response(null,{status:error instanceof Invalid?400:503})
@@ -210,7 +287,7 @@ export function isolatedLifecycle(db:PrismaClient,request:Request) {
   const env=process.env
   const url=env.DATABASE_URL||''
   if(env.STRIPE_LIFECYCLE_MODE!=='isolated-local'||env.VERCEL||
-    !/^postgresql:\/\/synthetic:[A-Za-z0-9-]+@127\.0\.0\.1:[0-9]{4,5}\/legalhub_webhook_qa$/.test(url)||
+    !/^postgresql:\/\/stripe_qa_worker:[A-Za-z0-9-]+@127\.0\.0\.1:[0-9]{4,5}\/legalhub_webhook_qa$/.test(url)||
     Number(new URL(url).port)===5432||request.headers.get('host')!=='127.0.0.1:3186'){
     return new Response(null,{status:404})
   }
