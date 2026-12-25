@@ -1,5 +1,26 @@
 # Project State
 
+## Current production baseline — 2026-12-25, issue #57
+
+[Accepted pilot](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8060532415).
+ChatGPT and Claude are connected for **TestRezidents only**, using one
+approved synthetic snapshot. November 2026 leads_created is explicitly zero.
+No live customer feeds or scheduled refresh. Prior OFF entries below record
+earlier stages. They do not describe the deployed pilot. New installations
+remain disabled by default. SSL enforcement is on for both databases.
+
+Git main 672f3cb includes #48 and #62. Production CRM also carries the
+separately packaged GET/POST /bridge adapter (dpl_9TgySjhqnKZqV7q5SJZQBPcwiJGy).
+Keep the CRM domain, login, demo restrictions, session signing, bridge config,
+notification scheduler and TLS settings. Preserve the separate identity
+(dpl_baJgzw1HSe6uDWvPSj9XF7nFRXxW) and MCP (dpl_FxLwsJYu1JhYrShG6yPDdsPbZX5B)
+deployments. MCP source is #91 a48e7442467e1b8d5b107d30d0845d8faa88bf3c.
+Do not promote a plain main build or merge into an auto-deploying main until
+the bridge is included and verified. Do not copy deployment secrets into Git.
+Rollback CRM to its recorded artifact, keeping the other services in place.
+
+## Earlier milestones (historical)
+
 NOTIFICATIONS — PRODUCTION COMPLETE
 
 Development 12 completed on 2026-10-11. Application merge `4adbf2f3e73aa54c38ee7e84e2f4ca266e0454e2`, Production deployment `dpl_He27oNwevfbt1KDc4sB2XyjUV7uU` READY. This documentation follow-up records the verified rollout; application code is unchanged. Canonical evidence: [notifications-production-complete.md](docs/notifications-production-complete.md).

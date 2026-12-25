@@ -53,8 +53,10 @@ export async function listNotifications(user: any, cursor?: string | null, db: a
   const items = await db.notification.findMany({ where: { id: { in: ids.slice(0, 30).map((row: any) => row.id) }, organizationId: user.organizationId, userId: user.id }, select: { id: true, type: true, title: true, body: true, readAt: true, createdAt: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })
   // Reuse the Center's access policy, independently of its 30-row pagination.
   // Only mobile resume clients request this read-only metadata.
+  // Prisma stores UTC wall times without a zone, but Date parameters arrive as
+  // timestamptz. Normalize the boundary, leaving the indexed column untouched.
   const resume = resumeSince !== undefined ? (await db.$queryRaw(Prisma.sql`SELECT statement_timestamp() AS "serverTime",
-    ${resumeSince ? Prisma.sql`(SELECT n.id FROM "Notification" n WHERE ${visibleNotificationSql(user)} AND n."readAt" IS NULL AND n."createdAt" > ${new Date(resumeSince)} ORDER BY n."createdAt" DESC, n.id DESC LIMIT 1)` : Prisma.sql`NULL::text`} AS "newUnreadId"`))[0] : undefined
+    ${resumeSince ? Prisma.sql`(SELECT n.id FROM "Notification" n WHERE ${visibleNotificationSql(user)} AND n."readAt" IS NULL AND n."createdAt" > (${new Date(resumeSince)}::timestamptz AT TIME ZONE 'UTC') ORDER BY n."createdAt" DESC, n.id DESC LIMIT 1)` : Prisma.sql`NULL::text`} AS "newUnreadId"`))[0] : undefined
   return { items, nextCursor: ids.length > 30 ? items[items.length - 1].id : null, unread: await unreadNotificationCount(user, db), ...(resume ? { resume: { ...resume, scope: `${user.organizationId}:${user.id}` } } : {}) }
 }
 export async function markNotificationsRead(user: any, id?: string, db: any = prisma) {
