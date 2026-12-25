@@ -28,7 +28,7 @@ try{
   run(process.execPath,['node_modules/prisma/build/index.js','migrate','deploy'])
   const ddl=readFileSync('scripts/security/mcp-private-store.sql','utf8').split(/\r?\n/)
     .filter(s=>/^CREATE (SCHEMA mcp_private;|TABLE mcp_private\.|INDEX connection_owner)/.test(s))
-    .join('\n').replace("'analytics_catalog','analytics_summary'","'crm_query','crm_records'")
+    .join('\n').replace("'analytics_catalog','analytics_summary'","'crm_help','crm_query','crm_records'")
   sql('detail_private',ddl)
   const privatePassword=randomBytes(32).toString('hex')
   sql('detail_private',`CREATE ROLE detail_runtime LOGIN PASSWORD '${privatePassword}';

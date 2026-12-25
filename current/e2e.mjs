@@ -76,7 +76,7 @@ try{
       fetch:(url,init)=>fetch(url,{...init,signal:AbortSignal.timeout(12000)})}))
     sessions.push(()=>sdk.close())
     const tools=(await sdk.listTools()).tools
-    assert.deepEqual(tools.map(t=>t.name).sort(),['crm_query','crm_records'])
+    assert.deepEqual(tools.map(t=>t.name).sort(),['crm_help','crm_query','crm_records'])
     return async (input,name='crm_query')=>{
       const r=await sdk.callTool({name,arguments:input})
       if(r.isError)throw Error('TOOL_DENIED')
@@ -100,6 +100,10 @@ try{
   const page=(fn,selection)=>fn({selection,limit:1},'crm_records')
   let selected
   for(const fn of [A,B]){
+    const help=await fn({lang:'ru'},'crm_help')
+    assert.equal(help.kind,'product_guide')
+    assert.equal(help.cards.length,8)
+    assert.equal((await fn({lang:'pl',topic:'deadlines'},'crm_help')).cards.length,1)
     const all=await fn({domain:'cases'})
     assert.equal(all.total.count,4)
     assert.equal(all.total.debt,'1100.00')
@@ -157,6 +161,7 @@ try{
   await page(A,live)
   const grant=(await operator.list(p)).find(r=>r.client===a.client_id)
   await operator.revoke(p,grant.id)
+  await assert.rejects(()=>A({topic:'setup'},'crm_help'))
   await assert.rejects(()=>page(A,live))
   await B(query)
   await operator.configure(p,false)
