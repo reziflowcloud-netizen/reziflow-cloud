@@ -230,9 +230,11 @@ async function run(){
   }
   console.log('MANAGED_IDENTITY_DRIFT_AND_RECOVERY_PASS')
   const exchange=(form,client)=>http.post(issuer+'/oauth/token',{form:{...form,client_id:client,resource}})
+  const browserSession=await context()
   async function authorize({client_id:client,redirect_uris:[callback]}){
-    const c=await context(),verifier=nonce(),state=nonce()
+    const c=browserSession,verifier=nonce(),state=nonce()
     const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,scope:'analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
+    if(client===b.client_id)params.set("prompt","consent")
     const start=await c.get(issuer+'/oauth/authorize?'+params,{maxRedirects:0})
     if(start.status()!==303){
       const reason=await start.json().catch(()=>({}))
