@@ -1,7 +1,7 @@
 'use client'
 import NotificationBell from '@/components/NotificationBell'
 import { useScreenRefresh, markScreenFetched } from '@/hooks/useScreenRefresh'
-import { freshJson } from '@/lib/screenRefresh'
+import { freshJson, RESUME_STALE_MS } from '@/lib/screenRefresh'
 import { appExperienceText } from '@/lib/appExperienceI18n'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -69,18 +69,33 @@ export default function CasesPage() {
     setActiveFilter(urlFilter)
   }, [urlFilter])
 
-  function loadCases() {
+  // The catalogs do not depend on staffScope. Keep them within this mounted page
+  // only. Explicit refreshes and post-write reloads still request fresh values.
+  const catalogsUntil = useRef(0)
+  useEffect(() => {
+    const expire = () => { catalogsUntil.current = 0 }
+    window.addEventListener('blur', expire)
+    document.addEventListener('visibilitychange', expire)
+    return () => {
+      window.removeEventListener('blur', expire)
+      document.removeEventListener('visibilitychange', expire)
+    }
+  }, [])
+  function loadCases(reloadCatalogs = true) {
     const requestId = ++caseRequest.current
     setLoading(true)
     return Promise.all([
       freshJson(`/api/cases?view=list&staffScope=${encodeURIComponent(staffScope)}`),
-      freshJson('/api/statuses'),
-      freshJson('/api/employees'),
+      reloadCatalogs ? freshJson('/api/statuses') : null,
+      reloadCatalogs ? freshJson('/api/employees') : null,
     ]).then(([c, s, e]) => {
       if (requestId !== caseRequest.current) return
       setCases(Array.isArray(c) ? c : [])
-      setStatuses(Array.isArray(s) ? s : [])
-      setEmployees(Array.isArray(e) ? e.filter((employee: any) => employee.active) : [])
+      if (reloadCatalogs) {
+        setStatuses(Array.isArray(s) ? s : [])
+        setEmployees(Array.isArray(e) ? e.filter((employee: any) => employee.active) : [])
+        catalogsUntil.current = Array.isArray(s) && Array.isArray(e) ? Date.now() + RESUME_STALE_MS : 0
+      }
       setLoading(false)
       markScreenFetched()
     }).catch(() => {
@@ -93,7 +108,7 @@ export default function CasesPage() {
   useScreenRefresh(loadCases)
 
   useEffect(() => {
-    loadCases()
+    loadCases(Date.now() >= catalogsUntil.current)
     return () => { caseRequest.current++ }
   }, [staffScope])
 
@@ -179,7 +194,7 @@ export default function CasesPage() {
     return record?.employee?.name || ''
   }
 
-  const filtered = cases
+  const filtered = useMemo(() => cases
     .filter(c => matchesCaseList(c, { activeFilter, search }, resolveStatus))
     .sort((a, b) => {
       if (sortKey === 'filingDate') return compareFilingDates(a.filingDate, b.filingDate, sortDir)
@@ -194,7 +209,7 @@ export default function CasesPage() {
       if (va < vb) return sortDir === 'asc' ? -1 : 1
       if (va > vb) return sortDir === 'asc' ? 1 : -1
       return 0
-    })
+    }), [cases, activeFilter, search, resolveStatus, sortKey, sortDir])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / CASE_PAGE_SIZE))
   const safeCurrentPage = Math.min(currentPage, totalPages)
