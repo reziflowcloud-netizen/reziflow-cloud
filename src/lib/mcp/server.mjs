@@ -197,10 +197,20 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     const server=new McpServer({name:'LegalHub Analytics',version:'0.1.0'})
     const detailsEnabled=Boolean(extension&&token.scopes.has(currentScope))
     const register=(name,inputSchema,outputSchema,run)=>{
+      const needsCurrent=Boolean(extension&&['crm_query','crm_records'].includes(name))
       const source=extension&&name.startsWith('crm_')?(name==='crm_help'?'LegalHub product guide':'TestRezidents - current synthetic CRM'):label
       return server.registerTool(name,{description:extension&&name.startsWith('crm_')?extension.descriptions[name]:detailApp?detailApp.descriptions[name]:servingAuthority?label+(name==='analytics_catalog'
       ?' List available periods, asOf and case availability. Case kind means service.'
-      :' Use month YYYY-MM and omit metric for the full report including cases.atRelease (all existing), createdInMonth, active, closed, byStatus and byService. Suppressed and missing values are not zero.'):synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(source)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:extension&&['crm_query','crm_records'].includes(name)?[scope,currentScope]:[scope]}]}},async input=>{
+      :' Use month YYYY-MM and omit metric for the full report including cases.atRelease (all existing), createdInMonth, active, closed, byStatus and byService. Suppressed and missing values are not zero.'):synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(source)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:needsCurrent?[scope,currentScope]:[scope]}]}},async input=>{
+      // Discovery must include the tools before ChatGPT can ask for their
+      // scopes. A descriptor is never a grant. Do not call the reader here.
+      if(needsCurrent&&!detailsEnabled){
+        await store.locked(row.organization,tx=>extension.audit(tx,storeHash(row.id),name,'denied'))
+        return {isError:true,content:[{type:'text',text:'Connect TestRezidents with current CRM access to continue.'}],
+          _meta:{'mcp/www_authenticate':[
+            `Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="${scope} ${currentScope} offline_access", error="insufficient_scope", error_description="Current CRM access requires separate consent"`
+          ]}}
+      }
       try{return await store.locked(row.organization,async tx=>{
         const current=await live(row.id,tx,token.clientId),value=outputSchema.parse(await run(principalOf(current),input,tx,current.id))
         await live(row.id,tx,token.clientId) // role/session/org changes while computing fail closed
@@ -213,7 +223,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     })
     }
     if(detailApp)detailApp.register(register);else{
-    extension?.register(register,detailsEnabled)
+    extension?.register(register,true)
     register('analytics_catalog',catalogInput,servingAuthority?servingCatalog:catalogOutput,servingAuthority?(principal,_args,tx)=>pilot.boundCatalog(tx,principal):async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
     register('analytics_summary',summaryInput,servingAuthority?servingSummary:summaryOutput,(principal,input,tx)=>(servingAuthority||pilot?.splitLoopback)?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
     }

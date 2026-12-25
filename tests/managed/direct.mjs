@@ -334,8 +334,14 @@ async function run(){
       await sdk.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+t.access_token}},fetch:(url,init)=>fetch(url,{...init,signal:AbortSignal.timeout(12000)})}))
       if(name==='crm_help'){
         const names=(await sdk.listTools()).tools.map(t=>t.name)
-        assert.equal(names.includes('crm_query'),t.scope.includes('crm.current:read'))
-        assert.equal(names.includes('crm_records'),t.scope.includes('crm.current:read'))
+        assert.ok(names.includes('crm_query'))
+        assert.ok(names.includes('crm_records'))
+        if(!t.scope.includes('crm.current:read')){
+          const denied=await sdk.callTool({name:'crm_query',arguments:{domain:'cases'}})
+          assert.equal(denied.isError,true)
+          assert.equal(denied.structuredContent,undefined)
+          assert.match(denied._meta['mcp/www_authenticate'][0],/crm.current:read.*insufficient_scope/)
+        }
         return await sdk.callTool({name,arguments:{lang:'pl',topic:'workflow'}})
       }
       return await sdk.callTool({name,arguments:name==='analytics_catalog'?{}:{month:'2026-11',metric:'summary'}})
