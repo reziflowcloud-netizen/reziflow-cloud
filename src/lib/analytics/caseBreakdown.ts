@@ -49,6 +49,8 @@ export function caseBreakdown(org:string, months:readonly string[], cells:readon
   const hideDetails=hideTotals||unsafeCells(cells)
   const summarize=(rows:readonly Cell[])=>({
     total:hideTotals?suppressed():numeric(count(rows)),
+    active:hideTotals?suppressed():numeric(count(rows.filter(row=>row.active))),
+    closed:hideTotals?suppressed():numeric(count(rows.filter(row=>!row.active))),
     byStatus:hideDetails?suppressed():distribution(rows,'status',caseStatuses),
     byService:hideDetails?suppressed():distribution(rows,'service',caseServices),
   })

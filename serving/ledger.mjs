@@ -1,6 +1,6 @@
 import {assertServingBackend,assertTestRezidentsBackend} from '../src/lib/mcp/hostedProfileAttestation.ts'
 import {summaryOutput} from '../src/lib/mcp/schemas.mjs'
-import {AnalyticsError} from '../src/lib/analytics/policy.ts'
+import {ANALYTICS_CATALOG,AnalyticsError} from '../src/lib/analytics/policy.ts'
 import {deny,digest} from './protocol.mjs'
 // McpPrivateStore.locked owns one transaction. Never call the pool recursively.
 export function protectedTransaction(raw,fn){
@@ -54,5 +54,49 @@ export function validateProjection(rows,{pin:{organizationId:org},release}){
       if(total!==undefined&&(part>total||(part<total&&total-part<5)))deny()
     }
   }
+  if(bundle.cases)validateCases(bundle)
   return bundle
+}
+
+function validateCases({cases,metrics}){
+  const {atRelease:all,createdInMonth:month}=cases
+  const gap=n=>n<0||(n>0&&n<5)
+  for(const [group,active] of [[all,metrics.current_cases_active],[month,metrics.cases_active]]){
+    if(!active||active.state!==group.active.state||active.value!==group.active.value)deny()
+    if(group.total.value!==null&&group.active.value+group.closed.value!==group.total.value)deny()
+    if(group.byStatus.state!==group.byService.state)deny()
+    for(const [key,item] of Object.entries(group)){
+      const detail=key.startsWith('by')
+      if(item.value===null){
+        if(!detail&&group.total.value!==null)deny()
+        continue
+      }
+      const n=detail?Object.values(item.value).reduce((a,b)=>a+b,0):item.value
+      if(group.total.value===null||detail&&n!==group.total.value||!Number.isSafeInteger(n)||(n===0)!==(item.state==='zero'))deny()
+    }
+  }
+  for(const key of Object.keys(all)){
+    const a=all[key].value,m=month[key].value
+    if(a===null||m===null){if(a!==m)deny();continue}
+    if(typeof a==='number'?gap(a-m):Object.keys(a).some(k=>gap(a[k]-m[k])))deny()
+  }
+}
+
+function coverage(bundle){
+  const group=bundle.cases?.atRelease
+  return {availablePeriods:[bundle.month],asOf:bundle.asOf,caseType:'service',
+    other:'unclassified_or_custom_labels',caseBreakdown:!group?'legacy_release_missing_case_breakdown':
+      group.total.value===null?'suppressed_k5':group.byStatus.value===null?'detail_suppressed_k5':'included'}
+}
+export function catalogFor(bundle){
+  return {schemaVersion:'2',metrics:ANALYTICS_CATALOG,coverage:coverage(bundle),
+    caseFields:['total','active','closed','byStatus','byService']}
+}
+export function summaryFor(bundle,{month,metric}){
+  const {metrics,cases,...fixed}=bundle
+  const requested={...fixed,coverage:coverage(bundle),requestedMonth:month}
+  if(month!==bundle.month)return {...requested,periodState:'period_not_in_release',metrics:{}}
+  if(metric!=='summary'&&!Object.hasOwn(metrics,metric))deny()
+  return {...requested,periodState:'published',metrics:metric==='summary'?metrics:{[metric]:metrics[metric]},
+    ...(metric==='summary'&&cases?{cases}:{})}
 }

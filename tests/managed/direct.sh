@@ -78,5 +78,5 @@ timeout 90 node tests/managed/direct.mjs
 
 if grep -Eq 'assertIsolatedReview|UNPROVEN_ADMIN_CUSTODY' serving/out/mcp/index.mjs; then exit 1; fi
 echo OLD_REVIEW_EXCLUDED_PASS
-node --test tests/mcp-eligibility-source.mjs
+node --test tests/mcp-eligibility-source.mjs tests/case-breakdown.mjs tests/case-release.mjs
 node node_modules/typescript/bin/tsc --noEmit

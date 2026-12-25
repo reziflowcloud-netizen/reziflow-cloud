@@ -68,6 +68,10 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/lib/mcpConsentReturn.ts']='1ac5b82d10a89792b341cb90435d2943050c9f0c'
   expected[core]='493007d44966912539efcaab5567eb49a5ce568b'
   expected['src/lib/mcp/privateStore.mjs']='2c958aaabd3b80701fda6652ac3b6c37a8376547'
+  // #92 case projection, serving tools and strict schemas.
+  expected['src/lib/mcp/schemas.mjs']='65b394895599064272fa3d1ef650368521b631f7'
+  expected['src/lib/mcp/server.mjs']='5ed295633f28fbad34dc1a614503b61a44f3d66e'
+  expected['src/lib/analytics/caseBreakdown.ts']='a8b1d99010fe6b96fe1ab4b0a9972ccfddb65797'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -86,5 +90,5 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   }).trim().split(/\r?\n/);
   assert.equal(blobs.length, actual.length);
   for (let i = 0; i < actual.length; i++) assert.equal(blobs[i], expected[actual[i]], actual[i]);
-  assert.equal(actual.length, scoped.expectedCount+1);
+  assert.equal(actual.length, scoped.expectedCount+2);
 });

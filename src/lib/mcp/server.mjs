@@ -8,7 +8,7 @@ import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node'
 import { verifyToken, tokenSessionVersion } from '../authToken.ts'
 import { isMcpDemo } from './demoPolicy.ts'
 import { AnalyticsError } from '../analytics/policy.ts'
-import { catalogInput,catalogOutput,summaryInput,summaryOutput } from './schemas.mjs'
+import { catalogInput,catalogOutput,summaryInput,summaryOutput,servingCatalog,servingSummary } from './schemas.mjs'
 
 const html=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const safeEqual=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
@@ -172,7 +172,9 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     await store.quota('actor:'+row.organization+':'+row.actor,60)
     await store.quota('org:'+row.organization,120)
     const server=new McpServer({name:'LegalHub Analytics',version:'0.1.0'})
-    const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(label)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async input=>{
+    const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:servingAuthority?label+(name==='analytics_catalog'
+      ?' List available periods, asOf and case availability. Case kind means service.'
+      :' Use month YYYY-MM and omit metric for the full report including cases.atRelease (all existing), createdInMonth, active, closed, byStatus and byService. Suppressed and missing values are not zero.'):synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(label)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async input=>{
       try{return await store.locked(row.organization,async tx=>{
         const current=await live(row.id,tx,token.clientId),value=outputSchema.parse(await run(principalOf(current),input,tx))
         await live(row.id,tx,token.clientId) // role/session/org changes while computing fail closed
@@ -182,8 +184,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
         return {content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value}
       })}catch(error){try{await store.journal(row.id,name,'denied')}catch{}return {isError:true,content:[{type:'text',text:error instanceof AnalyticsError?error.code:'ANALYTICS_UNAVAILABLE'}]}}
     })
-    register('analytics_catalog',catalogInput,catalogOutput,async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
-    register('analytics_summary',summaryInput,summaryOutput,(principal,input,tx)=>(servingAuthority||pilot?.splitLoopback)?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
+    register('analytics_catalog',catalogInput,servingAuthority?servingCatalog:catalogOutput,servingAuthority?(principal,_args,tx)=>pilot.boundCatalog(tx,principal):async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
+    register('analytics_summary',summaryInput,servingAuthority?servingSummary:summaryOutput,(principal,input,tx)=>(servingAuthority||pilot?.splitLoopback)?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})
     res.on('close',()=>{void transport.close();void server.close()})
     await server.connect(transport);await transport.handleRequest(req,res,req.body)
