@@ -85,6 +85,7 @@ async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig,expect
       FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%'
       AND c.relkind IN('r','p','v','m','f') AND a.attnum>0 AND NOT a.attisdropped
+      AND NOT (n.nspname='extensions' AND c.relkind='v' AND c.relname IN ('pg_stat_statements','pg_stat_statements_info') AND NOT has_schema_privilege(current_user,n.oid,'USAGE'))
       AND (has_column_privilege(current_user,c.oid,a.attnum,'SELECT') OR has_column_privilege(current_user,c.oid,a.attnum,'INSERT') OR has_column_privilege(current_user,c.oid,a.attnum,'UPDATE')) LIMIT 5001`
     if(columns.length>5000)refused()
     for(const c of columns){
