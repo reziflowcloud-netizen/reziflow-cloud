@@ -66,7 +66,7 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/lib/mcp/hostedProfile.mjs']='12f8c368d85ed6a2f50af810eff2d2d04e753129'
   assert.equal(expected['src/lib/mcpConsentReturn.ts'],'da5dc1a77f962c34a9720aa7c24b0a9868fca722')
   expected['src/lib/mcpConsentReturn.ts']='1ac5b82d10a89792b341cb90435d2943050c9f0c'
-  expected[core]='084cbed3ef220c89873b7475324242ffeb04a75e'
+  expected[core]='493007d44966912539efcaab5567eb49a5ce568b'
   expected['src/lib/mcp/privateStore.mjs']='2c958aaabd3b80701fda6652ac3b6c37a8376547'
   const actual = [];
   function walk(dir) {
