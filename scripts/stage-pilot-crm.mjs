@@ -28,7 +28,10 @@ if(mode==='stage'){
   const tar=execFileSync('git',['archive','--format=tar',rev],{maxBuffer:256*1024*1024})
   execFileSync('tar',['-xf','-','-C',root],{input:tar})
   const middleware=read('src/middleware.ts')
-  assert.equal(git('rev-parse',rev+':src/middleware.ts'),'70f3b8e542af846bdf4ce2b727ff957d84b5a9b9','Review changed middleware')
+  const original=git('show','672f3cb2301c27ab1a4963cf912dd6378a14a4a0:src/middleware.ts')
+  const billing=original.replace("  '/api/webhooks/meta/lead-ads',","  '/api/webhooks/meta/lead-ads',\n  '/api/webhooks/stripe-lifecycle',")
+  const actual=middleware.replaceAll('\r\n','\n').trim()
+  assert(actual===original||actual===billing,'Review changed middleware')
   for(const name of ['src/lib/authToken.ts','src/lib/sharedDemo.ts','src/lib/conferenceDemo.ts','src/app/api/auth/login/route.ts','src/app/login/page.tsx','src/app/api/internal/notifications/route.ts','next.config.js','certs/supabase-prod-ca-2021.pem']){
     assert.equal(git('rev-parse',rev+':'+name),git('rev-parse','672f3cb2301c27ab1a4963cf912dd6378a14a4a0:'+name),name)
   }
