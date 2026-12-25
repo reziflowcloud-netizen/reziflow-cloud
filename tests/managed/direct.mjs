@@ -334,6 +334,8 @@ async function run(){
     assert.equal(end.origin+end.pathname,callback)
     assert.equal(end.searchParams.get('iss'),issuer)
     assert.equal(end.searchParams.get('state'),state)
+    // Consent was recorded, but the provider has not exchanged the code.
+    await status(client===a.client_id?'disconnected':'current','disconnected')
     const r=await exchange({grant_type:'authorization_code',code:end.searchParams.get('code'),redirect_uri:callback,code_verifier:verifier},client)
     assert.equal(r.status(),200)
     const tokens=await r.json()

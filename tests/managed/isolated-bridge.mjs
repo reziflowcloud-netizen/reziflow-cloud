@@ -8,7 +8,7 @@ const lines=createInterface({input:process.stdin})[Symbol.asyncIterator]()
 try{
   assert.equal(process.getuid(),65534)
   const {input,secret,endpoint}=JSON.parse((await lines.next()).value)
-  assert.deepEqual(Object.keys(input).sort(),['authority','config','signing'])
+  assert.deepEqual(Object.keys(input).sort(),['authority','config','currentManagement','signing'])
   for(const field of ['AUTHORITY_DATABASE_URL','AUTHORITY_CONFIG','DATABASE_URL','DIRECT_URL','MCP_SERVING_CONFIG']){
     assert.equal(process.env[field],undefined)
   }
