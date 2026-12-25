@@ -257,3 +257,6 @@ For every follow-up:
 4. Verify only the affected area plus proportionate mobile, desktop, access,
    and security regressions.
 5. Stop before production unless deployment is explicitly authorized.
+
+## Issue 57 · 8065613473
+#102 uses the reviewed runtime at 43aaa79 with #98 6b573423. The historical package job alone does not verify this pair. Use scripts/pilot/rebuild.mjs with --candidate and candidate.mjs exact after building locally with the pinned public roots. See #57 for live targets and cutover status. A lost payment response requires checking the journal before entering another payment. Never replay a POST. Preserve the existing card/journal difference. Switch authority and MCP as a matched pair and retain the consent adapter on CRM rollback.
