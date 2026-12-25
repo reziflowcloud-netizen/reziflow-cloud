@@ -61,5 +61,9 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/candidate"
           node scripts/pilot/rebuild.mjs "$root" --candidate
+          # Both source trees use identical #98 services and bridge. Only the
+          # reviewed demo route can differ. Do not rebuild the shipped UI twice.
+          node scripts/stage-pilot-crm.mjs released "$RUNNER_TEMP/live-crm" "$root/crm"
+          node scripts/stage-pilot-crm.mjs stage "$RUNNER_TEMP/main-crm" "$root/crm"
           npm --prefix "$root/crm" run build -- --webpack
           node scripts/pilot/candidate.mjs "$root" isolated

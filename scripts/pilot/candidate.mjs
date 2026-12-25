@@ -7,16 +7,25 @@ import {pathToFileURL} from 'node:url'
 import {pins,verifyStage} from './verify.mjs'
 
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
-export function candidateSource(){
-  const crm=git('rev-parse','HEAD')
+export const released='698d128d991a9fcf5ccb2891851d8135a39debff'
+const main='672f3cb2301c27ab1a4963cf912dd6378a14a4a0'
+const demo='src/app/conference/demo/route.ts'
+
+export function candidateSource(useRelease=false){
+  const crm=useRelease?released:git('rev-parse','HEAD')
   const authority='6b5734235d13574a1976427d36d27ea234b83cea'
-  // Bind all executable inputs to the reviewed payment and settings revision.
-  const reviewed='43aaa79f226589c201ee465feffe1dc802e90c9f'
-  assert.equal(git('diff','--name-only',reviewed,crm,'--','src','public','certs','prisma',
-    'package*.json','*.config.*','tsconfig.json','vercel.json'),'','Review new CRM inputs')
+  assert.equal(git('merge-base',main,released),main)
+  assert.equal(git('merge-base',released,crm),released)
+  // Compare to the live #102 source, not a mutable PR tip or the #101 rollback.
+  const delta=git('diff','--name-only',released,crm,'--','src','public','certs','prisma',
+    'package*.json','*.config.*','tsconfig.json','vercel.json')
+  if(delta){
+    assert.equal(delta,demo,'Review new CRM inputs')
+    assert.equal(git('rev-parse',crm+':'+demo),'67b407385b7d005600cac3287430b2f12837aa9e','Review demo route')
+  }
   assert.equal(git('rev-parse',authority+'^{commit}'),authority)
   // Preserve fast list/PATCH paths, filters, demo login, notifications, schema and TLS.
-  assert.equal(git('diff','--name-only',pins.crm,crm,'--',
+  assert.equal(git('diff','--name-only',pins.crm,released,'--',
     ':(literal)src/app/api/cases/[id]/route.ts','src/app/api/cases/route.ts',
     'src/app/api/clients/route.ts','src/app/api/leads/route.ts','src/app/cases/page.tsx',
     'src/app/clients/page.tsx','src/app/api/auth','src/app/login','src/app/conference',
@@ -65,7 +74,8 @@ function verifyBuild(root){
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const root=resolve(process.argv[2])
   assert(['exact','isolated'].includes(process.argv[3]))
-  const source=candidateSource()
+  assert(process.argv.length===4||(process.argv.length===5&&process.argv[4]==='--released'))
+  const source=candidateSource(process.argv[4]==='--released')
   verifyStage(root,process.argv[3]==='exact',source)
   verifyBuild(root)
   execFileSync(process.execPath,['tests/framework-artifacts.mjs'],{cwd:join(root,'crm'),stdio:'inherit'})

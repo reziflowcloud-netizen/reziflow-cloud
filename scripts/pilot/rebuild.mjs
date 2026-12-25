@@ -7,7 +7,8 @@ import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {pins, check, verifyStage} from './verify.mjs'
 
-const candidate=process.argv.at(-1)==='--candidate'
+const released=process.argv.at(-1)==='--released'
+const candidate=released||process.argv.at(-1)==='--candidate'
 if(candidate)process.argv.pop()
 const [dir,reference,...extra]=process.argv.slice(2)
 assert(dir&&!extra.length&&process.versions.node==='24.14.0'&&!process.env.VERCEL)
@@ -20,21 +21,21 @@ const from=(sha,target,...paths)=>{
   execFileSync('tar',['-xf','-','-C',target],{input})
 }
 const services=join(root,'services'),crm=join(root,'crm')
+const source=candidate?(await import('./candidate.mjs')).candidateSource(released):pins
 function roots(){
   if(!reference){
     const key=()=>generateKeyPairSync('ed25519').publicKey.export({format:'pem',type:'spki'})
     return {release:key(),custody:key()}
   }
   // An optional *public code* reference only. Never import or execute the artifact.
-  const source=readFileSync(reference,'utf8')
-  check(source,pins.mcpJS)
-  const [,release,custody]=source.match(/define_PILOT_ANCHORS_default = \{ release: ("[^"]+"), custody: ("[^"]+") \};/)
+  const js=readFileSync(reference,'utf8')
+  check(js,source.mcpJS)
+  const [,release,custody]=js.match(/define_PILOT_ANCHORS_default = \{ release: ("[^"]+"), custody: ("[^"]+") \};/)
   return {release:JSON.parse(release),custody:JSON.parse(custody)}
 }
 const keys=JSON.stringify(roots())
 const changed=git('diff','--name-only',pins.authority,pins.mcp,'--','src','serving','current','prisma','package*.json').toString().trim()
 assert.equal(changed,'src/lib/mcp/server.mjs','review the whole service delta')
-const source=candidate?(await import('./candidate.mjs')).candidateSource():pins
 mkdirSync(root)
 mkdirSync(services)
 mkdirSync(crm)
