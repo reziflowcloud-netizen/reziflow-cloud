@@ -1,0 +1,55 @@
+.panel {
+  max-width: 880px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.services {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin-block: 18px;
+}
+.services article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 12px;
+}
+.panel h1, .panel h2, .panel p { margin: 0; }
+.panel h1 { font-size: 22px; }
+.panel h2 { font-size: 18px; }
+.panel ol {
+  margin: 0 0 6px;
+  padding-inline-start: 1.3rem;
+}
+.panel li + li { margin-top: 8px; }
+.panel :global(.btn) {
+  white-space: normal;
+  height: auto;
+  min-height: 42px;
+  max-width: 100%;
+  text-align: center;
+}
+.services a { margin-top: auto; }
+.status {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--bg-soft);
+}
+.status[data-state="current"], .status[data-state="reports"] {
+  border-inline-start: 3px solid var(--primary, #16805a);
+}
+.note { color: var(--muted); font-size: 14px; }
+.bar + p { margin-top: 10px; }
+.manage { display: grid; gap: 10px; justify-items: start; }
