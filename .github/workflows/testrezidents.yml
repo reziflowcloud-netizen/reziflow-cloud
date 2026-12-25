@@ -1,7 +1,7 @@
 name: TestRezidents pilot release candidate
 on:
   pull_request:
-    branches: ['codex/managed-review-8044915754', 'codex/pilot-8045541344']
+    branches: ['codex/case-breakdown-8060532415', 'codex/managed-review-8044915754', 'codex/pilot-8045541344']
 permissions:
   contents: read
 jobs:
@@ -39,3 +39,9 @@ jobs:
           node tests/managed/build.mjs
       - name: Native OAuth and both tools on one fixed release
         run: cd "$SPLIT_DIR" && bash tests/managed/direct.sh
+      - name: Separate current CRM OAuth app and two synthetic MCP clients
+        run: |
+          cd "$SPLIT_DIR"
+          export PATH="$(pg_config --bindir):$PATH"
+          unset DATABASE_URL DIRECT_URL PGHOST PGPASSWORD
+          node current/run.mjs

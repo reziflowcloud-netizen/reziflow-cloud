@@ -70,7 +70,7 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/lib/mcp/privateStore.mjs']='2c958aaabd3b80701fda6652ac3b6c37a8376547'
   // #92 case projection, serving tools and strict schemas.
   expected['src/lib/mcp/schemas.mjs']='65b394895599064272fa3d1ef650368521b631f7'
-  expected['src/lib/mcp/server.mjs']='5ed295633f28fbad34dc1a614503b61a44f3d66e'
+  expected['src/lib/mcp/server.mjs']='fc9a394391492e83b5c7f976cdf73fb530759511'
   expected['src/lib/analytics/caseBreakdown.ts']='a8b1d99010fe6b96fe1ab4b0a9972ccfddb65797'
   const actual = [];
   function walk(dir) {
