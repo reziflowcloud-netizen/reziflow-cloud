@@ -29,10 +29,10 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   const synthetic=Boolean(pilot)||analytics?.syntheticData===true
   // Distinct loopback-only application. Never install record tools on a hosted
   // issuer, the pinned pilot or an ordinary analytics grant.
-  const details=analytics?.currentDetails
-  if(details){
+  const detailApp=analytics?.currentDetails
+  if(detailApp){
     if(!syntheticHttp||!synthetic||pilot||process.env.VERCEL||pathPrefix||
-       base.hostname!=='127.0.0.1'||base.protocol!=='http:'||analytics!==details||
+       base.hostname!=='127.0.0.1'||base.protocol!=='http:'||analytics!==detailApp||
        store.policy!=='current-records-v1'||!store.requireConsent||
        clients.length!==2||clients.some(c=>!c.client_id.startsWith('current-fixture-')))throw Error('DETAIL_MODE_REFUSED')
     app.use((req,res,next)=>req.socket.remoteAddress==='127.0.0.1'?next():res.sendStatus(403))
@@ -51,7 +51,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   if(base.protocol==='https:'&&(!trustedProxySecret||trustedProxySecret.length<32)&&typeof ingressGuard!=='function')throw new Error('Explicit trusted ingress required for HTTPS issuer')
   if(!Array.isArray(cookieKeys)||!cookieKeys.length||cookieKeys.some(key=>typeof key!=='string'||key.length<32)||!jwks?.keys?.length)throw new Error('Persistent signing and cookie keys required')
   if(!clients.length||clients.some(c=>!c.client_id||!c.redirect_uris?.length||c.redirect_uris.some(uri=>{const u=new URL(uri);return u.protocol!=='https:'&&!(syntheticHttp&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname))})))throw new Error('Exact preregistered clients required')
-  const resource=issuer+'/mcp',scope=details?'crm.current:read':'analytics:read'
+  const resource=issuer+'/mcp',scope=detailApp?'crm.current:read':'analytics:read'
   const callbackOrigins=[...new Set(clients.flatMap(client=>client.redirect_uris.map(uri=>new URL(uri).origin)))].join(' ')
   app.use(async(req,res,next)=>{
     // oidc-provider adds a hash for its own account-switch form script when a
@@ -93,7 +93,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   // Never emit provider error objects, request URLs, headers, tokens or body logs.
   // Each pilot connection has a distinct accountId, even for the same CRM user.
   // Start and resume with explicit CRM consent. Preserve interaction/resume cookies.
-  if(servingAuthority||details)app.use('/oauth/authorize',(req,_res,next)=>{
+  if(servingAuthority||detailApp)app.use('/oauth/authorize',(req,_res,next)=>{
     if(req.headers.cookie){
       const session=provider.cookieName('session')
       req.headers.cookie=req.headers.cookie.split(';').map(s=>s.trim())
@@ -114,7 +114,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
       if(!store.requireConsent||pin?.consentActorId!==row.actor||pin?.consentReference!==pilot.consent)throw new AnalyticsError(403,'PILOT_REFUSED')
       await pilot.grant(row,client)
     }
-    else if(details)await details.authorize(principalOf(row),tx);else await analytics.catalog(principalOf(row))
+    else if(detailApp)await detailApp.authorize(principalOf(row),tx);else await analytics.catalog(principalOf(row))
     return row
   }
   async function session(req,details){
@@ -149,7 +149,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     // provider-validated preregistered callback origin, never an arbitrary URL.
     res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
     const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection '+(servingAuthority?'for up to one year with a 90-day refresh inactivity limit':'for up to one hour')+' without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
-    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${synthetic?'<p>'+label+'</p>':''}<p>${details?'Allow this separate client to read current CRM counts including small groups, financial sums and paged individual records with links. No messages, credentials, personal contact fields, file contents or changes.':'Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.'}</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${synthetic?'<p>'+label+'</p>':''}<p>${detailApp?'Allow this separate client to read current CRM counts including small groups, financial sums and paged individual records with links. No messages, credentials, personal contact fields, file contents or changes.':'Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.'}</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
   }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent(pathPrefix+'/consent/'+req.params.uid));next(error)}})
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
     if(req.headers.origin!==origin)throw new AnalyticsError(403,'CSRF_REJECTED')
@@ -182,7 +182,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     await store.quota('actor:'+row.organization+':'+row.actor,60)
     await store.quota('org:'+row.organization,120)
     const server=new McpServer({name:'LegalHub Analytics',version:'0.1.0'})
-    const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:details?details.descriptions[name]:servingAuthority?label+(name==='analytics_catalog'
+    const register=(name,inputSchema,outputSchema,run)=>server.registerTool(name,{description:detailApp?detailApp.descriptions[name]:servingAuthority?label+(name==='analytics_catalog'
       ?' List available periods, asOf and case availability. Case kind means service.'
       :' Use month YYYY-MM and omit metric for the full report including cases.atRelease (all existing), createdInMonth, active, closed, byStatus and byService. Suppressed and missing values are not zero.'):synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(label)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async input=>{
       try{return await store.locked(row.organization,async tx=>{
@@ -194,7 +194,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
         return {content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value}
       })}catch(error){try{await store.journal(row.id,name,'denied')}catch{}return {isError:true,content:[{type:'text',text:error instanceof AnalyticsError?error.code:'ANALYTICS_UNAVAILABLE'}]}}
     })
-    if(details)details.register(register);else{
+    if(detailApp)detailApp.register(register);else{
     register('analytics_catalog',catalogInput,servingAuthority?servingCatalog:catalogOutput,servingAuthority?(principal,_args,tx)=>pilot.boundCatalog(tx,principal):async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
     register('analytics_summary',summaryInput,servingAuthority?servingSummary:summaryOutput,(principal,input,tx)=>(servingAuthority||pilot?.splitLoopback)?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
     }

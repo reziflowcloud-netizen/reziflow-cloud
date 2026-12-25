@@ -51,7 +51,7 @@ try{
     assert.equal(new URL(consent).origin,issuer)
     const token=await signToken(who)
     const auth='auth-token='+token
-    const cookies=async()=>[auth,...(await c.storageState()).cookies.filter(k=>k.name!=='auth-token').map(k=>k.name+'='+k.value)].join('; ')
+    const cookies=async()=>[auth,...(await c.storageState()).cookies.filter(k=>k.name!=='auth-token'&&new URL(consent).pathname.startsWith(k.path)).map(k=>k.name+'='+k.value)].join('; ')
     const view=await c.get(consent,{headers:{cookie:await cookies()},maxRedirects:0})
     if(expect==='refuse'){assert([401,403].includes(view.status()));return}
     assert.equal(view.status(),200)
