@@ -10,7 +10,9 @@ deployment at that archive. The staging tool reads exactly two files from it.
    Use a new directory outside the checkout. Stop on any mismatch. The only
    additional middleware exception recognised is the exact Stripe lifecycle
    route, which still requires its own separate review and remains disabled.
-2. Run `node scripts/check-pilot-adapter.mjs NEW_DIR` with artificial inputs.
+2. Install the locked dependencies in NEW_DIR first
+   (`npm ci --ignore-scripts --no-audit --no-fund`). Return to the reviewed checkout.
+   Run `node scripts/check-pilot-adapter.mjs NEW_DIR` with artificial inputs.
    It checks both login handoffs, unknown clients, host rejection, unauthenticated
    POST and disabled behaviour. It cannot grant real access.
 3. Build in NEW_DIR with the reviewed lockfile. Run

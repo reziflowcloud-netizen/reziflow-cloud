@@ -110,6 +110,12 @@ test('new unread query respects access, pagination and unchanged unread count', 
   assert.equal(feed.unread, 1) // Count was also 1 before background: count-only misses this.
   assert.equal(feed.items.some(item => item.id === fresh.id), false)
   assert.equal(feed.resume.newUnreadId, fresh.id)
+  await db.$transaction(async tx => {
+    await tx.$executeRawUnsafe("SET LOCAL TIME ZONE 'Europe/Warsaw'")
+    assert.equal((await listNotifications(user,null,tx,since)).resume.newUnreadId,fresh.id)
+    await tx.$executeRawUnsafe("SET LOCAL TIME ZONE 'America/New_York'")
+    assert.equal((await listNotifications(user,null,tx,meta(2).serverTime)).resume.newUnreadId,null)
+  })
   assert.equal(feed.resume.scope, `${org.id}:${user.id}`)
   assert.ok(feed.resume.serverTime instanceof Date)
   assert.equal((await listNotifications(other, null, db, since)).resume.newUnreadId, null)
