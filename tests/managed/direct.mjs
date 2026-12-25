@@ -12,7 +12,9 @@ import {request} from 'playwright'
 import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
 import {createAnalyticsService} from '../../src/lib/analytics/service.ts'
 import {PostgresAnalyticsReleaseStore} from '../../src/lib/analytics/releaseStore.ts'
-import {summaryOutput} from '../../src/lib/mcp/schemas.mjs'
+import {prepareCases} from '../../serving/review/caseProjection.mjs'
+import {summaryFor,catalogFor,validateProjection} from '../../serving/ledger.mjs'
+import {summaryOutput,servingCatalog,servingSummary} from '../../src/lib/mcp/schemas.mjs'
 import {physicalTargetHash,hostedClusterHash} from '../../src/lib/mcp/hostedProfile.mjs'
 import {signToken} from '../../src/lib/authToken.ts'
 
@@ -75,13 +77,58 @@ async function run(){
     const a=await crm.user.create({data:{organizationId:org.id,role:'admin',name:'Fixture',email,password:await bcrypt.hash(password,4)}})
     const actor={id:a.id,organizationId:org.id,sessionVersion:a.sessionVersion}
     await crm.lead.createMany({data:Array.from({length:n},()=>({organizationId:org.id,fullName:'private-canary',source:'manual',createdAt:new Date('2026-11-10Z')}))})
-    await crm.client.create({data:{organizationId:org.id,firstName:'hidden',lastName:'private-canary',createdAt:new Date('2026-11-10Z')}})
+    const customer=await crm.client.create({data:{organizationId:org.id,firstName:'hidden',lastName:'private-canary',createdAt:new Date('2026-11-10Z')}})
+    const work=await crm.service.create({data:{organizationId:org.id,name:'Zezwolenie na pracę'}})
+    const residence=await crm.service.create({data:{organizationId:org.id,name:'Временный вид на жительство'}})
+    const custom=await crm.service.create({data:{organizationId:org.id,name:'private-canary'}})
+    const seed=(count,status,serviceId,date='2026-11-10Z')=>crm.case.createMany({data:Array.from({length:count},()=>({
+      organizationId:org.id,clientId:customer.id,serviceId,status,createdAt:new Date(date)}))})
+    await seed(n,'В работе',work.id)
+    await seed(5,'Архив',residence.id)
+    await seed(n===10?5:1,'private-canary',custom.id,'2025-01-10Z')
+    const key=Buffer.from(nonce(),'hex')
+    const review={ledger:publisher,mode:'synthetic_genesis',key,pins:[],history:[]}
+    const at=new Date('2026-12-15T12:00Z')
+    const prepare=()=>prepareCases(crm,actor,'2026-11',at,review)
+    const candidate=await prepare()
+    assert.equal(candidate.readyForPublication,false)
+    const bundle=candidate.payload
+    if(n===10){
+      assert.equal(bundle.cases.atRelease.total.value,20)
+      assert.equal(bundle.cases.createdInMonth.total.value,15)
+      assert.equal(bundle.cases.atRelease.byService.value.other,5)
+    }else{
+      assert.equal(bundle.cases.atRelease.total.state,'suppressed')
+      assert.equal(bundle.cases.createdInMonth.total.state,'suppressed')
+      await assert.rejects(prepareCases(crm,{...actor,organizationId:actors[0].actor.organizationId},'2026-11',at,review))
+      for(const field of ['clientId','serviceId']){
+        const bad=await crm.case.create({data:{organizationId:org.id,clientId:customer.id,serviceId:work.id,
+          [field]:actors[0][field],createdAt:at}})
+        await assert.rejects(prepare,/CASE_REVIEW_REQUIRED/)
+        await crm.case.delete({where:{id:bad.id}})
+      }
+    }
     const service=createAnalyticsService(crm,new PostgresAnalyticsReleaseStore(publisher),()=>new Date('2026-12-15T12:00Z'))
-    const bundle=summaryOutput.parse(await service.query(actor,{month:'2026-11',metric:'summary'}))
+    const legacy=summaryOutput.parse(await service.query(actor,{month:'2026-11',metric:'summary'}))
+    assert.deepEqual(legacy.metrics,bundle.metrics)
+    const old=validateProjection([{payload:legacy}],{pin:{organizationId:org.id},release:digest(['synthetic',org.id,legacy])})
+    assert.equal(servingCatalog.parse(catalogFor(old)).coverage.caseBreakdown,'legacy_release_missing_case_breakdown')
+    assert.ok(!('cases' in servingSummary.parse(summaryFor(old,{month:old.month,metric:'summary'}))))
     assert.equal(bundle.metrics.leads_created.value,n)
     assert.equal(bundle.metrics.clients_created.state,'suppressed')
     await publisher.$executeRaw`INSERT INTO analytics_private."Release" (organization,month,payload) VALUES (${org.id},'synthetic-projection-v2',${JSON.stringify(bundle)}::jsonb)`
-    actors.push({actor,password,email,bundle})
+    await assert.rejects(prepare,/CASE_REVIEW_REQUIRED/)
+    if(n===10){
+      const next=()=>prepareCases(crm,actor,'2026-11',new Date('2026-12-16T12:00Z'),
+        {ledger:publisher,mode:'synthetic_successor',key,pins:[candidate.pin],history:[candidate.privateReview]})
+      assert.equal((await next()).payload.cases.atRelease.total.value,20)
+      const addition=await crm.case.create({data:{organizationId:org.id,clientId:customer.id,serviceId:work.id,status:'В работе',createdAt:new Date('2026-11-10Z')}})
+      await assert.rejects(next,/CASE_REVIEW_REQUIRED/)
+      await crm.case.delete({where:{id:addition.id}})
+      await crm.lead.create({data:{organizationId:org.id,fullName:'private-canary',source:'manual',createdAt:new Date('2026-11-10Z')}})
+      await assert.rejects(next,/CASE_REVIEW_REQUIRED/)
+    }
+    actors.push({actor,password,email,bundle,clientId:customer.id,serviceId:work.id})
   }
   const {actor,bundle}=actors[0],{id,organizationId}=actor
   const email=randomUUID()+'@example.invalid',password=nonce()
@@ -292,12 +339,21 @@ async function run(){
   const verify=async tokens=>{
     const catalog=await tool(tokens,'analytics_catalog')
     assert.ok(catalog.structuredContent.metrics.every(m=>m.minimumCell===5))
+    assert.deepEqual(catalog.structuredContent.coverage.availablePeriods,['2026-11'])
+    assert.equal(catalog.structuredContent.coverage.asOf,bundle.asOf)
     const result=await tool(tokens)
+    assert.deepEqual(result.structuredContent.cases,bundle.cases)
+    assert.equal(result.structuredContent.cases.atRelease.active.value,15)
+    assert.equal(result.structuredContent.cases.atRelease.closed.value,5)
+    assert.equal(result.structuredContent.cases.atRelease.byStatus.value.in_progress,10)
+    assert.equal(result.structuredContent.cases.createdInMonth.byService.value.temporary_residence,5)
+    assert.ok(!JSON.stringify(result).includes('private-canary'))
     assert.equal(result.structuredContent.metrics.leads_created.value,10)
     assert.deepEqual(result.structuredContent.metrics.clients_created,{state:'suppressed',value:null})
   }
   await verify(original)
   await verify(second)
+  console.log('CASE_SNAPSHOT_COHORT_LEGACY_PRIVACY_PASS')
   console.log('NATIVE_OAUTH_TWO_CLIENTS_TWO_TOOLS_DEMO_TENANT_PASS')
   const advance=async days=>{
     await control({op:'advance',days})

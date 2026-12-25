@@ -3,7 +3,7 @@ import privateDriver from './generated-private/index.js'
 import {strictUrl,hostedTransportRouteHash} from '../src/lib/mcp/hostedProfile.mjs'
 import {approve,deliveryIdentity} from './pilot.mjs'
 import {decisionClient,deny,nonce,trusted} from './protocol.mjs'
-import {protectedTransaction,privateFacade,lockedProjection,validateProjection} from './ledger.mjs'
+import {protectedTransaction,privateFacade,lockedProjection,validateProjection,catalogFor,summaryFor} from './ledger.mjs'
 import {HostedMcpPrivateStore} from '../src/lib/mcp/hostedProfileAdmission.mjs'
 import {createMcpApp} from '../src/lib/mcp/server.mjs'
 
@@ -67,11 +67,13 @@ export function start(input,shared){
   ])})
   const pilot=Object.freeze({...base,
     consentUrl:(uid,client)=>crmOrigin+'/bridge?'+new URLSearchParams({uid,client}),
+    async boundCatalog(tx,actor){
+      if(actor.id!==pin.id||actor.organizationId!==pin.organizationId)deny()
+      return catalogFor(await lockedProjection(tx,c))
+    },
     async boundSummary(tx,actor,args){
-      if(actor.id!==pin.id||actor.organizationId!==pin.organizationId||args.metric!=='summary')deny()
-      const current=await lockedProjection(tx,c)
-      if(current.month!==args.month)deny()
-      return current
+      if(actor.id!==pin.id||actor.organizationId!==pin.organizationId)deny()
+      return summaryFor(await lockedProjection(tx,c),args)
     }})
   const guard=req=>trusted(req,issuer)&&!/(auth-token|legalhub-mcp-session|__Host-crm)=/.test(req.headers.cookie||'')
   const clients=c.clients.map((client_id,i)=>({client_id,redirect_uris:[c.callbacks[i]],response_types:['code'],
