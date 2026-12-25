@@ -109,6 +109,7 @@ export default function CaseDetailPage() {
   const [comment, setComment] = useState('')
   const [commentEditor, setCommentEditor] = useState<CommentEditor | null>(null)
   const [commentSaving, setCommentSaving] = useState(false)
+  const paymentSubmitting = useRef(false)
   const commentSaveBusy = useRef(false)
   const [form, setForm] = useState<any>({})
   const [uploading, setUploading] = useState(false)
@@ -641,11 +642,18 @@ export default function CaseDetailPage() {
   }
 
   async function addPayment() {
-    if (!payAmount) return
-    await autosave.flush()
-    if (autosave.state === 'error' || autosave.state === 'conflict') return
-    await fetch(`/api/cases/${id}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: payAmount, note: payNote, specialMethod: paySpecialMethod }) })
-    await refreshCase(); setPayAmount(''); setPayNote(''); setPaySpecialMethod(false)
+    if (!payAmount || paymentSubmitting.current) return
+    paymentSubmitting.current = true
+    try {
+      await autosave.flush()
+      if (autosave.state === 'error' || autosave.state === 'conflict') return
+      const saved = await fetch(`/api/cases/${id}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: payAmount, note: payNote, specialMethod: paySpecialMethod }) })
+      if (!saved.ok) return alert(t('save_error'))
+      setPayAmount(''); setPayNote(''); setPaySpecialMethod(false)
+      await refreshCase()
+    } finally {
+      paymentSubmitting.current = false
+    }
   }
 
   function startEditPayment(p: any) {
@@ -662,11 +670,12 @@ export default function CaseDetailPage() {
     if (!editingPayment?.amount) return
     await autosave.flush()
     if (autosave.state === 'error' || autosave.state === 'conflict') return
-    await fetch(`/api/cases/${id}/payments/${editingPayment.id}`, {
+    const saved = await fetch(`/api/cases/${id}/payments/${editingPayment.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(editingPayment),
     })
+    if (!saved.ok) return alert(t('save_error'))
     await refreshCase()
     setEditingPayment(null)
   }
@@ -675,7 +684,8 @@ export default function CaseDetailPage() {
     if (!confirm(t('delete_payment_confirm'))) return
     await autosave.flush()
     if (autosave.state === 'error' || autosave.state === 'conflict') return
-    await fetch(`/api/cases/${id}/payments/${paymentId}`, { method: 'DELETE' })
+    const saved = await fetch(`/api/cases/${id}/payments/${paymentId}`, { method: 'DELETE' })
+    if (!saved.ok) return alert(t('save_error'))
     await refreshCase()
   }
 
@@ -730,6 +740,7 @@ export default function CaseDetailPage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        planTaskId: plan.id,
         amount: plan.amount,
         note: buildPlannedPaymentNote(plan, plannedDate, today),
         date: paymentDate,
@@ -740,7 +751,6 @@ export default function CaseDetailPage() {
       alert(`${t('payment_convert_failed')}: ${err.error || paymentRes.status}`)
       return
     }
-    await fetch(`/api/tasks/${plan.id}`, { method: 'DELETE' })
     await refreshCase()
   }
 

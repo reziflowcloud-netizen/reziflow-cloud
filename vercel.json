@@ -3,6 +3,9 @@
   "regions": ["dub1"],
   "git": {
     "deploymentEnabled": {
+      "codex/finance-settings-8064967598": false,
+      "codex/settings-8064495284": false,
+      "codex/finance-8064495284": false,
       "codex/package-8064495284": false,
       "codex/speed-release-8062046839": false,
       "codex/list-speed-8061236865": false,

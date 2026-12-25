@@ -338,6 +338,31 @@ try{
     await db.customSection.deleteMany({where:{id:{in:[own.id,other.id]}}})
     console.log('CASE_BATCH_PASS scoped, atomic, versioned insert and update')
   }
+  await page.evaluate(()=>localStorage.setItem('rezi_lang','ru'))
+  for (const width of [1440,390]) {
+    const item = await db.case.create({data:{...baseCase,totalPaid:10.01,totalValue:100}})
+    await page.setViewportSize({width,height:844})
+    await page.goto(origin+'/cases/'+item.id)
+    await page.getByRole('button',{name:/Оплаты/}).first().click()
+    const amount = page.locator('input[type=number][step="0.01"]:visible').first()
+    await amount.fill('1.23')
+    const response = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/cases/'+item.id+'/payments' && r.request().method()==='POST')
+    const button = page.getByRole('button',{name:width===390?'Добавить оплату':'+ Добавить',exact:true}).filter({visible:true}).first()
+    let posted=0
+    const countPost=req=>{if(req.method()==='POST' && new URL(req.url()).pathname==='/api/cases/'+item.id+'/payments')posted++}
+    page.on('request',countPost)
+    await button.evaluate(el=>{el.click();el.click()})
+    assert.equal((await response).status(),200)
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[type=number][step="0.01"]')).some(x=>x.getClientRects().length&&x.value===''))
+    const saved = await db.case.findUniqueOrThrow({where:{id:item.id},include:{payments:true}})
+    page.off('request',countPost)
+    assert.equal(posted,1,'double click must submit a single payment')
+    assert.equal(saved.totalPaid,11.24)
+    assert.equal(saved.payments.length,1)
+    assert.equal(saved.payments[0].amount,1.23)
+    assert.equal(new URL(page.url()).pathname,'/cases/'+item.id)
+    console.log('PAYMENT_CARD_PASS',width)
+  }
   await db.case.deleteMany({where:{organizationId:a.id,clientId:local.id}})
   await db.caseStatus.deleteMany({where:{organizationId:a.id}})
   await db.employee.delete({where:{id:employee.id}})
