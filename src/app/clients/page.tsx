@@ -2,7 +2,7 @@
 import NotificationBell from '@/components/NotificationBell'
 import { useScreenRefresh, markScreenFetched } from '@/hooks/useScreenRefresh'
 import { freshJson } from '@/lib/screenRefresh'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useLanguage } from '@/context/LanguageContext'
@@ -10,6 +10,15 @@ import { caseStatusLabel, isActiveCaseStatus, isClosedCaseStatus } from '@/lib/c
 import TutorialVideoButton from '@/components/TutorialVideoButton'
 import ClientsMobile from './ClientsMobile'
 import { useClientMobileAccess } from './ClientMobileAccessContext'
+
+const mobileQuery = '(max-width: 768px)'
+function subscribeLayout(onChange: () => void) {
+  const media = window.matchMedia(mobileQuery)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+const mobileLayout = () => window.matchMedia(mobileQuery).matches
+const serverLayout = () => false
 
 const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   'Новый':               { bg: '#eff6ff', color: '#1d4ed8' },
@@ -44,6 +53,8 @@ export default function ClientsPage() {
   const [clients, setClients] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
+  // Keep the headers and controls mounted but render each client only once.
+  const mobile = useSyncExternalStore(subscribeLayout, mobileLayout, serverLayout)
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('date')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -53,12 +64,12 @@ export default function ClientsPage() {
   const colMenuRef = useRef<HTMLDivElement>(null)
 
   useScreenRefresh(async () => {
-    const data = await freshJson('/api/clients?view=list')
+    const data = await freshJson('/api/clients?view=list&compact=1')
     setClients(Array.isArray(data) ? data : [])
     setLoadError(false)
   })
   useEffect(() => {
-    fetch('/api/clients?view=list')
+    fetch('/api/clients?view=list&compact=1')
       .then(r => {
         if (!r.ok) throw new Error('Failed to load clients')
         return r.json()
@@ -145,7 +156,7 @@ export default function ClientsPage() {
       `}</style>
       <ClientsMobile
         clients={clients}
-        filteredClients={filtered}
+        filteredClients={mobile ? filtered : []}
         loading={loading}
         loadError={loadError}
         search={search}
@@ -262,7 +273,7 @@ export default function ClientsPage() {
                     <div>{search ? t('not_found') : t('no_clients')}</div>
                     {!search && <Link href="/clients/new" className="btn btn-primary" style={{ display: 'inline-flex', marginTop: 12 }}>{t('add_client')}</Link>}
                   </td></tr>
-                ) : filtered.map(client => {
+                ) : mobile ? null : filtered.map(client => {
                   const cases: any[] = client.cases || []
                   const activeCases = cases.filter((c: any) => isActiveCaseStatus(c.status))
                   return (
