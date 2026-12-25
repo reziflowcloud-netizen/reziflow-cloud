@@ -3,6 +3,7 @@
   "regions": ["dub1"],
   "git": {
     "deploymentEnabled": {
+      "codex/speed-release-8062046839": false,
       "codex/list-speed-8061236865": false,
       "codex/case-status-filter-20261223": false,
       "codex/shared-demo-guard-20261222": false,

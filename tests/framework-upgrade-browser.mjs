@@ -307,6 +307,37 @@ try{
     assert.equal(new URL(page.url()).pathname,'/cases')
     console.log('CASE_STATUS_PASS',width,expected)
   }
+  // The multi-value PATCH must claim the scoped version exactly once and roll
+  // back valid sibling values if even one custom field belongs to another tenant.
+  {
+    const make=organizationId=>db.customSection.create({data:{organizationId,scope:'case',title:'Fixture',fields:{create:[{label:'A'},{label:'B'}]}},include:{fields:true}})
+    const [own,other]=await Promise.all([make(a.id),make(b.id)])
+    const [one,two]=own.fields
+    const record=await db.case.findFirstOrThrow({where:{organizationId:a.id,clientId:local.id}})
+    const path=origin+'/api/cases/'+record.id
+    const patch=(expected,values)=>context.request.patch(path,{
+      headers:{Origin:origin,'X-LegalHub-Case-Write':'versioned'},
+      data:{expectedUpdatedAt:expected,customFieldValues:values,notes:'Fixture'},
+    })
+    const stamp=record.updatedAt.toISOString()
+    assert.equal((await patch(stamp,{[one.id]:'invalid',[other.fields[0].id]:'foreign'})).status(),400)
+    for(const key of ['0'+one.id,one.id+'e0']){
+      assert.equal((await patch(stamp,{[key]:'bad'})).status(),400)
+    }
+    const where={recordType:'case',recordId:record.id}
+    assert.equal(await db.customFieldValue.count({where}),0)
+    const responses=await Promise.all(['a','b'].map(v=>patch(stamp,{[one.id]:v,[two.id]:v})))
+    assert.deepEqual(responses.map(r=>r.status()).sort(),[200,409])
+    const winner=await responses.find(r=>r.status()===200).json()
+    assert.ok(!('statusHistory' in winner)&&!('client' in winner))
+    const saved=await db.customFieldValue.findMany({where})
+    assert.equal(saved.length,2)
+    assert.equal(saved[0].value,saved[1].value)
+    assert.equal((await patch(winner.updatedAt,{[one.id]:'next',[two.id]:''})).status(),200)
+    assert.equal(await db.customFieldValue.count({where:{...where,value:'next'}}),1)
+    await db.customSection.deleteMany({where:{id:{in:[own.id,other.id]}}})
+    console.log('CASE_BATCH_PASS scoped, atomic, versioned insert and update')
+  }
   await db.case.deleteMany({where:{organizationId:a.id,clientId:local.id}})
   await db.caseStatus.deleteMany({where:{organizationId:a.id}})
   await db.employee.delete({where:{id:employee.id}})
