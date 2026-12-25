@@ -2,7 +2,7 @@ name: TestRezidents connection settings
 on:
   pull_request:
     branches: [main, codex/speed-release-8062046839]
-    paths: ['src/app/settings/**','src/lib/mcp/**','tests/ai-connection-settings.mjs','.github/workflows/ai-connection-settings.yml']
+    paths: ['src/app/conference/**','src/middleware.ts','src/lib/authToken.ts','src/lib/sharedDemo.ts','tests/conference-demo-browser.mjs','src/app/settings/**','src/lib/mcp/**','tests/ai-connection-settings.mjs','.github/workflows/ai-connection-settings.yml']
 permissions:
   contents: read
 jobs:
@@ -40,5 +40,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Synthetic login, pilot gate, mocked status and provider navigation
         run: node tests/ai-connection-settings.mjs
+        env:
+          AI_SETTINGS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ai_settings_qa
+      - name: Public demo, password demo, normal login and misconfigured identities on HTTPS
+        run: node tests/conference-demo-browser.mjs
         env:
           AI_SETTINGS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ai_settings_qa
