@@ -71,6 +71,14 @@ try{
   assert.equal(over.total.debt,'0.00')
   const empty=await ask({month:'2099-12'})
   for(const field of ['paid','journalPaid','receipts','overpayment','debt'])assert.equal(empty.total[field],'0.00')
+  // Two opposite discrepancies must not disappear when summed.
+  await db.case.update({where:cases[1],data:{totalPaid:600.01}})
+  const offsetting=await ask()
+  assert.equal(offsetting.total.paid,offsetting.total.journalPaid)
+  assert.equal(offsetting.total.paidMismatchCases,2)
+  assert.equal(offsetting.records.filter(r=>r.paidMismatch).length,2)
+  assert.ok(offsetting.records.some(r=>r.paid==='0.00'&&r.journalPaid==='0.00'&&!r.paidMismatch))
+  await db.case.update({where:cases[1],data:{totalPaid:600}})
   console.log('CURRENT_CARD_VS_JOURNAL_PASS')
   console.log('CURRENT_GROSZ_WARSAW_SCOPE_PASS')
 

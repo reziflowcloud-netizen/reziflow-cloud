@@ -15,7 +15,14 @@ try{
   process.env.MCP_BRIDGE_ENABLED='true'
   process.env.BRIDGE_CONFIG=JSON.stringify(input)
   process.env.JWT_SECRET=secret
-  const {default:handle}=await import('../../serving/out/crm/index.mjs')
+  const {default:handle,crmHandler}=await import('../../serving/out/crm/index.mjs')
+  const {currentManagement,...off}=input
+  assert.equal(currentManagement,true)
+  let code
+  await crmHandler(null,off)({method:'GET',url:'/bridge?status=1',
+    headers:{host:new URL(input.config.crmOrigin).host},socket:{encrypted:true},
+    async *[Symbol.asyncIterator](){}},{setHeader(){},writeHead(s){code=s},end(){}})
+  assert.equal(code,404)
   const server=createServer(endpoint,launch('crm',handle))
   server.listen(3444,'127.0.0.1')
   await once(server,'listening')
