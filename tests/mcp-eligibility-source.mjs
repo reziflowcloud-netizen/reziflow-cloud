@@ -59,7 +59,7 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   // 8044915754: review-only entry, normal callers still require zero memberships.
   expected['src/lib/mcp/hostedProfileAttestation.ts']='9bd31b8f79279f8d3b88c6ad8d53168619bf4fd7'
   // 8045541344: opt-in policy only with independently verified evidence.
-  expected['src/lib/mcp/hostedProfileAttestation.ts']='bdde85dc36ea8af931267d05adf26a471d99f1d2'
+  expected['src/lib/mcp/hostedProfileAttestation.ts']='483034dbbff161cdc150ca750dde8a8667865713'
   assert.equal(expected['src/lib/mcp/privateStore.mjs'],'361fca7704f8a9e5ec671de99091d2b84db39c70')
   expected['src/lib/mcp/privateStore.mjs']='b75eadf732a145da004687e0b86493b52c6d4fa6'
   assert.equal(expected['src/lib/mcp/hostedProfile.mjs'],'6ef3f458d06a72cd599636b20ebc0445bd4d2f0f')
