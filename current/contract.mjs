@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {querySchema,summarySchema,recordSchema} from './schema.mjs'
-const cursor=z.string().regex(/^[a-f0-9]{64}$/)
+const cursor=z.string().regex(/^[A-Za-z0-9_-]{64,1536}$/)
 export const queryResult=summarySchema.extend({selection:cursor.nullable()})
 const group=z.string().regex(/^[a-z_]+(?::(?:other|[1-9][0-9]{0,9}))?$/).max(64)
 export const pageInput=z.strictObject({selection:cursor,group:group.optional().describe('Optional key from the original groups on the first page. Next is bound to the selected group.'),limit:z.number().int().min(1).max(10).optional()})

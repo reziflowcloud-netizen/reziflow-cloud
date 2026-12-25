@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {PrismaClient} from '@prisma/client'
+import {createReader} from './reader.mjs'
+import {randomBytes,randomUUID} from 'node:crypto'
 import {seed} from './fixture.mjs'
 import {query,authorize} from './engine.mjs'
 
@@ -101,7 +103,54 @@ try{
   await db.caseDocument.updateMany({where:{caseId:cases[0].id},data:{checklistItemId:null}})
   await db.lead.update({where:leads[0],data:{convertedClientId:foreignClient.id}})
   await assert.rejects(ask({domain:'leads'}))
-  await db.case.createMany({data:Array.from({length:497},()=>({organizationId:p.organizationId,clientId:clients[0].id}))})
-  await assert.rejects(ask(),/NARROW_FILTERS/)
+  await db.lead.update({where:leads[0],data:{convertedClientId:clients[0].id}})
+  const organizationId=p.organizationId
+  const service=await db.service.create({data:{organizationId,name:'Pobyt stały'},select:{id:true}})
+  const prefix='z'+randomUUID()
+  const id=i=>prefix+String(i).padStart(4,'0')
+  await db.case.createMany({data:Array.from({length:1496},(_,i)=>({
+    id:id(i),organizationId,clientId:clients[0].id,totalValue:10.01,totalPaid:2.99,
+    ...(i>=1483&&{serviceId:service.id,employeeId:first.id}),
+  }))})
+  await db.lead.createMany({data:Array.from({length:896},(_,i)=>({
+    id:id(i),organizationId,source:i>=890?'website':'manual',
+  }))})
+  assert.equal((await ask({domain:'leads',source:'website'})).total.count,6)
+  assert.equal((await ask({domain:'leads',source:'other'})).total.count,1)
+  const large=await ask({domain:'leads'})
+  assert.equal(large.total.count,900)
+  assert.equal(large.total.linkedCases,1500)
+  const all=await ask()
+  assert.equal(all.total.count,1500)
+  assert.equal(all.total.debt,'11601.92')
+  assert.equal(all.total.overpayment,'100.00')
+  assert.equal((await ask({balance:'overpayment'})).total.count,1)
+  const selectionKey=randomBytes(32),connection=randomUUID()
+  let now=Date.now()
+  const a=createReader(db,()=>now,{selectionKey}),b=createReader(db,()=>now,{selectionKey})
+  const input={domain:'cases',lang:'pl',service:'service:'+service.id,groupBy:'employee'}
+  const summary=await a(p,{action:'query',connection,input})
+  assert.equal(summary.total.count,13)
+  assert.equal(summary.total.debt,'91.26')
+  const page=(fn,selection,handle=connection)=>fn(p,{action:'records',input:{selection},connection:handle})
+  const one=await page(b,summary.selection),two=await page(a,one.next)
+  assert.equal(two.next,null)
+  assert.deepEqual([...one.records,...two.records].map(r=>r.url.split('/').pop()),Array.from({length:13},(_,i)=>id(1483+i)))
+  assert.equal(one.records[0].serviceLabel,'Pobyt stały')
+  assert.equal(one.records[0].employeeLabel,'Pracownik #'+first.id)
+  assert.equal(one.records[0].employeeLabel,summary.groups[0].label)
+  await assert.rejects(page(a,one.next,randomUUID()),/STALE_SELECTION/)
+  await assert.rejects(page(b,summary.selection+'A'),/STALE_SELECTION/)
+  await assert.rejects(page(createReader(db,()=>now,{selectionKey:randomBytes(32)}),one.next),/STALE_SELECTION/)
+  await db.user.update({where:{id:p.id},data:{restrictedAccess:true}})
+  await assert.rejects(page(b,summary.selection),/CRM_DETAIL_REFUSED/)
+  await db.user.update({where:{id:p.id},data:{restrictedAccess:false}})
+  now+=180001
+  await assert.rejects(page(b,one.next),/STALE_SELECTION/)
+  assert.equal((await b(p,{action:'query',connection,input})).total.count,13)
+  console.log('CURRENT_REPLICAS_1500_CASES_900_LEADS_PASS')
+  await db.lead.createMany({data:Array.from({length:9101},()=>({organizationId,source:'manual'}))})
+  await assert.rejects(ask({domain:'leads'}),/NARROW_FILTERS/)
+  assert.equal((await ask({domain:'leads',source:'website'})).total.count,6)
   console.log('CURRENT_DEMO_NESTED_LIMITS_PASS')
 }finally{await db.$disconnect()}

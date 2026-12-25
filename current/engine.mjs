@@ -2,7 +2,8 @@ import {Prisma} from '@prisma/client'
 import {caseStatusResolver,caseStatusLabel,isActiveCaseStatus} from '../src/lib/caseI18n.ts'
 import {isMcpDemo} from '../src/lib/mcp/demoPolicy.ts'
 import {warsawTimestamp,warsawDateTimeLocal} from '../src/lib/warsawDateTime.ts'
-import {querySchema,resultSchema} from './schema.mjs'
+import {assertCurrentSource,staffScopeEnabled} from './source.mjs'
+import {querySchema,resultSchema,maxRecords,source as sources} from './schema.mjs'
 export {querySchema}
 
 // Only on the CRM side. Inputs never carry a principal or a tenant.
@@ -13,6 +14,20 @@ const bounded=(rows,max=500)=>{
 }
 const base='https://app.legalhubcrm.com/'
 const cap={orderBy:{id:'asc'},take:501}
+// Every batch belongs to the calling RepeatableRead transaction. Fail closed on
+// exhaustion of the work budget; a partial set is never a successful answer.
+async function scan(model,where,select,budget){
+  const rows=[]
+  for(;;){
+    const take=Math.min(500,budget.left+1)
+    const page=await model.findMany({where:rows.length?{...where,id:{gt:rows.at(-1).id}}:where,
+      select:{...select,id:true},orderBy:{id:'asc'},take})
+    budget.left-=page.length
+    if(budget.left<0)throw Error('CRM_DETAIL_NARROW_FILTERS')
+    rows.push(...page)
+    if(page.length<take)return rows
+  }
+}
 const money=n=>(n<0n?'-':'')+String((n<0n?-n:n)/100n)+'.'+String((n<0n?-n:n)%100n).padStart(2,'0')
 function cents(amount){
   if(!Number.isFinite(amount)||Math.abs(amount)>9e12)deny()
@@ -21,10 +36,7 @@ function cents(amount){
 }
 
 export async function assertFixture(db){
-  if(process.env.VERCEL)deny()
-  const [row]=await db.$queryRaw`SELECT current_database()='current_fixture' AND
-      inet_server_addr()='127.0.0.1'::inet AND current_user='synthetic' AS fixture`
-  if(row?.fixture!==true)deny()
+  await assertCurrentSource(db)
 }
 async function check(db,p){
   if(!p||!Number.isSafeInteger(p.id)||p.id<1||typeof p.organizationId!=='string'||!p.organizationId||
@@ -78,6 +90,9 @@ const labels={
   open:['Открыто','Відкрито','Otwarte'],done:['Выполнено','Виконано','Wykonane'],
 }
 const approvedServices=new Map([
+  ['Pobyt stały',['Постоянный ВНЖ','Постійне проживання','Pobyt stały']],
+  ['Pobyt czasowy i praca',['Временный ВНЖ и работа','Тимчасове проживання та робота','Pobyt czasowy i praca']],
+  ['Obywatelstwo polskie',['Гражданство Польши','Громадянство Польщі','Obywatelstwo polskie']],
   ['Pobyt czasowy',['Временный ВНЖ','Тимчасове проживання','Pobyt czasowy']],
   ['Zezwolenie na pracę',['Разрешение на работу','Дозвіл на роботу','Zezwolenie na pracę']],
 ])
@@ -109,9 +124,7 @@ async function staffContext(db,p,q){
   const byId=new Map(employees.map(e=>[e.id,e]))
   let scope={}
   if(q.staff!=='all'&&q.staff!=='unassigned'){
-    const [policy]=await db.$queryRaw`SELECT (settings->'staffScopeFilterEnabled') IS DISTINCT FROM 'false'::jsonb AS enabled
-      FROM "Organization" WHERE id=${organizationId}`
-    if(!policy?.enabled)deny()
+    if(!await staffScopeEnabled(db,organizationId))deny()
     const worker=q.staff==='mine'?byUser.get(p.id):byId.get(Number(q.staff.split(':')[1]))
     if(!worker?.active)deny()
     scope=q.domain==='tasks'?{assignedToId:worker.userId??-1}
@@ -157,11 +170,16 @@ async function cases(db,ctx){
   if(q.contractSigned!=null)filter.contractSigned=q.contractSigned
   if(field==='payment'&&range)filter.payments={some:{date:range}}
   if(field!=='payment'&&range)filter[field]=range
-  const rows=bounded(await db.case.findMany({where:filter,select:{
+  if(q.documents==='ready'||q.documents==='not_ready')filter.documentsReady=q.documents==='ready'
+  if(q.documents==='present')filter.AND=[{OR:[{caseDocuments:{some:{}}},{documents:{some:{}}}]}]
+  if(q.documents==='absent')Object.assign(filter,{caseDocuments:{none:{}},documents:{none:{}}})
+  // Balance, activity and translated status rely on CRM rounding / alias rules.
+  // Evaluate them over the complete bounded candidate set, without SQL truncation.
+  const rows=await scan(db.case,filter,{
     ...nestedCase,status:true,totalValue:true,totalPaid:true,contractSigned:true,contractValue:true,
     ...(field!=='payment'&&{[field]:true}),documentsReady:true,
     _count:{select:{caseDocuments:true,documents:true}},
-  },...cap}))
+  },ctx.budget)
   // Legacy/new documents inherit the case tenant. A checklist association may
   // not connect two different cases, even if both belong to the same tenant.
   if(rows.length){
@@ -174,10 +192,9 @@ async function cases(db,ctx){
   }
   // Separate bounded payments scan. A JOIN here would multiply case totals.
   const paid=new Map()
-  const payments=bounded(await db.payment.findMany({
-    where:{caseId:{in:rows.map(c=>c.id)},case:{is:{organizationId,client:{is:{organizationId}}}}},
-    select:{caseId:true,amount:true,date:true},take:5001,
-  }),5000)
+  const payments=await scan(db.payment,
+    {caseId:{in:rows.map(c=>c.id)},case:{is:{organizationId,client:{is:{organizationId}}}}},
+    {caseId:true,amount:true,date:true},{left:50000})
   for(const p of payments){
     const bucket=paid.get(p.caseId)??{all:0n,received:0n,count:0}
     const amount=cents(p.amount)
@@ -206,14 +223,18 @@ async function cases(db,ctx){
 }
 async function leads(db,ctx){
   const {q,scope,organizationId,field,range}=ctx
-  const rows=bounded(await db.lead.findMany({where:{organizationId,...scope,...(range&&{[field]:range})},
-    select:{id:true,employeeId:true,...assignment,status:true,source:true,
-      convertedClientId:true,convertedAt:true,[field]:true},...cap}))
+  const filter={organizationId,...scope,...(range&&{[field]:range})}
+  if(q.source)filter.source=q.source==='other'?{notIn:sources.options.filter(s=>s!=='other')}:q.source
+  if(q.status&&q.status!=='status:other')filter.status=ctx.statuses.find(s=>ref('status',s.id)===q.status).name
+  if(q.converted===true||field==='convertedAt')filter.AND=[{convertedClientId:{not:null}},{convertedAt:{lte:ctx.now}}]
+  if(q.converted===false)filter.OR=[{convertedClientId:null},{convertedAt:null},{convertedAt:{gt:ctx.now}}]
+  const rows=await scan(db.lead,filter,{employeeId:true,...assignment,status:true,source:true,
+      convertedClientId:true,convertedAt:true,[field]:true},ctx.budget)
   const ids=[...new Set(rows.map(r=>r.convertedClientId).filter(id=>id!=null))]
-  const own=await db.client.findMany({where:{organizationId,id:{in:ids}},select:{id:true},...cap})
+  const own=await db.client.findMany({where:{organizationId,id:{in:ids}},select:{id:true},take:maxRecords})
   if(ids.length!==own.length)deny()
   const linked=new Map()
-  for(const c of bounded(await db.case.findMany({where:{organizationId,clientId:{in:ids}},select:nestedCase,...cap}))){
+  for(const c of await scan(db.case,{organizationId,clientId:{in:ids}},nestedCase,{left:maxRecords})){
     validateCase(ctx,c)
     linked.set(c.clientId,(linked.get(c.clientId)??0)+1)
   }
@@ -221,8 +242,7 @@ async function leads(db,ctx){
   for(const row of rows){
     const employee=ctx.person(row),status=ctx.statusOf(row.status)
     const converted=Boolean(row.convertedClientId&&row.convertedAt&&row.convertedAt<=ctx.now)
-    const source=['manual','instagram','facebook','quiz','target','website','facebook_lead_ads',
-      'instagram_lead_ads','meta_lead_ads_unknown'].includes(row.source)?row.source:'other'
+    const source=sources.options.includes(row.source)?row.source:'other'
     if((q.source&&q.source!==source)||(q.status&&q.status!==status)||
        (q.converted!=null&&q.converted!==converted)||(field==='convertedAt'&&!converted))continue
     out.push({client:converted?row.convertedClientId:null,record:{domain:'leads',url:base+'leads/'+row.id,
@@ -232,8 +252,11 @@ async function leads(db,ctx){
 }
 async function tasks(db,ctx){
   const {q,scope,organizationId,field,range}=ctx
-  const rows=bounded(await db.task.findMany({where:{organizationId,...scope,...(range&&{[field]:range})},
-    select:{id:true,...assignment,status:true,dueDate:true,[field]:true},...cap}))
+  const filter={organizationId,...scope,...(range&&{[field]:range})}
+  const state=q.status??q.taskState
+  if(state)filter.status=state==='done'?'done':{not:'done'}
+  if(state==='overdue')filter.AND=[{dueDate:{lt:ctx.now}}]
+  const rows=await scan(db.task,filter,{...assignment,status:true,dueDate:true,[field]:true},ctx.budget)
   const out=[]
   for(const row of rows){
     const employee=ctx.person(row),status=ctx.statusOf(row.status)
@@ -290,9 +313,10 @@ export async function query(db,principal,input){
     await check(tx,principal)
     const [{now}]=await tx.$queryRaw`SELECT transaction_timestamp() AS now`
     const range=monthRange(q)
-    const ctx={...await staffContext(tx,principal,q),range,now,field:domains[q.domain].dates[q.date]}
+    const ctx={budget:{left:maxRecords},...await staffContext(tx,principal,q),range,now,field:domains[q.domain].dates[q.date]}
     const rows=await ({cases,leads,tasks})[q.domain](tx,ctx)
-    const records=rows.map(r=>r.record)
+    const records=rows.map(({record})=>({...record,employeeLabel:label(ctx,record.employee),
+      statusLabel:label(ctx,record.status),...(record.service&&{serviceLabel:label(ctx,record.service)})}))
     return resultSchema.parse({filters:q,records,groups:groups(ctx,rows),total:summarize(q.domain,rows),
       asOf:now.toISOString(),currency:'PLN',timezone:'Europe/Warsaw',
       state:!records.length?'no_matching_records':!range&&q.date!=='payment'&&records.every(r=>!r.date)?'date_unavailable':'current',
