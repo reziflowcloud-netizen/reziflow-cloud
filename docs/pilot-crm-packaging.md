@@ -1,4 +1,36 @@
-# Rebuild the TestRezidents baseline
+# TestRezidents main candidate and rollback
+
+[Issue #57 release evidence](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8066808254) supersedes the older baseline below. The CRM branch already descends from main at 672f3cb2301c27ab1a4963cf912dd6378a14a4a0. Keep #98 separate and reachable. Do not reapply #97, #99, #100 or #101.
+
+| Component | Released source | Deployment |
+|---|---|---|
+| CRM #102 with #98 adapter | 698d128d991a9fcf5ccb2891851d8135a39debff | dpl_A219LCZpTX7ck8wxa58KLS5iyHj4 |
+| Authority #98 | 6b5734235d13574a1976427d36d27ea234b83cea | dpl_ETQkKgKYDzjpLxjrdWrDNPXxAefC |
+| MCP #98 | 6b5734235d13574a1976427d36d27ea234b83cea | dpl_G1juK7J3WCTDbuFhMM6DZhTCxAJW |
+
+## Offline build
+
+Use a full clone including #98, Node 24.14.0, Git and tar. Keep automatic publication disabled. A plain Git checkout lacks the generated bridge. The candidate gate compares runtime inputs against the released CRM and accepts only the reviewed conference demo route change. It pins the bridge, middleware and both service bundles independently.
+
+```sh
+export NEXT_TELEMETRY_DISABLED=1
+root="$(mktemp -d)"
+node scripts/pilot/rebuild.mjs "$root/build" --candidate
+node scripts/stage-pilot-crm.mjs released "$root/live" "$root/build/crm"
+node scripts/stage-pilot-crm.mjs stage "$root/main" "$root/build/crm"
+npm --prefix "$root/build/crm" run build -- --webpack
+node scripts/pilot/candidate.mjs "$root/build" isolated
+```
+
+The two clean CRM directories include the verified overlay without copying dependencies, deployment links or local settings. For independent reproduction of the release, use --released instead of --candidate and append --released to the candidate.mjs command. For exact code verification supply the preserved public #98 MCP index.mjs as the second rebuild argument before the flag and use exact instead of isolated. The default uses disposable verification keys. Never publish test bundles.
+
+Compared with the stored release archives, the clean released CRM omits the CLI version log, authority matched, and MCP uses the permanent launcher without the time-limited operator probe. No signatures, deployment environment or operator credentials are copied. Source checks cannot guarantee identical generated build IDs.
+
+## Recovery
+
+For a future CRM-only change, retain the three released versions above with their original settings. To undo the entire #102 and #98 release, use the three matched deployments below. Preserve the existing domains, Dublin placement, private TLS, bindings, consent, keys and scheduler settings. Verify live aliases and rollback availability before any separately authorized operation. Never pair authority and MCP from different releases. Check both clients, demo isolation, bridge management and pool capacity after any switch. No data reversal or payment replay is part of this procedure.
+
+## Previous matched release
 
 The [December 25 operator report](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8063735220) is the evidence for deployment. This candidate only rebuilds code locally. It never uses an operator profile, queries a tenant, refreshes a grant, deploys or migrates.
 
@@ -28,10 +60,3 @@ node scripts/pilot/verify.mjs "$root" isolated
 By default disposable public keys replace only the two compiled verification roots. Never promote this test package. The drift test deliberately corrupts and restores individual files in the marked synthetic fixture. To compare exact shipped JavaScript instead, pass the independently preserved, hash-pinned **public MCP index.mjs** as a second argument to rebuild in a different new directory, skip test.mjs and select exact in verify.mjs. This reads two public keys from code without executing it. No keys are stored in the repository.
 
 The builder reconstructs the adapter with bundled zod and external jose. It canonicalizes the original dependency path in esbuild comments and requires the original SHA-256. It verifies all CRM sources, both Git trees, the single runtime delta from authority to MCP, route selectors, Linux Prisma engines, schemas, manifests, CA and launchers. Next build IDs, generated platform paths, upload archives and signatures are outside byte comparison. The production-only expired release-check wrapper is deliberately omitted. The permanent MCP launcher comes from the same commit's pack-split. Future deployment identities require fresh signatures. Do not copy sealed settings, receipts, environment files, project links or deployment directories to a new build.
-
-## Next release and rollback
-
-1. Keep #96 as a separate service source. Keep #97 intact, skip #94/#95 and keep billing isolated. For main synchronization start from a non-deploying branch at current main. Review the #97 delta once, then apply these packaging changes and stage the verified overlay. Rebuild and compare the five speed paths before layering reviewed fixes. Keep the two helper branches reachable. Do not merge the Draft chain. First disable automatic production publication under separate approval or keep the integration branch unmerged. A plain Git build of main still lacks the adapter.
-2. For a separately reviewed CRM candidate containing these helpers use `node scripts/stage-pilot-crm.mjs stage NEW_DIR VERIFIED_BASELINE/crm`. Install the candidate lockfile, run check-pilot-adapter against NEW_DIR, build and run the stage tool in verify mode. Changed speed paths or authentication files require explicit re-review and pin changes. Check synthetic shared demo login, mobile/desktop filters, PATCH 409, rollback, notifications and anonymous bridge on both clients. Run the #96 testrezidents workflow for any service change, covering aggregate-only reports and guide, scoped detail consent, cross-tenant refusal, refresh and per-client revocation.
-3. Preserve existing CRM domain, Dublin placement, private TLS, JWT, demo binding, bridge, callbacks and scheduler settings. CRM gets no private MCP store. Before a separately authorized rollout compare actual aliases against the report. Do not switch a mismatched pair. Stage without changing aliases, validate actual artifact digests, pins, receipt and health. Watch idle Pooler occupancy during turnover. Do not change limits.
-4. For a CRM regression return to the last compatible CRM artifact with its settings. The pre-consent #97 package lacks per-client management, so keep the current overlay for future CRM rollback. For MCP-only regression the prior signed dpl_HqUZDwmp9T99HPwiJeL9mpMCCxcA uses the same authority but loses incremental ChatGPT consent. A full historical #91 rollback requires the matched MCP dpl_FxLwsJYu1JhYrShG6yPDdsPbZX5B and authority dpl_baJgzw1HSe6uDWvPSj9XF7nFRXxW and restores aggregate-only behavior. Do not reuse detail grants for older scopes. Recheck both handoffs and revocation without changing demo or TLS settings.
