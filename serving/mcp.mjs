@@ -1,7 +1,9 @@
 import {createPrivateKey,createPublicKey} from 'node:crypto'
 import privateDriver from './generated-private/index.js'
+import {strictUrl,hostedTransportRouteHash} from '../src/lib/mcp/hostedProfile.mjs'
+import {approve,deliveryIdentity} from './pilot.mjs'
 import {decisionClient,deny,nonce,trusted} from './protocol.mjs'
-import {privateFacade,lockedProjection} from './ledger.mjs'
+import {protectedTransaction,privateFacade,lockedProjection,validateProjection} from './ledger.mjs'
 import {HostedMcpPrivateStore} from '../src/lib/mcp/hostedProfileAdmission.mjs'
 import {createMcpApp} from '../src/lib/mcp/server.mjs'
 
@@ -22,7 +24,7 @@ function bridge(res,c){
     (async()=>{
       const [uid,view,approve]=location.hash.slice(1).split('.')
       history.replaceState(null,'',location.pathname)
-      if(!/^[-_a-zA-Z0-9]{20,128}$/.test(uid)||![view,approve].every(x=>/^[a-f0-9]{64}$/.test(x)))throw Error()
+      if(!/^[-_a-zA-Z0-9]{20,128}$/.test(uid)||![view,approve].every(x=>/^[-_a-zA-Z0-9]{64,1800}$/.test(x)))throw Error()
       const path='/api/legalhub/consent/'+uid
       const result=await fetch(path,{headers:{'x-pilot-ticket':view},redirect:'error'})
       if(!result.ok)throw Error()
@@ -36,20 +38,31 @@ function bridge(res,c){
   </script>`)
 }
 
-export function start(input){
+export function privateRoute(input){
+  const {attestation}=input
+  const p=attestation.profile.private
+  const session=p.transport?.kind==='supavisor-session'
+  const url=session?strictUrl(input.privateUrl,attestation.privateRole,p.caSha256,false,p.transport):new URL(input.privateUrl)
+  if(session&&(!/^[a-z0-9]{20}$/.test(p.transport.projectRef)||hostedTransportRouteHash(url,p.transport)!==p.routeHash))deny()
+  for(const [k,v] of Object.entries({connection_limit:'1',sslmode:'require',sslaccept:'strict',connect_timeout:'2',pool_timeout:'2',socket_timeout:'5'})){
+    if(url.searchParams.getAll(k).length!==1||url.searchParams.get(k)!==v)deny()
+  }
+  if(url.protocol!=='postgresql:'||!url.password||(!session&&url.username!==attestation.privateRole)||
+    [...url.searchParams.keys()].some(k=>!['connection_limit','sslmode','sslaccept','sslcert','connect_timeout','pool_timeout','socket_timeout'].includes(k)))deny()
+  return url.href
+}
+function driver(input){
+  return new privateDriver.PrismaClient({datasourceUrl:privateRoute(input),log:[]})
+}
+export function start(input,shared){
   if(input?.config?.enabled!==true)return {serve:(_,res)=>{res.writeHead(404);res.end()}}
   if(Object.keys(process.env).some(k=>/DATABASE_URL|DIRECT_URL|CRM|JWT_SECRET|ANALYTICS_QA_URL/.test(k)))deny()
   const {config:c,attestation}=structuredClone(input)
   const {pin,issuer,crmOrigin}=c
-  const base=decisionClient(c,packet=>ask(crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority))
-  const url=new URL(input.privateUrl)
-  for(const [k,v] of Object.entries({connection_limit:'1',sslmode:'require',sslaccept:'strict',connect_timeout:'2',pool_timeout:'2',socket_timeout:'5'})){
-    if(url.searchParams.getAll(k).length!==1||url.searchParams.get(k)!==v)deny()
-  }
-  if(url.protocol!=='postgresql:'||!url.password||url.username!==attestation.privateRole||
-    [...url.searchParams.keys()].some(k=>!['connection_limit','sslmode','sslaccept','sslcert','connect_timeout','pool_timeout','socket_timeout'].includes(k)))deny()
-  const raw=new privateDriver.PrismaClient({datasourceUrl:url.href,log:[]})
-  const store=new HostedMcpPrivateStore(privateFacade(raw,attestation),input.encryption,{requireConsent:true,consentPins:new Map([
+  const ticket=input.policy!==undefined||c.pilot!==undefined||input.proof!==undefined?approve(input):null
+  const base=decisionClient(c,packet=>ask(c.pilot?c.authorityOrigin:crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority),ticket?.witness)
+  const raw=shared??driver(input)
+  const store=new HostedMcpPrivateStore(privateFacade(raw,attestation,ticket),input.encryption,{requireConsent:true,consumeApproval:c.pilot?base.consumeApproval:undefined,consentPins:new Map([
     [pin.organizationId,{consentActorId:pin.id,consentReference:c.consent}]
   ])})
   const pilot=Object.freeze({...base,
@@ -66,16 +79,59 @@ export function start(input){
   const {app}=createMcpApp({enabled:true,issuer,pathPrefix:'/api/legalhub',clients,
     cookieKeys:input.cookies,jwks:input.jwks,store,analytics:pilot,servingAuthority:pilot,ingressGuard:guard})
   function serve(req,res){
+    try{ticket?.assertFresh()}catch{res.writeHead(503);return res.end()}
     if(!guard(req)){res.writeHead(403);return res.end()}
     if(req.url==='/api/legalhub/bridge'&&req.method==='GET')return bridge(res,c)
     return app(req,res)
   }
-  return {serve,raw,store}
+  async function preflight(){
+    if(!ticket)deny()
+    return store.locked(pin.organizationId,async tx=>{
+      if(!await store.enabled(pin.organizationId,tx))deny()
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${pin.organizationId},0))`
+      const rows=await tx.$queryRaw`SELECT payload FROM analytics_private."Release" WHERE organization=${pin.organizationId} AND month='synthetic-projection-v2'`
+      validateProjection(rows,c)
+      return true
+    })
+  }
+  return {serve,raw,store,preflight}
 }
-let current
-export default function handle(req,res){
+// One shared pool per isolate. Fetch one immutable pair before dispatch.
+// Never retry a request or serve a previous pair on a failed read.
+let current,pool,accepted
+async function resolvePilot(input){
+  if(input.proof!==undefined||input.config.enabled!==true||input.policy!=='TestRezidents.private.v1')deny()
+  const {project,deployment}=deliveryIdentity()
+  pool??=driver(input)
+  const [row]=await protectedTransaction(pool,async tx=>{
+    await tx.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
+    return tx.$queryRaw`SELECT packet FROM pilot_control.receipt
+      WHERE project=${project} AND deployment=${deployment}
+      AND EXISTS(SELECT FROM pg_class c WHERE c.oid='pilot_control.receipt'::regclass
+        AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity
+        AND pg_get_userbyid(c.relowner)<>current_user
+        AND NOT has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
+        AND NOT has_table_privilege(current_user,c.oid,'DELETE,TRUNCATE,TRIGGER'))
+      AND current_user=session_user AND current_user=${input.attestation.privateRole}
+      AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND
+        (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))`
+  })
+  if(!row)deny()
+  if(accepted){
+    if(row.packet!==accepted.packet)deny()
+    return accepted.app
+  }
+  const app=start({...input,proof:JSON.parse(row.packet)},pool)
+  await app.preflight()
+  accepted={app,packet:row.packet}
+  return app
+}
+export default async function handle(req,res){
   try{
-    current??=start(process.env.MCP_ENABLED==='true'?JSON.parse(process.env.MCP_SERVING_CONFIG):null)
-    return current.serve(req,res)
-  }catch{res.writeHead(503);res.end()}
+    if(process.env.MCP_ENABLED!=='true'){res.writeHead(404);return res.end()}
+    const input=JSON.parse(process.env.MCP_SERVING_CONFIG)
+    const app=input.config?.pilot!==undefined||input.policy!==undefined
+      ?await resolvePilot(input):(current??=start(input))
+    return await app.serve(req,res)
+  }catch{if(!res.headersSent)res.writeHead(503);res.end()}
 }

@@ -1,0 +1,41 @@
+name: TestRezidents pilot release candidate
+on:
+  pull_request:
+    branches: ['codex/managed-review-8044915754']
+permissions:
+  contents: read
+jobs:
+  direct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      MCP_ENABLED: 'false'
+      REVIEWED_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - name: Build isolated Node handlers
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d /tmp/lh-app-XXXXXX)
+          chmod 755 "$dir"
+          echo "SPLIT_DIR=$dir" >> "$GITHUB_ENV"
+          git archive HEAD | tar -x -C "$dir"
+          cd "$dir"
+          npm ci --ignore-scripts --no-audit --no-fund
+          sed -i '/provider = "prisma-client-js"/a\  binaryTargets = ["native", "rhel-openssl-3.0.x"]' serving/private.prisma prisma/schema.prisma
+          node node_modules/prisma/build/index.js generate
+          node node_modules/prisma/build/index.js generate --schema serving/private.prisma
+          npm ci --prefix serving --ignore-scripts --no-audit --no-fund
+          export CONTROL_ROOT=$(mktemp -d /tmp/lh-control-XXXXXX)
+          echo "CONTROL_ROOT=$CONTROL_ROOT" >> "$GITHUB_ENV"
+          node tests/managed/build.mjs
+      - name: Native OAuth and both tools on one fixed release
+        run: cd "$SPLIT_DIR" && bash tests/managed/direct.sh

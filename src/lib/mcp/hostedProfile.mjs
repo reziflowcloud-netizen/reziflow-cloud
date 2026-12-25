@@ -48,7 +48,7 @@ export function assertHostedInputFence(env){
   for(const key of ['MCP_HOSTED_SESSION_SECRET','MCP_HOSTED_INGRESS_KEY'])if(typeof env[key]!=='string'||env[key].length<48)throw Error('MCP_HOSTED_INPUT_REFUSED')
   if(env.MCP_HOSTED_SESSION_SECRET===env.MCP_HOSTED_INGRESS_KEY||env.MCP_HOSTED_TEST_TRANSPORT_SECRET&&(env.MCP_HOSTED_TEST_TRANSPORT_SECRET===env.MCP_HOSTED_SESSION_SECRET||env.MCP_HOSTED_TEST_TRANSPORT_SECRET===env.MCP_HOSTED_INGRESS_KEY))throw Error('MCP_HOSTED_INPUT_REFUSED')
 }
-function strictUrl(raw,expectedRole,caHash,test,transport){
+export function strictUrl(raw,expectedRole,caHash,test,transport){
   const u=unambiguousDatabaseUrl(raw||'')
   let expectedUsername=expectedRole
   if(transport){

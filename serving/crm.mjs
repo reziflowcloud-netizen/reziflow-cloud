@@ -1,48 +1,28 @@
 import {createPrivateKey,createPublicKey} from 'node:crypto'
 import {verifyToken} from '../src/lib/authToken.ts'
 import {withPilotEligibility} from '../src/lib/mcp/pilotEligibility.ts'
-import {createAnalyticsService} from '../src/lib/analytics/service.ts'
-import {distinctKeys,scopeOf,trusted,request,read,seal,digest,nonce,deny} from './protocol.mjs'
+import {distinctKeys,scopeOf,trusted,sessionRequest,sessionResponse,read,seal,digest,nonce,deny} from './protocol.mjs'
 
 // Mounted on the CRM origin behind its normal login. No password endpoint here.
-export function crmHandler(db,input){
+export function crmHandler(_unused,input){
   if(input?.config?.enabled!==true)return (_,res)=>{res.writeHead(404);res.end()}
   const c=structuredClone(input.config),scope=scopeOf(c)
-  const signing=createPrivateKey(input.signing),peer=createPublicKey(input.peer)
-  distinctKeys(signing,peer)
-  const {catalog}=createAnalyticsService(db,null)
-  const eligible=actor=>withPilotEligibility(actor,c.pin,catalog)
-  const key=(...parts)=>digest([scope,...parts])
-  const approval=client=>key('approval',client)
-  const ticket=(phase,client,uid,value)=>key(phase,client,uid,value)
-  const transaction=fn=>db.$transaction(async tx=>{
-    await tx.$executeRawUnsafe("SET LOCAL lock_timeout='400ms'")
-    await tx.$executeRawUnsafe("SET LOCAL statement_timeout='1000ms'")
-    await tx.$executeRaw`DELETE FROM bridge.state WHERE key IN
-      (SELECT key FROM bridge.state WHERE expires<now() LIMIT 32 FOR UPDATE SKIP LOCKED)`
-    return fn(tx)
-  },{maxWait:500,timeout:1800})
-  async function decide(packet){
-    const q=read(packet,peer,request)
-    if(q.scope!==scope||!c.clients.includes(q.client))deny()
-    const version=await transaction(async tx=>{
-      const n=await tx.$executeRaw`INSERT INTO bridge.state VALUES
-        (${key('seen',q.nonce)},0,now()+interval '15 seconds') ON CONFLICT DO NOTHING`
-      if(n!==1)deny()
-      const rows=q.phase==='grant'
-        ?await tx.$queryRaw`SELECT version FROM bridge.state WHERE key=${approval(q.client)}
-          AND version=${q.version} AND expires>now()`
-        :await tx.$queryRaw`DELETE FROM bridge.state WHERE key=${ticket(q.phase,q.client,q.binding,q.handle)}
-          AND expires>now() RETURNING version`
-      if(rows.length!==1)deny()
-      if(q.phase==='approve')await tx.$executeRaw`INSERT INTO bridge.state VALUES
-        (${approval(q.client)},${rows[0].version},now()+interval '1 hour')
-        ON CONFLICT(key) DO UPDATE SET version=excluded.version,expires=excluded.expires`
-      return rows[0].version
-    })
-    await eligible({...c.pin,sessionVersion:version})
-    if(Math.abs(Date.now()-q.time)>3000)deny()
-    return seal({challenge:digest(q),version,time:Date.now()},signing)
+  if(c.pilot!=='TestRezidents')deny()
+  const signing=createPrivateKey(input.signing),authority=createPublicKey(input.authority)
+  distinctKeys(signing,authority)
+  const audience=c.authorityOrigin+'/session'
+  async function confirm(actor,uid,client,phase){
+    const claim=sessionRequest.parse({scope,nonce:nonce(),time:Date.now(),client,phase,binding:digest(uid),
+      version:actor.sessionVersion,actor:actor.id,organization:actor.organizationId,audience})
+    const response=await fetch(audience,{method:'POST',credentials:'omit',redirect:'error',
+      body:seal(claim,signing),signal:AbortSignal.timeout(2400)})
+    if(!response.ok||!response.body)deny()
+    let packet=''
+    for await(const part of response.body){packet+=Buffer.from(part).toString();if(packet.length>4096)deny()}
+    const result=read(packet,authority,sessionResponse)
+    if(result.challenge!==digest(claim)||result.pair.length!==(phase==='approve'?2:0)||
+      Date.now()-claim.time>3000)deny()
+    return result.pair
   }
   return async(req,res)=>{
     res.setHeader('Cache-Control','no-store')
@@ -52,10 +32,6 @@ export function crmHandler(db,input){
       if(!trusted(req,c.crmOrigin))deny()
       let body=''
       for await(const part of req){body+=part;if(body.length>4096)deny()}
-      if(req.method==='POST'&&req.url==='/decision'){
-        if(req.headers.cookie||req.headers.authorization||req.headers.origin)deny()
-        return res.end(await decide(body))
-      }
       const url=new URL(req.url,c.crmOrigin)
       const uid=url.searchParams.get('uid'),client=url.searchParams.get('client')
       if(url.origin!==c.crmOrigin||url.pathname!=='/bridge'||!uid||!/^[-_a-zA-Z0-9]{20,128}$/.test(uid)||
@@ -64,38 +40,34 @@ export function crmHandler(db,input){
       const token=tokens.length===1&&tokens[0].slice(11)
       const actor=token&&await verifyToken(token)
       if(!actor&&req.method==='GET'){
-        res.writeHead(303,{location:'/login?next='+encodeURIComponent(url.pathname+url.search)});return res.end()
-      }
-      await eligible(actor)
-      const csrf=key('csrf',token,uid,client)
-      if(req.method==='GET'){
+        // The normal login accepts notification redirects only. Preserve the OAuth request in this tab.
         res.setHeader('Content-Type','text/html; charset=utf-8')
-        return res.end('<h1>LegalHub synthetic analytics</h1><p>'+client+' requests read-only access for one hour. No live data.</p><form method="post"><input type="hidden" name="csrf" value="'+csrf+'"><button name="allow" value="yes">Continue</button></form>')
+        return res.end('<h1>LegalHub</h1><a href="/login" target="_blank" rel="noopener noreferrer">Войти в CRM</a><p>После входа вернитесь на эту вкладку.</p><a href="/bridge?uid='+uid+'&amp;client='+client+'">Продолжить подключение</a>')
+      }
+      if(actor?.role!=='admin')deny()
+      const csrf=digest([scope,'csrf',token,uid,client])
+      if(req.method==='GET'){
+        await withPilotEligibility(actor,c.pin,user=>confirm(user,uid,client,'check'))
+        res.setHeader('Content-Type','text/html; charset=utf-8')
+        return res.end('<h1>LegalHub synthetic analytics</h1><p>'+client+' requests read-only access to TestRezidents for up to one year with a 90-day refresh inactivity limit. No live data.</p><form method="post"><input type="hidden" name="csrf" value="'+csrf+'"><button name="allow" value="yes">Continue</button></form>')
       }
       const form=new URLSearchParams(body)
-      if(req.method!=='POST'||req.headers.origin!==c.crmOrigin||form.get('csrf')!==csrf||form.get('allow')!=='yes')deny()
-      const pair=[nonce(),nonce()]
-      await transaction(async tx=>{
-        for(const [i,phase] of ['view','approve'].entries()){
-          const id=ticket(phase,client,digest(uid),pair[i])
-          await tx.$executeRaw`INSERT INTO bridge.state VALUES (${id},${actor.sessionVersion},now()+interval '90 seconds')`
-        }
-      })
+      if(req.method!=='POST'||req.headers.origin!==c.crmOrigin||form.size!==2||
+        form.get('csrf')!==csrf||form.get('allow')!=='yes')deny()
+      const pair=await withPilotEligibility(actor,c.pin,user=>confirm(user,uid,client,'approve'))
       // Fragment never travels in the HTTP request or Referer.
       res.writeHead(303,{location:c.issuer+'/bridge#'+[uid,...pair].join('.')});res.end()
     }catch{res.writeHead(403);res.end()}
   }
 }
 
-import {PrismaClient} from '@prisma/client'
 let handler
 export default function handle(req,res){
   try{
     if(!handler){
-      if(process.env.MCP_AUTHORITY_ENABLED!=='true'){res.writeHead(404);return res.end()}
-      if(!process.env.AUTHORITY_DATABASE_URL||!process.env.JWT_SECRET)deny()
-      handler=crmHandler(new PrismaClient({datasourceUrl:process.env.AUTHORITY_DATABASE_URL,log:[]}),
-        JSON.parse(process.env.AUTHORITY_CONFIG))
+      if(process.env.MCP_BRIDGE_ENABLED!=='true'){res.writeHead(404);return res.end()}
+      if(!process.env.JWT_SECRET)deny()
+      handler=crmHandler(null,JSON.parse(process.env.BRIDGE_CONFIG))
     }
     return handler(req,res)
   }catch{res.writeHead(503);res.end()}

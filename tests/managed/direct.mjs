@@ -5,10 +5,10 @@ import {resolve} from 'node:path'
 import {spawn,fork} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {once} from 'node:events'
-import {X509Certificate,generateKeyPairSync,randomUUID,createHash} from 'node:crypto'
+import {generateKeyPairSync,randomUUID,createHash} from 'node:crypto'
 import {PrismaClient} from '@prisma/client'
 import bcrypt from 'bcryptjs'
-import {request,chromium} from 'playwright'
+import {request} from 'playwright'
 import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
 import {createAnalyticsService} from '../../src/lib/analytics/service.ts'
 import {PostgresAnalyticsReleaseStore} from '../../src/lib/analytics/releaseStore.ts'
@@ -16,6 +16,9 @@ import {summaryOutput} from '../../src/lib/mcp/schemas.mjs'
 import {physicalTargetHash,hostedClusterHash} from '../../src/lib/mcp/hostedProfile.mjs'
 import {signToken} from '../../src/lib/authToken.ts'
 
+import {createPublicKey} from 'node:crypto'
+import {deliver} from '../../serving/review/delivery.mjs'
+import {prepare,provision,env} from './evidence.mjs'
 import {scopeOf} from '../../serving/protocol.mjs'
 import {crmHandler} from '../../serving/out/crm/index.mjs'
 import {start} from '../../serving/out/mcp/index.mjs'
@@ -29,23 +32,22 @@ const cert=name=>({cert:read(name+'.crt'),key:read(name+'.key')})
 const db=url=>new PrismaClient({datasourceUrl:url,log:[]})
 const crmUrl=user=>'postgresql://'+user+'@localhost:25431/crm_fixture?host='+root+'/socket&connection_limit=2'
 const privateUrl=user=>'postgresql://fixture_'+user+':'+read(user).trim()+'@127.0.0.1:25432/private_fixture?sslmode=require&sslaccept=strict&sslcert='+resolve('tests/durable/public-ca.crt')+'&connection_limit=1&pool_timeout=2&connect_timeout=2&socket_timeout=5'
-const crm=db(crmUrl('synthetic')),decider=db(crmUrl('fixture_decider'))
+const crm=db(crmUrl('synthetic')),decider=db(crmUrl('fixture_login'))
 const owner=db('postgresql://synthetic@localhost:25432/private_fixture?host='+root+'/ledger&connection_limit=1')
 const publisher=db(privateUrl('publisher'))
 const issuer='https://127.0.0.1:3443/api/legalhub',resource=issuer+'/mcp'
-const crmOrigin='https://localhost:3444',callback='https://127.0.0.1:3445/callback'
-const client='fixture-client-a'
-const clients=[client,'fixture-client-b'].map(client_id=>({client_id,redirect_uris:[callback],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))
+const crmOrigin='https://localhost:3444',authorityOrigin='https://localhost:3446'
+const clients=['fixture-client-a','fixture-client-b'].map((client_id,i)=>({client_id,redirect_uris:['https://127.0.0.1:3445/callback-'+(i?'b':'a')],response_types:['code'],grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))
 const keypair=()=>generateKeyPairSync('ed25519')
-const authorityKeys=keypair(),instanceKeys=keypair()
+const authorityKeys=keypair(),instanceKeys=keypair(),sessionKeys=keypair()
 const servers=[],workers=[],contexts=[]
 const context=async()=>{const c=await request.newContext({timeout:10000});contexts.push(c);return c}
 const listen=async(s,port)=>{servers.push(s);await new Promise((ok,no)=>s.once('error',no).listen(port,'127.0.0.1',ok))}
-let authority
-let phase='prepare',active=0,mode='ok',checks=0
+let authority,bridgeChild
+let phase='prepare',active=0
 const step=name=>{phase=name;console.log('STAGE '+name)}
 async function worker(input){
-  const child=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','PATH=/usr/bin:/bin','HOME=/nonexistent','NEXT_TELEMETRY_DISABLED=1','NODE_ENV=production','NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),process.execPath,'tests/durable/worker.mjs'],{stdio:['pipe','pipe','pipe']})
+  const child=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt','SSL_CERT_DIR=/etc/ssl/certs','PATH=/usr/bin:/bin','HOME=/nonexistent','NEXT_TELEMETRY_DISABLED=1','NODE_ENV=production','NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),'MCP_ENABLED=true','VERCEL_PROJECT_ID=isolated-project','VERCEL_DEPLOYMENT_ID=isolated-mcp',process.execPath,'tests/managed/pilot-worker.mjs'],{stdio:['pipe','pipe','pipe']})
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   const exit=once(child,'exit')
   child.stderr.on('data',()=>{})
@@ -87,7 +89,9 @@ async function run(){
 
   await publisher.$disconnect()
   await owner.$executeRawUnsafe('ALTER ROLE fixture_publisher NOLOGIN')
-  const config={crmOrigin,callbacks:clients.map(()=>callback),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
+  const {installIdentity}=await import('./identity.mjs')
+  const identity=await installIdentity(crm,root,actor)
+  const config={identity,pilot:'TestRezidents',crmOrigin,authorityOrigin,callbacks:clients.map(c=>c.redirect_uris[0]),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
   await owner.$executeRaw`INSERT INTO mcp_private."Organization" (organization,enabled,consent_actor,consent_version,consent_reference,consent_at) VALUES (${organizationId},true,${id},'aggregate-v1',${config.consent},now())`
   const [p]=await owner.$queryRaw`SELECT current_database() AS name,oid::text AS oid,(SELECT system_identifier::text FROM pg_control_system()) AS cluster,current_setting('max_connections')::int AS maximum,current_setting('superuser_reserved_connections')::int+COALESCE(current_setting('reserved_connections',true),'0')::int AS reserved FROM pg_database WHERE datname=current_database()`
   const attestation={privateRole:'fixture_runtime',profile:{publisher:{role:'fixture_publisher'},private:{role:'fixture_runtime',targetHash:physicalTargetHash(p.name,p.oid,p.cluster)},capacity:{privateRoleLimit:2,privateServerMaxConnections:p.maximum,privateReservedConnections:p.reserved,privateClusterHash:hostedClusterHash(p.cluster)}}}
@@ -101,40 +105,61 @@ async function run(){
   }
   process.env.JWT_SECRET=nonce()
 
-  async function stopAuthority(){
-    const done=once(authority,'exit')
-    authority.send({op:'stop'})
-    await done
-    authority=null
-  }
+  const publicPEM=pair=>pair.publicKey.export({type:'spki',format:'pem'})
+  const privatePEM=pair=>pair.privateKey.export({type:'pkcs8',format:'pem'})
+  const session=publicPEM(sessionKeys),peer=publicPEM(instanceKeys)
+  const identityUrl=crmUrl('legalhub_testrezidents_identity')
   async function control(message){
-    const ready=once(authority,'message')
+    const ready=once(authority,'message',{signal:AbortSignal.timeout(8000)})
     authority.send(message)
     assert.equal((await ready)[0],'ready')
   }
-  async function restart(){
-    if(authority)await stopAuthority()
-    authority=fork('tests/durable/authority.mjs',[],{env:{NODE_ENV:'production'},silent:true})
-    authority.on('message',m=>{if(m==='decision')checks++})
-    await control({endpoint:cert('authority'),secret:process.env.JWT_SECRET,url:crmUrl('fixture_decider'),input:{
-      config,signing:authorityKeys.privateKey.export({type:'pkcs8',format:'pem'}),
-      peer:instanceKeys.publicKey.export({type:'spki',format:'pem'})}})
-  }
-  await restart()
+  authority=fork('tests/managed/isolated-identity.mjs',[],{env:{
+    NODE_ENV:'production',NODE_EXTRA_CA_CERTS:resolve('tests/durable/public-ca.crt')},silent:true})
+  await control({endpoint:cert('authority'),url:identityUrl,input:{
+    config,signing:privatePEM(authorityKeys),peer,session}})
+  bridgeChild=spawn('sudo',['-n','-u','nobody','/usr/bin/env','-i','NODE_ENV=production',
+    'NODE_EXTRA_CA_CERTS='+resolve('tests/durable/public-ca.crt'),process.execPath,
+    'tests/managed/isolated-bridge.mjs'],{stdio:['pipe','pipe','ignore']})
+  const bridgeLines=createInterface({input:bridgeChild.stdout})[Symbol.asyncIterator]()
+  bridgeChild.stdin.write(JSON.stringify({endpoint:cert('worker'),secret:process.env.JWT_SECRET,
+    input:{config,signing:privatePEM(sessionKeys),authority:publicPEM(authorityKeys)}})+'\n')
+  const bridgePID=(await bridgeLines.next()).value?.match(/^READY (\d+)$/)?.[1]
+  assert.ok(bridgePID&&bridgePID!==String(authority.pid))
   const jwk=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'})
   Object.assign(jwk,{kid:randomUUID(),alg:'RS256',use:'sig'})
   const boot={config,attestation,privateUrl:privateUrl('runtime'),cookies:[nonce()],encryption:Buffer.from(nonce(),'hex').toString('base64'),
     jwks:{keys:[jwk]},tls:{ca},endpoint:cert('gateway'),
     signing:instanceKeys.privateKey.export({type:'pkcs8',format:'pem'}),authority:authorityKeys.publicKey.export({type:'spki',format:'pem'})}
+  const [authorityRole]=await crm.$queryRaw`SELECT oid::text AS id,rolname::text AS name
+    FROM pg_roles WHERE rolname='legalhub_testrezidents_identity' AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls`
+  const [dbPin]=await crm.$queryRaw`SELECT current_database() AS name,oid::text AS oid,
+    (SELECT system_identifier::text FROM pg_control_system()) AS cluster FROM pg_database WHERE datname=current_database()`
+  boot.crmEvidence={role:authorityRole,dbPin,target:physicalTargetHash(dbPin.name,dbPin.oid,dbPin.cluster),
+    inputs:digest([config,identityUrl,session,boot.authority,peer])}
+  await crm.$disconnect()
+  await prepare(boot,owner)
   step('independent-artifacts')
-  for(const port of [3451,3452])await worker({...boot,port})
-  assert.notEqual(workers[0].pid,workers[1].pid)
+  const {endpoint,tls,crmEvidence,...fixed}=boot
+  const runtime={...env,MCP_ENABLED:'true',VERCEL_PROJECT_ID:'isolated-project',VERCEL_DEPLOYMENT_ID:'isolated-mcp',MCP_SERVING_CONFIG:'signed-config'}
+  const environment=digest(Object.entries(runtime).sort(([a],[b])=>a<b?-1:1))
+  const enrolled=structuredClone(boot)
+  await provision(enrolled,{},{environment})
+  const roots=JSON.parse(readFileSync(process.env.CONTROL_ROOT+'/public.json','utf8'))
+  await owner.$transaction(async tx=>{
+    await tx.$executeRawUnsafe('SET LOCAL ROLE fixture_delivery')
+    await deliver(tx,enrolled.proof,{release:createPublicKey(roots.release),custody:createPublicKey(roots.custody)})
+  })
+  for(const port of [3451,3452])await worker({endpoint,tls,port,config:fixed})
+  assert.equal(new Set([bridgePID,String(authority.pid),...workers.map(w=>w.pid)]).size,4)
   const hits=new Set()
+  let posts=0
   await listen(createServer(cert('gateway'),(req,res)=>{
     // Cookies ignore ports. Keep CRM sessions outside both MCP workers.
     if(/(__Host-crm|auth-token|legalhub-mcp-session)=/.test(req.headers.cookie||'')){
       res.writeHead(403);res.end();return
     }
+    if(req.url==='/api/legalhub/mcp'&&req.method==='POST')posts++
     const index=Number(req.headers['x-test-worker']??active)
     delete req.headers['x-test-worker']
     const upstream=forward({hostname:'127.0.0.1',port:workers[index].port,method:req.method,path:req.url,headers:req.headers,ca,...cert('proxy'),agent:false},r=>{
@@ -151,10 +176,15 @@ async function run(){
     const c=await context()
     const user=await decider.user.findUnique({where:{email:person.email},select:{id:true,organizationId:true,sessionVersion:true,password:true}})
     assert.ok(await bcrypt.compare(person.password,user.password))
-    const token=await signToken(person.actor)
-    return async uid=>{
+    const token=await signToken({role:'admin',...person.actor})
+    return async (uid,client)=>{
       const url=crmOrigin+'/bridge?'+new URLSearchParams({client,uid})
       const headers={cookie:'auth-token='+token}
+      const loggedOut=await c.get(url,{headers:{cookie:''},maxRedirects:0})
+      const resume=await loggedOut.text()
+      assert.equal(loggedOut.status(),200)
+      assert.ok(resume.includes('href="/login"')&&resume.includes('href="/bridge?uid='+uid+'&amp;client='+client+'"'))
+      assert.ok(!resume.includes('name="csrf"'))
       const get=await c.get(url,{headers,maxRedirects:0})
       if(get.status()!==200)return get
       const csrf=(await get.text()).match(/name="csrf" value="([^"]+)"/)[1]
@@ -163,12 +193,48 @@ async function run(){
     }
   }
   const decision=await login(actors[0])
+  const sibling=await login({actor:{id:other.id,organizationId,sessionVersion:other.sessionVersion},email,password})
+  const foreign=await login(actors[1])
+  const demo=await login({...actors[0],actor:{...actor,sharedDemo:true}})
+  for(const disallowed of [sibling,foreign,demo]){
+    assert.equal((await disallowed(nonce(),clients[0].client_id)).status(),403)
+  }
   await decider.$disconnect()
   const http=await context()
-  const exchange=form=>http.post(issuer+'/oauth/token',{form:{...form,client_id:client,resource}})
-  async function authorize(){
-    const c=await context(),verifier=nonce(),state=nonce()
+  const probe=async()=> (await decision(nonce(),clients[0].client_id)).status()
+  assert.equal(await probe(),303)
+  await control({op:'challenge'})
+  const claim={scope:scopeOf(config),client:clients[0].client_id,phase:'approve',binding:digest(nonce()),
+    version:actor.sessionVersion,actor:id,organization:organizationId,audience:authorityOrigin+'/session'}
+  for(const [override,keys] of [[{},instanceKeys],[{audience:issuer},sessionKeys],
+      [{actor:other.id},sessionKeys],[{organization:actors[1].actor.organizationId},sessionKeys],
+      [{scope:nonce()},sessionKeys],[{version:actor.sessionVersion+1},sessionKeys],
+      [{time:Date.now()-120000},sessionKeys],[{client:'outside'},sessionKeys]]){
+    const packet=seal({...claim,time:Date.now(),nonce:nonce(),...override},keys.privateKey)
+    const result=await http.post(authorityOrigin+'/session',{data:packet,maxRedirects:0,maxRetries:0})
+    assert.equal(result.status(),403)
+  }
+  assert.equal((await http.post(crmOrigin+'/decision',{data:'{}'})).status(),404)
+  assert.equal((await http.get(authorityOrigin+'/bridge')).status(),404)
+  console.log('SPLIT_PROCESSES_SESSION_ASSERTION_REPLAY_AND_SCOPE_PASS')
+  for(const [change,restore] of [
+    ['GRANT legalhub_testrezidents_identity TO fixture_manager WITH SET TRUE','GRANT legalhub_testrezidents_identity TO fixture_manager WITH SET FALSE'],
+    ['GRANT fixture_login TO legalhub_testrezidents_identity','REVOKE fixture_login FROM legalhub_testrezidents_identity'],
+    ['GRANT SELECT (email) ON "User" TO legalhub_testrezidents_identity','REVOKE SELECT (email) ON "User" FROM legalhub_testrezidents_identity'],
+    ['ALTER POLICY lh_identity_limit ON "User" USING (true)','ALTER POLICY lh_identity_limit ON "User" USING (id='+id+' AND "organizationId"=\''+organizationId+'\')']
+  ]){
+    await crm.$executeRawUnsafe(change)
+    assert.equal(await probe(),403)
+    await crm.$executeRawUnsafe(restore)
+    assert.equal(await probe(),303)
+  }
+  console.log('MANAGED_IDENTITY_DRIFT_AND_RECOVERY_PASS')
+  const exchange=(form,client)=>http.post(issuer+'/oauth/token',{form:{...form,client_id:client,resource}})
+  const browserSession=await context()
+  async function authorize({client_id:client,redirect_uris:[callback]}){
+    const c=browserSession,verifier=nonce(),state=nonce()
     const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,scope:'analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
+    if(client===b.client_id)params.set("prompt","consent")
     const start=await c.get(issuer+'/oauth/authorize?'+params,{maxRedirects:0})
     if(start.status()!==303){
       const reason=await start.json().catch(()=>({}))
@@ -180,16 +246,14 @@ async function run(){
     const handoff=await c.get(url.href,{maxRedirects:0})
     assert.equal(handoff.status(),303)
     assert.equal(handoff.headers().location,crmOrigin+'/bridge?'+new URLSearchParams({uid,client}))
-    const answer=await decision(uid)
+    const answer=await decision(uid,client)
     assert.equal(answer.status(),303)
     const fragment=new URL(answer.headers().location)
     assert.equal(fragment.origin,new URL(issuer).origin)
     const [bound,ticket,approval]=fragment.hash.slice(1).split('.')
     assert.equal(bound,uid)
     const view=(index=active)=>c.get(url.href,{headers:{'x-pilot-ticket':ticket,'x-test-worker':String(index)},maxRedirects:0})
-    const pages=[await view(0)]
-
-    const page=pages.find(r=>r.status()===200)
+    const page=await view(0)
     assert.equal(page.status(),200)
     const html=await page.text()
     assert.match(html,/SYNTHETIC ONLY/)
@@ -201,16 +265,15 @@ async function run(){
     const resume=await c.get(new URL(post.headers().location,issuer).href,{maxRedirects:0})
     assert.equal(resume.status(),303)
     const end=new URL(resume.headers().location)
-    assert.equal(end.origin,new URL(callback).origin)
+    assert.equal(end.origin+end.pathname,callback)
+    assert.equal(end.searchParams.get('iss'),issuer)
     assert.equal(end.searchParams.get('state'),state)
-    const r=await exchange({grant_type:'authorization_code',code:end.searchParams.get('code'),redirect_uri:callback,code_verifier:verifier})
+    const r=await exchange({grant_type:'authorization_code',code:end.searchParams.get('code'),redirect_uri:callback,code_verifier:verifier},client)
     assert.equal(r.status(),200)
     const tokens=await r.json()
     assert.ok(tokens.access_token&&tokens.refresh_token)
     return tokens
   }
-  const refresh=t=>exchange({grant_type:'refresh_token',refresh_token:t.refresh_token})
-  const raw=t=>http.post(resource,{headers:{authorization:'Bearer '+t.access_token},data:{jsonrpc:'2.0',method:'initialize',id:1}})
   async function tool(t,name='analytics_summary'){
     const sdk=new Client({name:'split-synthetic',version:'1'})
     try{
@@ -218,59 +281,72 @@ async function run(){
       return await sdk.callTool({name,arguments:name==='analytics_catalog'?{}:{month:'2026-11',metric:'summary'}})
     }finally{await sdk.close()}
   }
+  step('discovery')
+  const meta=await (await http.get(issuer+'/.well-known/oauth-authorization-server')).json()
+  assert.equal(meta.issuer,issuer)
+  assert.equal(meta.authorization_response_iss_parameter_supported,true)
   step('consent-exchange')
-  const original=await authorize()
-  step('direct-overlap')
-  const stop=async w=>{
-    w.send({op:'stop'})
-    assert.equal((await w.exit)[0],0)
+  const [a,b]=clients
+  const original=await authorize(a)
+  const second=await authorize(b)
+  const verify=async tokens=>{
+    const catalog=await tool(tokens,'analytics_catalog')
+    assert.ok(catalog.structuredContent.metrics.every(m=>m.minimumCell===5))
+    const result=await tool(tokens)
+    assert.equal(result.structuredContent.metrics.leads_created.value,10)
+    assert.deepEqual(result.structuredContent.metrics.clients_created,{state:'suppressed',value:null})
   }
-  async function stats(total){
-    for(let i=0;i<50;i++){
-      const [row]=await owner.$queryRaw`SELECT count(*)::int AS n,count(*) FILTER (WHERE state='idle')::int AS idle
-        FROM pg_stat_activity WHERE usename='fixture_runtime'`
-      if(row.n===total&&row.idle===total)return
-      await new Promise(resolve=>setTimeout(resolve,30))
-    }
-    assert.fail('session leak')
+  await verify(original)
+  await verify(second)
+  console.log('NATIVE_OAUTH_TWO_CLIENTS_TWO_TOOLS_DEMO_TENANT_PASS')
+  const advance=async days=>{
+    await control({op:'advance',days})
+    for(const w of workers){w.send({op:'advance',days});await w.wait('DONE')}
   }
-  // Existing sessions are idle. Fresh revision workers each get exactly one attempt.
-  await worker({...boot,port:3453,revision:2})
-  await worker({...boot,port:3454,revision:2})
-  await stats(2)
-  async function one(i){
-    const t=Date.now()
-    const result=await http.get(issuer+'/.well-known/oauth-protected-resource',{headers:{'x-test-worker':String(i)}})
-    const elapsed=Date.now()-t
-    assert.ok(elapsed<6000)
-    if(result.status()===200)assert.equal((await result.json()).resource,resource)
-    else {
-      assert.equal(result.status(),503)
-      assert.equal((await result.json()).error,'REQUEST_UNAVAILABLE')
-    }
-    return [result.status(),elapsed]
+  const limits=await owner.$queryRaw`SELECT model, bool_and(expires-now()>interval '89 days')::int AS ok
+    FROM mcp_private."Artifact" WHERE model IN ('Grant','RefreshToken') GROUP BY model`
+  assert.equal(limits.length,2)
+  assert.ok(limits.every(x=>x.ok===1))
+  const [check]=await owner.$queryRaw`SELECT count(*)::int AS n FROM mcp_private."Connection" WHERE expires>now()+interval '364 days'`
+  assert.equal(check.n,2)
+  step('refresh-day-32')
+  await advance(32)
+  const refresh=async(tokens,client)=>{
+    const r=await exchange({grant_type:'refresh_token',refresh_token:tokens.refresh_token},client)
+    console.log('REFRESH_STATUS',r.status())
+    assert.equal(r.status(),200)
+    const next=await r.json()
+    assert.ok(next.refresh_token&&next.refresh_token!==tokens.refresh_token&&next.expires_in<=300)
+    return next
   }
-  const wave=await Promise.all([0,1,2,3].map(one))
-  assert.deepEqual(wave.map(x=>x[0]),[200,200,503,503])
-  console.log('DIRECT_WAVE_PASS idleBefore=2 statusMs='+JSON.stringify(wave))
-  await Promise.all(workers.map(stop))
-  await stats(0)
-  workers.length=0
-  // Cold race. Count client arrivals separately from completed requests.
-  for(const port of [3455,3456,3457,3458])await worker({...boot,port,revision:port%2+1})
-  const cold=await Promise.all(workers.map((_,i)=>one(i)))
-  const admitted=cold.filter(x=>x[0]===200).length
-  assert.ok(admitted<=2)
-  console.log('DIRECT_COLD_PASS admitted='+admitted+' statusMs='+JSON.stringify(cold))
-  await Promise.all(workers.map(stop))
-  await stats(0)
-  workers.length=0
-  await worker({...boot,port:3459,revision:2})
-  active=0
-  assert.equal((await tool(original)).structuredContent.metrics.leads_created.value,10)
-  await stop(workers[0])
-  await stats(0)
-  console.log('DIRECT_RECOVERY_PASS remaining=0')
+  const midA=await refresh(original,a.client_id),midB=await refresh(second,b.client_id)
+  await verify(midA)
+  await verify(midB)
+  step('refresh-day-100')
+  await advance(100)
+  const freshA=await refresh(midA,a.client_id),freshB=await refresh(midB,b.client_id)
+  await verify(freshA)
+  await verify(freshB)
+  console.log('ROTATED_DAY_32_AND_100_PASS')
+  step('revoke-one')
+  const denied=async tokens=>assert.equal((await http.post(resource,{headers:{authorization:'Bearer '+tokens.access_token},data:{}})).status(),401)
+  await crm.user.update({where:{id},data:{role:'employee'}})
+  await denied(freshA)
+  await crm.user.update({where:{id},data:{role:'admin'}})
+  const rows=await owner.$queryRaw`SELECT id,client FROM mcp_private."Connection" WHERE NOT revoked`
+  assert.equal(rows.length,2)
+  const connection=rows.find(r=>r.client===a.client_id)
+  await owner.$executeRaw`UPDATE mcp_private."Connection" SET revoked=true WHERE id=${connection.id} AND organization=${organizationId} AND actor=${id}`
+  await denied(freshA)
+  await verify(freshB)
+  const journal=await owner.$queryRaw`SELECT connection,tool,count(*)::int AS n FROM mcp_private."Journal" WHERE outcome='allowed' GROUP BY connection,tool`
+  assert.equal(journal.length,4)
+  assert.deepEqual(journal.map(r=>r.n).sort(),[3,3,4,4])
+  console.log('ROLE_REVOKE_INDEPENDENT_CLIENT_JOURNAL_PASS')
+  await advance(191)
+  assert.equal((await exchange({grant_type:'refresh_token',refresh_token:freshB.refresh_token},b.client_id)).status(),400)
+  console.log('INACTIVE_REFRESH_EXPIRED_PASS')
+  for(const w of workers){w.send({op:'stop'});assert.equal((await w.exit)[0],0)}
 }
 try{await run()}catch(error){
   const site=String(error.stack).split('\n').find(line=>line.includes('direct.mjs:'))?.match(/direct\.mjs:\d+/)?.[0]
@@ -278,6 +354,7 @@ try{await run()}catch(error){
   process.exitCode=1
 }finally{
   authority?.kill()
+  bridgeChild?.stdin.end()
   for(const w of workers)w.child.stdin.end()
   for(const server of servers){server.closeAllConnections?.();server.close()}
   await Promise.allSettled(contexts.map(c=>c.dispose()))

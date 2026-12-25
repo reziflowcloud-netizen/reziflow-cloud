@@ -5,9 +5,9 @@ import { errors as oauthErrors } from 'oidc-provider'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
 export class McpPrivateStore {
-  /** @param {any} db @param {string} key @param {{requireConsent?:boolean,consentPins?:Map<string,{consentActorId:number,consentReference:string}>}} [options] */
-  constructor(db,key,{requireConsent=false,consentPins=undefined}={}){
-    this.db=db;this.key=Buffer.from(key,'base64');this.requireConsent=requireConsent;this.consentPins=consentPins
+  /** @param {any} db @param {string} key @param {{requireConsent?:boolean,consumeApproval?:Function,consentPins?:Map<string,{consentActorId:number,consentReference:string}>}} [options] */
+  constructor(db,key,{requireConsent=false,consumeApproval=undefined,consentPins=undefined}={}){
+    this.consumeApproval=consumeApproval;this.db=db;this.key=Buffer.from(key,'base64');this.requireConsent=requireConsent;this.consentPins=consentPins
     if(this.key.length!==32)throw new Error('MCP_PRIVATE_KEY must be 32 random bytes, base64 encoded')
   }
   seal(value,context){if(!context)throw Error('ARTIFACT_CONTEXT_REQUIRED');const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',this.key,iv);cipher.setAAD(Buffer.from(context));const body=Buffer.concat([cipher.update(JSON.stringify(value),'utf8'),cipher.final()]);return 'v2.'+Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64')}
@@ -18,7 +18,7 @@ export class McpPrivateStore {
       constructor(model){this.model=model}
       async upsert(id,payload,expiresIn){
         if(Buffer.byteLength(JSON.stringify(payload))>16384)throw new AnalyticsError(400,'REQUEST_LIMIT')
-        const key=hash(id),value=store.seal(payload,this.model+':'+key),expires=new Date(Date.now()+Math.min(expiresIn||3600,604800)*1000)
+        const key=hash(id),value=store.seal(payload,this.model+':'+key),expires=new Date(Date.now()+Math.min(expiresIn||3600,this.model==='Grant'?365*86400:this.model==='RefreshToken'?90*86400:604800)*1000)
         await store.db.$executeRaw`INSERT INTO mcp_private."Artifact" (model,key,value,expires,grant_key,uid,user_code) VALUES (${this.model},${key},${value},${expires},${payload.grantId?hash(payload.grantId):null},${payload.uid?hash(payload.uid):null},${payload.userCode?hash(payload.userCode):null}) ON CONFLICT (model,key) DO UPDATE SET value=excluded.value,expires=excluded.expires,grant_key=excluded.grant_key,uid=excluded.uid,user_code=excluded.user_code`
       }
       async lookup(column,value){
@@ -57,6 +57,7 @@ export class McpPrivateStore {
   })}
   async connect(principal,client){return this.locked(principal.organizationId,async tx=>{
     if(!await this.enabled(principal.organizationId,tx))throw new AnalyticsError(403,'INTEGRATION_DISABLED')
+    if(this.consumeApproval)await this.consumeApproval(tx,principal,client)
     const [active]=await tx.$queryRaw`SELECT count(*)::int AS n FROM mcp_private."Connection" WHERE organization=${principal.organizationId} AND actor=${principal.id} AND revoked=false AND expires>statement_timestamp()`
     if(active.n>=20)throw new AnalyticsError(429,'CONNECTION_LIMIT')
     const id=randomUUID()

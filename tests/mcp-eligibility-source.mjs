@@ -58,6 +58,16 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/lib/mcp/hostedProfileAttestation.ts']='db7520645464aac3f255415b3c43845c3b1b38d5'
   // 8044915754: review-only entry, normal callers still require zero memberships.
   expected['src/lib/mcp/hostedProfileAttestation.ts']='9bd31b8f79279f8d3b88c6ad8d53168619bf4fd7'
+  // 8045541344: opt-in policy only with independently verified evidence.
+  expected['src/lib/mcp/hostedProfileAttestation.ts']='483034dbbff161cdc150ca750dde8a8667865713'
+  assert.equal(expected['src/lib/mcp/privateStore.mjs'],'361fca7704f8a9e5ec671de99091d2b84db39c70')
+  expected['src/lib/mcp/privateStore.mjs']='b75eadf732a145da004687e0b86493b52c6d4fa6'
+  assert.equal(expected['src/lib/mcp/hostedProfile.mjs'],'6ef3f458d06a72cd599636b20ebc0445bd4d2f0f')
+  expected['src/lib/mcp/hostedProfile.mjs']='12f8c368d85ed6a2f50af810eff2d2d04e753129'
+  assert.equal(expected['src/lib/mcpConsentReturn.ts'],'da5dc1a77f962c34a9720aa7c24b0a9868fca722')
+  expected['src/lib/mcpConsentReturn.ts']='1ac5b82d10a89792b341cb90435d2943050c9f0c'
+  expected[core]='493007d44966912539efcaab5567eb49a5ce568b'
+  expected['src/lib/mcp/privateStore.mjs']='2c958aaabd3b80701fda6652ac3b6c37a8376547'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

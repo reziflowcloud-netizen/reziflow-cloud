@@ -1,5 +1,26 @@
 # LegalHub CRM Handoff
 
+## Issue57 /8046727109 - TestRezidents native OAuth, OFF
+
+See serving/review/release.md. One approval per deployment, no periodic signers
+or CRM installer. Native CRM session, private one-use approval, both tools.
+Release requires owner authorization and independently verified role isolation.
+No live access, activation, real provider trial or new storage delivery.
+
+## Issue57 /8046251311 - paired receipt rotation #91, OFF
+
+See serving/review/rotation.md, routes.md and native.md. Separate packages
+and clocked receipt delivery exercised in isolated CI. External signers and
+live custody evidence unavailable. Native CRM authority is a prototype pending
+owner decision. Keep #88 OFF. No live operations or storage delivery.
+
+## Issue57 /8045541344 - TestRezidents candidate #91, OFF
+
+See serving/README.md for installation gates and rollback. Synthetic CI only.
+Two cooperating private transactions across revisions, no physical cap guarantee.
+Private-only residual management risk accepted conditionally. CRM installer still
+requires independent provisioning. No deployment, live authorization or DB changes.
+
 ## Issue57 /8044915754 - isolated managed review #90, OFF
 
 See serving/review/README.md. No live trust anchor, role changes or deployment.

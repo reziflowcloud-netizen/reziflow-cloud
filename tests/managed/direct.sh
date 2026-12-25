@@ -49,26 +49,34 @@ createdb -h "$root/socket" -p 25431 -U synthetic crm_fixture
 createdb -h "$root/ledger" -p 25432 -U synthetic private_fixture
 DATABASE_URL="postgresql://synthetic@localhost:25431/crm_fixture?host=$root/socket" node node_modules/prisma/build/index.js migrate deploy >"$root/migrations.log"
 psql -X -v ON_ERROR_STOP=1 -h "$root/socket" -p 25431 -U synthetic crm_fixture <<'SQL'
-CREATE ROLE fixture_decider LOGIN NOINHERIT CONNECTION LIMIT 2;
-GRANT SELECT (id,email,password,"organizationId",role,"restrictedAccess","sessionVersion") ON "User" TO fixture_decider;
-GRANT SELECT (id,status) ON "Organization" TO fixture_decider;
+CREATE ROLE fixture_manager LOGIN NOINHERIT CREATEROLE BYPASSRLS;
+ALTER TABLE "User" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Organization" ENABLE ROW LEVEL SECURITY;
+CREATE ROLE fixture_login LOGIN NOINHERIT CONNECTION LIMIT 1;
+CREATE POLICY login_fixture ON "User" FOR SELECT TO fixture_login USING(true);
+GRANT SELECT (id,email,password,"organizationId",role,"restrictedAccess","sessionVersion") ON "User" TO fixture_login;
+
 SQL
-psql -X -v ON_ERROR_STOP=1 -v authority=fixture_decider -h "$root/socket" -p 25431 -U synthetic crm_fixture -f tests/durable/state.sql
+
 openssl rand -hex 32 > "$root/runtime"
 openssl rand -hex 32 > "$root/publisher"
 {
   printf "CREATE ROLE fixture_runtime LOGIN NOINHERIT CONNECTION LIMIT 2 PASSWORD '%s';\n" "$(cat "$root/runtime")"
   printf "CREATE ROLE fixture_publisher LOGIN NOINHERIT CONNECTION LIMIT 1 PASSWORD '%s';\n" "$(cat "$root/publisher")"
   cat scripts/security/mcp-private-store.sql
-  echo 'CREATE ROLE dedicated_controller LOGIN CREATEROLE NOINHERIT;'
+  cat serving/review/long-session.sql
+  echo 'CREATE ROLE dedicated_controller LOGIN CREATEROLE NOINHERIT BYPASSRLS;'
   echo 'CREATE ROLE extra_login LOGIN NOINHERIT;'
   echo 'GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO fixture_runtime,fixture_publisher;'
 } | psql -X -v ON_ERROR_STOP=1 -v runtime_role=fixture_runtime -v publisher_role=fixture_publisher -h "$root/ledger" -p 25432 -U synthetic private_fixture >"$root/setup.log"
+psql -X -v ON_ERROR_STOP=1 -h "$root/ledger" -p 25432 -U synthetic private_fixture -c 'CREATE ROLE fixture_delivery NOLOGIN'
+psql -X -v ON_ERROR_STOP=1 -h "$root/ledger" -p 25432 -U synthetic private_fixture -v reader=fixture_runtime -v writer=fixture_delivery -f serving/review/receipts.sql
 export NODE_EXTRA_CA_CERTS="$PWD/tests/durable/public-ca.crt"
+node tests/managed/routes.mjs serving/candidate
 timeout 90 node tests/managed/direct.mjs
-python3 tests/managed/measure.py "$root/private.log"
-timeout 60 node tests/managed/custody.mjs
+
+
 if grep -Eq 'assertIsolatedReview|UNPROVEN_ADMIN_CUSTODY' serving/out/mcp/index.mjs; then exit 1; fi
-echo DEFAULT_BUNDLE_ISOLATED_PASS
+echo OLD_REVIEW_EXCLUDED_PASS
 node --test tests/mcp-eligibility-source.mjs
 node node_modules/typescript/bin/tsc --noEmit

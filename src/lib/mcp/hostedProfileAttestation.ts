@@ -39,6 +39,14 @@ export async function assertServingBackend(db:Db,config:HostedConfig){
      config.privateRole===config.profile.publisher.role)refused()
   await checkSession(db,'private',config)
 }
+// A verified in-memory ticket is minted only by the independent pilot verifier.
+export async function assertTestRezidentsBackend(db:Db,config:HostedConfig,ticket:unknown){
+  const {assertPilotGraph}=await import('../../../serving/pilot.mjs')
+  await db.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
+  await assertPilotGraph(db,ticket,config)
+  await checkSession(db,'private',config,1)
+  await assertPilotGraph(db,ticket,config)
+}
 // Not selected by configuration or by either serving handler. Review harness only.
 export async function assertIsolatedReview(db:Db,config:HostedConfig,anchor:unknown,attestation:unknown){
   if(process.env.VERCEL||process.env.GITHUB_ACTIONS!=='true'||config.profile.capacity.privateRoleLimit!==2)refused()
@@ -77,6 +85,7 @@ async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig,expect
       FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%'
       AND c.relkind IN('r','p','v','m','f') AND a.attnum>0 AND NOT a.attisdropped
+      AND NOT (n.nspname='extensions' AND c.relkind='v' AND c.relname IN ('pg_stat_statements','pg_stat_statements_info') AND NOT has_schema_privilege(current_user,n.oid,'USAGE'))
       AND (has_column_privilege(current_user,c.oid,a.attnum,'SELECT') OR has_column_privilege(current_user,c.oid,a.attnum,'INSERT') OR has_column_privilege(current_user,c.oid,a.attnum,'UPDATE')) LIMIT 5001`
     if(columns.length>5000)refused()
     for(const c of columns){
@@ -84,7 +93,9 @@ async function checkSession(db:Db,kind:HostedRoleKind,config:HostedConfig,expect
         const allowed=kind==='auth'?authColumns:readerColumns
         if(c.schema!=='public'||!allowed[c.table as keyof typeof allowed]?.includes(c.column as never)||c.insert||c.update||!c.select)refused()
       }else{
-        const allowed=privateRights[c.schema+'.'+c.table]
+        if(expectedEdges===1&&c.schema==='pilot_control'&&c.table==='receipt'&&
+             ['project','deployment','packet'].includes(c.column)&&c.select&&!c.insert&&!c.update)continue
+          const allowed=privateRights[c.schema+'.'+c.table]
         if(!allowed||c.select&&!allowed.select)refused()
         for(const permission of ['insert','update'] as const){const permitted=allowed[permission];if(c[permission]&&!(permitted===true||Array.isArray(permitted)&&permitted.includes(c.column)))refused()}
       }

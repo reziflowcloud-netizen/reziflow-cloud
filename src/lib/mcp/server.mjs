@@ -70,7 +70,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     features:{devInteractions:{enabled:false},revocation:{enabled:true,allowedPolicy:(_ctx,client,token)=>client.clientId===token.clientId},userinfo:{enabled:false},
       resourceIndicators:{enabled:true,defaultResource:()=>{throw new errors.InvalidTarget()},useGrantedResource:()=>false,
         getResourceServerInfo:async(_ctx,target)=>{if(target!==resource)throw new errors.InvalidTarget();return {scope,audience:resource,accessTokenFormat:'opaque',accessTokenTTL:300}}}},
-    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:3600,Grant:3600,Session:3600,Interaction:300,IdToken:300},
+    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:servingAuthority?90*86400:3600,Grant:servingAuthority?365*86400:3600,Session:3600,Interaction:300,IdToken:300},
     issueRefreshToken:(ctx,client,source)=>client.grantTypeAllowed('refresh_token')&&source.scopes.has('offline_access')&&ctx.oidc.grant.getOIDCScopeFiltered(['offline_access'])==='offline_access',rotateRefreshToken:true,
     extraTokenClaims:async(ctx)=>{if(ctx.oidc.params.resource!==resource)throw new errors.InvalidTarget();return undefined},
     revokeGrantPolicy:()=>true,
@@ -81,6 +81,16 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     renderError:(ctx,_out,error)=>{ctx.status=error.statusCode||400;ctx.type='text';ctx.body='OAuth request rejected'},
   })
   // Never emit provider error objects, request URLs, headers, tokens or body logs.
+  // Each pilot connection has a distinct accountId, even for the same CRM user.
+  // Start and resume with explicit CRM consent. Preserve interaction/resume cookies.
+  if(servingAuthority)app.use('/oauth/authorize',(req,_res,next)=>{
+    if(req.headers.cookie){
+      const session=provider.cookieName('session')
+      req.headers.cookie=req.headers.cookie.split(';').map(s=>s.trim())
+        .filter(s=>!s.startsWith(session+'=')&&!s.startsWith(session+'.sig=')).join('; ')
+    }
+    next()
+  })
   provider.silent=true
   provider.on('server_error',()=>{})
   provider.on('error',()=>{})
@@ -108,7 +118,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     await analytics.catalog(principal);return principal
   }
   const challenge=async res=>{await store.journal('unauthenticated','transport','denied');return res.status(401).set('WWW-Authenticate',`Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="${scope}"`).json({error:'invalid_token'})}
-  app.get('/.well-known/oauth-protected-resource',(_req,res)=>res.json({resource,authorization_servers:[issuer],scopes_supported:[scope],bearer_methods_supported:['header']}))
+  app.get('/.well-known/oauth-protected-resource',(_req,res)=>res.json({resource,authorization_servers:[issuer],scopes_supported:servingAuthority?[scope,'offline_access']:[scope],bearer_methods_supported:['header']}))
   const consentAdapter=new (store.adapter())('Consent')
   app.get('/consent/:uid',async(req,res,next)=>{try{
     const details=await provider.interactionDetails(req,res)
@@ -128,7 +138,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     // Chromium applies form-action to redirects too. Permit only this exact,
     // provider-validated preregistered callback origin, never an arbitrary URL.
     res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
-    const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection for up to one hour without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
+    const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection '+(servingAuthority?'for up to one year with a 90-day refresh inactivity limit':'for up to one hour')+' without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
     res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${synthetic?'<p>'+label+'</p>':''}<p>Read frozen privacy-protected aggregate reports only. No CRM changes. You can revoke this connection in CRM settings.</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}"><button name="decision" value="allow">Allow analytics access</button><button name="decision" value="deny">Deny</button></form>`)
   }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent(pathPrefix+'/consent/'+req.params.uid));next(error)}})
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
