@@ -19,6 +19,10 @@ Do not promote a plain main build or merge into an auto-deploying main until
 the bridge is included and verified. Do not copy deployment secrets into Git.
 Rollback CRM to its recorded artifact, keeping the other services in place.
 
+## Issue #57 / 8061471434 — separate current CRM candidate
+
+See [current/README.md](current/README.md). Local synthetic only. Neither current grants nor the deployed pilot are upgraded. Keep #95 separate from PATCH and Stripe.
+
 ## Earlier milestones (historical)
 
 ## Issue57 /8046727109 - TestRezidents native OAuth, OFF

@@ -26,7 +26,7 @@ export function gateway({enabled=false,issuer,db,storeKey,clients,cookieKeys,jwk
     syntheticData:true,authorize,catalog:authorize,
     get currentDetails(){return this},
     descriptions:{
-      crm_query:'Synthetic current CRM. Interpret RU/UA/PL in the user language. У кого больше всего задолженности? / У кого найбільший борг? / Kto ma największe zadłużenie? cases, groupBy employee, balance debt. Compare debt per case, not net totals. Converted channels: leads, converted true, groupBy source. Monthly receipts: cases, date payment, month YYYY-MM. Report mismatches, currency, asOf and filters. Never infer past state. Use selection for follow-up. For one group query again with its staff key.',
+      crm_query:'Synthetic current CRM. Interpret RU/UA/PL in the user language. У кого больше всего задолженности? / У кого найбільший борг? / Kto ma największe zadłużenie? cases, groupBy employee, balance debt. Compare debt per case, not net totals. Converted channels: leads, converted true, groupBy source. Monthly receipts: cases, date payment, month YYYY-MM. Report mismatches, currency, asOf and filters. Never infer past state. Use selection for follow-up. For a single group pass its exact key as group to crm_records. If the month or group is ambiguous ask first.',
       crm_records:'Покажи эти дела / Покажи ці справи / Pokaż te sprawy. Pass the exact selection returned by crm_query. Page using next. If stale run the original query again. Show only returned fields and CRM links.',
     },
     register(add){

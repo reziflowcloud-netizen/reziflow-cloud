@@ -2,9 +2,10 @@ import {z} from 'zod'
 import {querySchema,summarySchema,recordSchema} from './schema.mjs'
 const cursor=z.string().regex(/^[a-f0-9]{64}$/)
 export const queryResult=summarySchema.extend({selection:cursor.nullable()})
-export const pageInput=z.strictObject({selection:cursor,limit:z.number().int().min(1).max(10).optional()})
+const group=z.string().regex(/^[a-z_]+(?::(?:other|[1-9][0-9]{0,9}))?$/).max(64)
+export const pageInput=z.strictObject({selection:cursor,group:group.optional().describe('Optional key from the original groups on the first page. Next is bound to the selected group.'),limit:z.number().int().min(1).max(10).optional()})
 export const pageResult=summarySchema.pick({asOf:true,filters:true,period:true,timezone:true,currency:true,state:true,interpretation:true}).extend({
-  records:z.array(recordSchema).max(10),next:cursor.nullable(),
+  group:group.nullable(),records:z.array(recordSchema).max(10),next:cursor.nullable(),
 })
 export const commands=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('authorize')}),

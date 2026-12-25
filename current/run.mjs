@@ -47,4 +47,4 @@ try{
     const result=run(process.execPath,['--experimental-strip-types','current/'+name+'.mjs'])
     console.log(result.split('\n').filter(l=>/^CURRENT_[A-Z0-9_]+_PASS$/.test(l)).join('\n'))
   }
-}finally{run('pg_ctl',['-D',db,'-m','fast','-w','stop']);console.log('CURRENT_STOPPED')}
+}finally{run('pg_ctl',['-D',db,'-m','fast','-t','240','-w','stop']);console.log('CURRENT_STOPPED')}

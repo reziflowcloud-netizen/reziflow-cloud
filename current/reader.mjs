@@ -20,15 +20,20 @@ export function createReader(db,clock=Date.now){
     const owner=digest([who,cmd.connection])
     if(cmd.action==='query'){
       const {records,...summary}=resultSchema.parse(await query(db,who,cmd.input))
-      const selection=records.length?issue({owner,input:cmd.input,hash:digest(records),offset:0,until:clock()+180000}):null
+      const selection=records.length?issue({owner,input:cmd.input,hash:digest([records,summary.total,summary.groups]),offset:0,until:clock()+180000}):null
       return queryResult.parse({...summary,selection})
     }
     const selected=handles.get(cmd.input.selection)
     if(!selected||selected.owner!==owner||selected.until<=clock())throw Error('STALE_SELECTION')
     const {records,total,groups,...meta}=resultSchema.parse(await query(db,who,selected.input))
-    if(selected.hash!==digest(records)||selected.until<=clock())throw Error('STALE_SELECTION')
+    if(selected.hash!==digest([records,total,groups])||selected.until<=clock())throw Error('STALE_SELECTION')
+    if(selected.offset&&cmd.input.group!==undefined&&cmd.input.group!==selected.group)throw Error('STALE_SELECTION')
+    const group=selected.group??cmd.input.group??null
+    if(group!==null&&!groups.some(row=>row.key===group))throw Error('STALE_SELECTION')
+    const by=meta.filters.groupBy==='stage'?'status':meta.filters.groupBy
+    const visible=group===null?records:records.filter(row=>row[by]===group)
     const offset=selected.offset+(cmd.input.limit??10)
-    return pageResult.parse({...meta,records:records.slice(selected.offset,offset),
-      next:offset<records.length?issue({...selected,offset}):null})
+    return pageResult.parse({...meta,group,records:visible.slice(selected.offset,offset),
+      next:offset<visible.length?issue({...selected,offset,group}):null})
   }
 }

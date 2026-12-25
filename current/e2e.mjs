@@ -19,7 +19,8 @@ const db=new PrismaClient(),ledger=new PrismaClient({datasourceUrl:process.env.D
 const operator=new CurrentStore(ledger,randomBytes(32).toString('base64'),{requireConsent:true})
 const {principal:p,other,first,second,cases}=await seed(db)
 const allow=async(who,version='current-records-v1')=>operator.configure(who,true,{version,reference:nonce()})
-const read=createReader(db)
+let elapsed=0
+const read=createReader(db,()=>Date.now()+elapsed)
 assert(!gateway().provider)
 process.env.JWT_SECRET=nonce()+nonce()
 const worker=fork(new URL('./worker.mjs',import.meta.url),[],{env:{
@@ -108,6 +109,10 @@ try{
     const result=await fn(query)
     assert.equal(result.groups[0].key,'employee:'+second.id)
     assert.equal(result.groups[0].debt,'700.00')
+    const leader=await fn({selection:result.selection,group:result.groups[0].key},'crm_records')
+    assert.equal(leader.records.length,1)
+    assert.equal(leader.records[0].debt,'700.00')
+    assert(leader.records[0].url.endsWith('/'+cases[2].id))
     const one=await page(fn,result.selection),two=await page(fn,one.next)
     assert.equal(one.records.length,1)
     assert.equal(two.next,null)
@@ -120,11 +125,16 @@ try{
     assert.equal(receipts.total.receipts,'700.00')
     assert.equal(receipts.timezone,'Europe/Warsaw')
     assert.equal(receipts.currency,'PLN')
+    const empty=await fn({domain:'cases',date:'created',month:'1999-01'})
+    assert.equal(empty.state,'no_matching_records')
+    assert.equal(empty.selection,null)
+    assert.equal((await fn({domain:'cases',date:'contract'})).state,'date_unavailable')
     assert.equal((await fn({domain:'cases',staff:'unassigned'})).total.count,1)
     assert((await fn({domain:'tasks',taskState:'overdue'})).total.overdue>0)
     if(fn===A)selected=result.selection
   }
   console.log('CURRENT_BOTH_CLIENTS_PASS')
+  await assert.rejects(()=>A({selection:selected,group:'employee:99999999'},'crm_records'))
   await assert.rejects(()=>page(B,selected))
   await assert.rejects(()=>page(foreign,selected))
   await assert.rejects(()=>A({...query,organizationId:other.organizationId}))
@@ -132,6 +142,9 @@ try{
   await db.case.update({where:{id:cases[0].id},data:{totalPaid:650}})
   await assert.rejects(()=>page(A,selected))
   for(const fn of [A,B])assert.equal((await fn(query)).total.debt,'1050.00')
+  const expiring=(await A(query)).selection
+  elapsed+=181000
+  await assert.rejects(()=>page(A,expiring))
   const live=(await A(query)).selection
   const user=data=>db.user.update({where:{id:p.id},data})
   await user({role:'employee'})
