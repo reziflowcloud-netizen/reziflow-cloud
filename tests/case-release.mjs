@@ -42,6 +42,8 @@ test('legacy payload remains immutable, missing period or missing breakdown neve
   assert.deepEqual(missing.metrics,{})
   assert.equal(missing.periodState,'period_not_in_release')
   assert.ok(!('cases' in missing))
+  const one=servingSummary.parse(summaryFor(checked(old),{month,metric:'cases_active'}))
+  assert.deepEqual(Object.keys(one.metrics),['cases_active'])
   assert.equal(digest(old),hash)
 })
 test('rejects unapproved dimensions, impossible totals and small service counts independently of digest',()=>{

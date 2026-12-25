@@ -87,7 +87,7 @@ async function run(){
     await seed(5,'Архив',residence.id)
     await seed(n===10?5:1,'private-canary',custom.id,'2025-01-10Z')
     const key=Buffer.from(nonce(),'hex')
-    const review={key,pins:[],history:[]}
+    const review={ledger:publisher,mode:'synthetic_genesis',key,pins:[],history:[]}
     const at=new Date('2026-12-15T12:00Z')
     const prepare=()=>prepareCases(crm,actor,'2026-11',at,review)
     const candidate=await prepare()
@@ -97,12 +97,6 @@ async function run(){
       assert.equal(bundle.cases.atRelease.total.value,20)
       assert.equal(bundle.cases.createdInMonth.total.value,15)
       assert.equal(bundle.cases.atRelease.byService.value.other,5)
-      const next=()=>prepareCases(crm,actor,'2026-11',new Date('2026-12-16T12:00Z'),
-        {key,pins:[candidate.pin],history:[candidate.privateReview]})
-      assert.equal((await next()).payload.cases.atRelease.total.value,20)
-      const addition=await crm.case.create({data:{organizationId:org.id,clientId:customer.id,serviceId:work.id,status:'В работе',createdAt:new Date('2026-11-10Z')}})
-      await assert.rejects(next,/CASE_REVIEW_REQUIRED/)
-      await crm.case.delete({where:{id:addition.id}})
     }else{
       assert.equal(bundle.cases.atRelease.total.state,'suppressed')
       assert.equal(bundle.cases.createdInMonth.total.state,'suppressed')
@@ -123,6 +117,17 @@ async function run(){
     assert.equal(bundle.metrics.leads_created.value,n)
     assert.equal(bundle.metrics.clients_created.state,'suppressed')
     await publisher.$executeRaw`INSERT INTO analytics_private."Release" (organization,month,payload) VALUES (${org.id},'synthetic-projection-v2',${JSON.stringify(bundle)}::jsonb)`
+    await assert.rejects(prepare,/CASE_REVIEW_REQUIRED/)
+    if(n===10){
+      const next=()=>prepareCases(crm,actor,'2026-11',new Date('2026-12-16T12:00Z'),
+        {ledger:publisher,mode:'synthetic_successor',key,pins:[candidate.pin],history:[candidate.privateReview]})
+      assert.equal((await next()).payload.cases.atRelease.total.value,20)
+      const addition=await crm.case.create({data:{organizationId:org.id,clientId:customer.id,serviceId:work.id,status:'В работе',createdAt:new Date('2026-11-10Z')}})
+      await assert.rejects(next,/CASE_REVIEW_REQUIRED/)
+      await crm.case.delete({where:{id:addition.id}})
+      await crm.lead.create({data:{organizationId:org.id,fullName:'private-canary',source:'manual',createdAt:new Date('2026-11-10Z')}})
+      await assert.rejects(next,/CASE_REVIEW_REQUIRED/)
+    }
     actors.push({actor,password,email,bundle,clientId:customer.id,serviceId:work.id})
   }
   const {actor,bundle}=actors[0],{id,organizationId}=actor
@@ -316,11 +321,11 @@ async function run(){
     assert.ok(tokens.access_token&&tokens.refresh_token)
     return tokens
   }
-  async function tool(t,name='analytics_summary',args={month:'2026-11',metric:'summary'}){
+  async function tool(t,name='analytics_summary'){
     const sdk=new Client({name:'split-synthetic',version:'1'})
     try{
       await sdk.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+t.access_token}},fetch:(url,init)=>fetch(url,{...init,signal:AbortSignal.timeout(12000)})}))
-      return await sdk.callTool({name,arguments:name==='analytics_catalog'?{}:args})
+      return await sdk.callTool({name,arguments:name==='analytics_catalog'?{}:{month:'2026-11',metric:'summary'}})
     }finally{await sdk.close()}
   }
   step('discovery')
@@ -348,12 +353,6 @@ async function run(){
   }
   await verify(original)
   await verify(second)
-  const missing=await tool(original,'analytics_summary',{month:'2026-10'})
-  assert.equal(missing.structuredContent.periodState,'period_not_in_release')
-  assert.deepEqual(missing.structuredContent.metrics,{})
-  assert.ok(!missing.structuredContent.cases)
-  const one=await tool(original,'analytics_summary',{month:'2026-11',metric:'leads_created'})
-  assert.deepEqual(Object.keys(one.structuredContent.metrics),['leads_created'])
   console.log('CASE_SNAPSHOT_COHORT_LEGACY_PRIVACY_PASS')
   console.log('NATIVE_OAUTH_TWO_CLIENTS_TWO_TOOLS_DEMO_TENANT_PASS')
   const advance=async days=>{
