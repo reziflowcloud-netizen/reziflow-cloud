@@ -1,3 +1,4 @@
+import {hostedReader} from '../current/https-server.mjs'
 import {PrismaClient} from '@prisma/client'
 import {createHash,createPrivateKey,createPublicKey} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -50,9 +51,15 @@ export function authorityHandler(db,input){
     },{maxWait:400,timeout:1800})
   }
   const seen=new Map()
+  let current
   return async(req,res)=>{
     res.setHeader('Cache-Control','no-store')
     try{
+      if(req.url==='/current'){
+        if(input.current?.enabled!==true){res.writeHead(404);return res.end()}
+        current??=hostedReader(c,input.current,signing,peer)
+        return current(req,res)
+      }
       const browser=req.url==='/session'
       if(!trusted(req,c.authorityOrigin)||req.method!=='POST'||(!browser&&req.url!=='/decision')||
         req.headers.cookie||req.headers.authorization||req.headers.origin)deny()

@@ -138,7 +138,7 @@ async function run(){
   await owner.$executeRawUnsafe('ALTER ROLE fixture_publisher NOLOGIN')
   const {installIdentity}=await import('./identity.mjs')
   const identity=await installIdentity(crm,root,actor)
-  const config={identity,pilot:'TestRezidents',crmOrigin,authorityOrigin,callbacks:clients.map(c=>c.redirect_uris[0]),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
+  const config={current:'TestRezidents.current.v1',identity,pilot:'TestRezidents',crmOrigin,authorityOrigin,callbacks:clients.map(c=>c.redirect_uris[0]),enabled:true,pin:{id,organizationId},issuer,clients:clients.map(c=>c.client_id),consent:nonce(),release:digest(['synthetic',organizationId,bundle])}
   await owner.$executeRaw`INSERT INTO mcp_private."Organization" (organization,enabled,consent_actor,consent_version,consent_reference,consent_at) VALUES (${organizationId},true,${id},'aggregate-v1',${config.consent},now())`
   const [p]=await owner.$queryRaw`SELECT current_database() AS name,oid::text AS oid,(SELECT system_identifier::text FROM pg_control_system()) AS cluster,current_setting('max_connections')::int AS maximum,current_setting('superuser_reserved_connections')::int+COALESCE(current_setting('reserved_connections',true),'0')::int AS reserved FROM pg_database WHERE datname=current_database()`
   const attestation={privateRole:'fixture_runtime',profile:{publisher:{role:'fixture_publisher'},private:{role:'fixture_runtime',targetHash:physicalTargetHash(p.name,p.oid,p.cluster)},capacity:{privateRoleLimit:2,privateServerMaxConnections:p.maximum,privateReservedConnections:p.reserved,privateClusterHash:hostedClusterHash(p.cluster)}}}
@@ -227,6 +227,13 @@ async function run(){
     return async (uid,client)=>{
       const url=crmOrigin+'/bridge?'+new URLSearchParams({client,uid})
       const headers={cookie:'auth-token='+token}
+      if(uid==='manage'){
+        const manage=crmOrigin+'/bridge?manage=1'
+        const form=await c.get(manage,{headers})
+        assert.equal(form.status(),200)
+        const csrf=(await form.text()).match(/name="csrf" value="([^"]+)"/)[1]
+        return c.post(manage,{headers:{...headers,origin:crmOrigin},form:{csrf,provider:'0'}})
+      }
       const loggedOut=await c.get(url,{headers:{cookie:''},maxRedirects:0})
       const resume=await loggedOut.text()
       assert.equal(loggedOut.status(),200)
@@ -280,7 +287,7 @@ async function run(){
   const browserSession=await context()
   async function authorize({client_id:client,redirect_uris:[callback]}){
     const c=browserSession,verifier=nonce(),state=nonce()
-    const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,scope:'analytics:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
+    const params=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:callback,scope:'analytics:read crm.current:read offline_access',resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
     if(client===b.client_id)params.set("prompt","consent")
     const start=await c.get(issuer+'/oauth/authorize?'+params,{maxRedirects:0})
     if(start.status()!==303){
@@ -307,7 +314,7 @@ async function run(){
 
     const csrf=html.match(/name="csrf" value="([^"]+)"/)[1]
     active=1-active
-    const post=await c.post(url.href,{headers:{origin:url.origin},form:{ticket:approval,csrf,decision:'allow'},maxRedirects:0})
+    const post=await c.post(url.href,{headers:{origin:url.origin},form:{ticket:approval,csrf,decision:client===a.client_id?'current':'allow'},maxRedirects:0})
     assert.equal(post.status(),303)
     const resume=await c.get(new URL(post.headers().location,issuer).href,{maxRedirects:0})
     assert.equal(resume.status(),303)
@@ -325,6 +332,18 @@ async function run(){
     const sdk=new Client({name:'split-synthetic',version:'1'})
     try{
       await sdk.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+t.access_token}},fetch:(url,init)=>fetch(url,{...init,signal:AbortSignal.timeout(12000)})}))
+      if(name==='crm_help'){
+        const names=(await sdk.listTools()).tools.map(t=>t.name)
+        assert.ok(names.includes('crm_query'))
+        assert.ok(names.includes('crm_records'))
+        if(!t.scope.includes('crm.current:read')){
+          const denied=await sdk.callTool({name:'crm_query',arguments:{domain:'cases'}})
+          assert.equal(denied.isError,true)
+          assert.equal(denied.structuredContent,undefined)
+          assert.match(denied._meta['mcp/www_authenticate'][0],/crm.current:read.*insufficient_scope/)
+        }
+        return await sdk.callTool({name,arguments:{lang:'pl',topic:'workflow'}})
+      }
       return await sdk.callTool({name,arguments:name==='analytics_catalog'?{}:{month:'2026-11',metric:'summary'}})
     }finally{await sdk.close()}
   }
@@ -336,7 +355,11 @@ async function run(){
   const [a,b]=clients
   const original=await authorize(a)
   const second=await authorize(b)
+  assert.match(original.scope,/crm.current:read/)
+  assert.doesNotMatch(second.scope,/crm.current:read/)
   const verify=async tokens=>{
+    const help=await tool(tokens,'crm_help')
+    assert.match(help.structuredContent.cards[0].text,/odpowiedzialn/)
     const catalog=await tool(tokens,'analytics_catalog')
     assert.ok(catalog.structuredContent.metrics.every(m=>m.minimumCell===5))
     assert.deepEqual(catalog.structuredContent.coverage.availablePeriods,['2026-11'])
@@ -356,6 +379,7 @@ async function run(){
   console.log('CASE_SNAPSHOT_COHORT_LEGACY_PRIVACY_PASS')
   console.log('NATIVE_OAUTH_TWO_CLIENTS_TWO_TOOLS_DEMO_TENANT_PASS')
   const advance=async days=>{
+    await owner.$executeRaw`DELETE FROM mcp_private."Quota"`
     await control({op:'advance',days})
     for(const w of workers){w.send({op:'advance',days});await w.wait('DONE')}
   }
@@ -381,6 +405,8 @@ async function run(){
   step('refresh-day-100')
   await advance(100)
   const freshA=await refresh(midA,a.client_id),freshB=await refresh(midB,b.client_id)
+  assert.match(freshA.scope,/crm.current:read/)
+  assert.doesNotMatch(freshB.scope,/crm.current:read/)
   await verify(freshA)
   await verify(freshB)
   console.log('ROTATED_DAY_32_AND_100_PASS')
@@ -392,10 +418,14 @@ async function run(){
   const rows=await owner.$queryRaw`SELECT id,client FROM mcp_private."Connection" WHERE NOT revoked`
   assert.equal(rows.length,2)
   const connection=rows.find(r=>r.client===a.client_id)
-  await owner.$executeRaw`UPDATE mcp_private."Connection" SET revoked=true WHERE id=${connection.id} AND organization=${organizationId} AND actor=${id}`
+  await advance(0)
+  assert.equal((await decision('manage',a.client_id)).status(),200)
+  await advance(100)
   await denied(freshA)
   await verify(freshB)
   const journal=await owner.$queryRaw`SELECT connection,tool,count(*)::int AS n FROM mcp_private."Journal" WHERE outcome='allowed' GROUP BY connection,tool`
+  const calls=await owner.$queryRaw`SELECT count(*)::int AS n FROM mcp_private."Artifact" WHERE CASE WHEN model='CurrentJournalV1' THEN value::jsonb END @> '{"tool":"crm_help","outcome":"allowed"}'::jsonb`
+  assert.equal(calls[0].n,7)
   assert.equal(journal.length,4)
   assert.deepEqual(journal.map(r=>r.n).sort(),[3,3,4,4])
   console.log('ROLE_REVOKE_INDEPENDENT_CLIENT_JOURNAL_PASS')

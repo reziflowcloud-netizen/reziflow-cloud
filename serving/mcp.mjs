@@ -1,3 +1,5 @@
+import {tools} from '../current/tools.mjs'
+import {createRemoteReader} from '../current/https-client.mjs'
 import {createPrivateKey,createPublicKey} from 'node:crypto'
 import privateDriver from './generated-private/index.js'
 import {strictUrl,hostedTransportRouteHash} from '../src/lib/mcp/hostedProfile.mjs'
@@ -60,12 +62,21 @@ export function start(input,shared){
   const {config:c,attestation}=structuredClone(input)
   const {pin,issuer,crmOrigin}=c
   const ticket=input.policy!==undefined||c.pilot!==undefined||input.proof!==undefined?approve(input):null
-  const base=decisionClient(c,packet=>ask(c.pilot?c.authorityOrigin:crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority),ticket?.witness)
+  const base=decisionClient(c,packet=>ask(c.pilot?c.authorityOrigin:crmOrigin,packet),createPrivateKey(input.signing),createPublicKey(input.authority),ticket?.witness,ticket?.transition)
   const raw=shared??driver(input)
   const store=new HostedMcpPrivateStore(privateFacade(raw,attestation,ticket),input.encryption,{requireConsent:true,consumeApproval:c.pilot?base.consumeApproval:undefined,consentPins:new Map([
     [pin.organizationId,{consentActorId:pin.id,consentReference:c.consent}]
   ])})
-  const pilot=Object.freeze({...base,
+  const currentTools=ticket&&c.current==='TestRezidents.current.v1'?{
+    ...tools(createRemoteReader(c,createPrivateKey(input.signing),createPublicKey(input.authority))),
+    audit(tx,key,name,outcome){
+      if(!['crm_help','crm_query','crm_records'].includes(name)||!['allowed','denied'].includes(outcome))deny()
+      const event=JSON.stringify({connection:key,tool:name,outcome,at:Date.now()})
+      return tx.$executeRaw`INSERT INTO mcp_private."Artifact" (model,key,value,expires)
+        VALUES ('CurrentJournalV1',${nonce()},${event},statement_timestamp()+interval '30 days')`
+    }
+  }:undefined
+  const pilot=Object.freeze({...base,currentTools,
     consentUrl:(uid,client)=>crmOrigin+'/bridge?'+new URLSearchParams({uid,client}),
     async boundCatalog(tx,actor){
       if(actor.id!==pin.id||actor.organizationId!==pin.organizationId)deny()
@@ -80,9 +91,29 @@ export function start(input,shared){
     grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))
   const {app}=createMcpApp({enabled:true,issuer,pathPrefix:'/api/legalhub',clients,
     cookieKeys:input.cookies,jwks:input.jwks,store,analytics:pilot,servingAuthority:pilot,ingressGuard:guard})
+  async function revoke(req,res){
+    try{
+      if(req.method!=='POST'||req.headers['content-type']!=='application/json')deny()
+      let text=''
+      for await(const part of req){text+=part;if(text.length>4096)deny()}
+      const {id,client,ticket}=JSON.parse(text)
+      if(!/^[a-f0-9]{64}$/.test(id)||!c.clients.includes(client))deny()
+      const actor=await base.login(ticket,'revoke:'+id,client,true)
+      await store.locked(pin.organizationId,async tx=>{
+        await base.consumeApproval(tx,actor,client)
+        const n=await tx.$executeRaw`UPDATE mcp_private."Connection" SET revoked=true
+          WHERE organization=${pin.organizationId} AND actor=${pin.id} AND client=${client} AND NOT revoked`
+        if(n)await tx.$executeRaw`INSERT INTO mcp_private."ControlAudit" (organization,actor,kind,connection)
+          VALUES (${pin.organizationId},${pin.id},'connection_revoked',${id})`
+      })
+      res.writeHead(204)
+    }catch{res.writeHead(403)}
+    res.end()
+  }
   function serve(req,res){
     try{ticket?.assertFresh()}catch{res.writeHead(503);return res.end()}
     if(!guard(req)){res.writeHead(403);return res.end()}
+    if(currentTools&&req.url==='/api/legalhub/revoke-client')return revoke(req,res)
     if(req.url==='/api/legalhub/bridge'&&req.method==='GET')return bridge(res,c)
     return app(req,res)
   }

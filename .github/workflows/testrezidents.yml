@@ -1,7 +1,7 @@
 name: TestRezidents pilot release candidate
 on:
   pull_request:
-    branches: ['codex/managed-review-8044915754', 'codex/pilot-8045541344']
+    branches: ['codex/case-breakdown-8060532415', 'codex/managed-review-8044915754', 'codex/pilot-8045541344']
 permissions:
   contents: read
 jobs:
@@ -39,3 +39,27 @@ jobs:
           node tests/managed/build.mjs
       - name: Native OAuth and both tools on one fixed release
         run: cd "$SPLIT_DIR" && bash tests/managed/direct.sh
+  current:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      MCP_ENABLED: 'false'
+      REVIEWED_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - name: Separate current CRM OAuth app and two synthetic MCP clients
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
+          unset DATABASE_URL DIRECT_URL PGHOST PGPASSWORD
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/prisma/build/index.js generate
+          node current/run.mjs

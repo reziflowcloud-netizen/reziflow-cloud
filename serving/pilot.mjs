@@ -90,7 +90,14 @@ export function approve(input){
   }else if(process.env.VERCEL!=='1'||a.project!==process.env.VERCEL_PROJECT_ID||
     a.deployment!==process.env.VERCEL_DEPLOYMENT_ID||process.env.MCP_ENABLED!=='true')deny()
   const witness=digest([b.crmAuthority.id,b.crmAuthority.name,b.crmDb.name,b.crmDb.oid,b.crmBuild,b.crmInputs])
-  const ticket=Object.freeze({witness,assertFresh(){fresh(a);fresh(b);if(environment()!==b.environment)deny()}})
+  // During alias propagation the previous authority can still validate #91
+  // sessions. Only its exact deployed bytes with the same keys, DB and role
+  // qualify. It has no /current route. Never retry a failed decision.
+  const prior=digest([b.crmAuthority.id,b.crmAuthority.name,b.crmDb.name,b.crmDb.oid,
+    'b7846b6197100c3f74e2dda49416c90eefef36f3ea7b3efe867f9352d29a6d80',b.crmInputs])
+  const transition=value=>!test&&c.current==='TestRezidents.current.v1'&&
+    Date.now()<a.issued+3600000&&value===prior
+  const ticket=Object.freeze({witness,transition,assertFresh(){fresh(a);fresh(b);if(environment()!==b.environment)deny()}})
   verified.set(ticket,t)
   return ticket
 }
