@@ -1,5 +1,14 @@
 # Project State
 
+## Public demo candidate · Issue 57 / 8066967755
+
+[Live release](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8066808254) remains CRM 698d128 with adapter, authority and MCP 6b57342. See [offline staging and rollback](docs/pilot-crm-packaging.md). No promotion is part of this change.
+
+On the released build a synthetic overlap of the two demo principals reproduces the 303 → 307 → login chain. The browser sends the secure host-only cookie. Middleware rejects a conference token for a password-only account before dashboard rendering and the independent profile check returns 401. Live sensitive bindings were not inspected, so the exact live cause remains unconfirmed.
+
+For a later approved rollout set CONFERENCE_DEMO_ORGANIZATION_ID to the dedicated active synthetic public-demo tenant and CONFERENCE_DEMO_USER_ID to the decimal ID of its dedicated employee. Check tenant membership, sample data, and separation from SHARED_DEMO_BINDING and the personal pilot administrator. Keep the password-only binding intact. Do not use a customer tenant. If a separate identity is unavailable, the candidate shows the existing unavailable message without issuing a session. No automatic fallback. Test /conference → /conference/demo → /dashboard and /api/auth/me on the same origin. External redirects happen outside this repository. Do not share cookies across subdomains.
+
+
 ## TestRezidents baseline · 2026-12-25
 
 [Operator evidence](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8063735220) records live CRM #97 plus the 17a41ffe consent adapter, authority 17a41ffe and MCP fbc3e2d2. Both providers read synthetic TestRezidents data via separate scoped approvals. Aggregate-only grants keep the static guide. Per-client revocation is at /bridge?manage=1. Older OFF and candidate notes below are historical. Other tenants and shared demo remain excluded.

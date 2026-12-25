@@ -155,4 +155,3 @@ try{
   await db.$disconnect()
   rmSync(key,{force:true});rmSync(cert,{force:true});rmdirSync(directory)
 }
-
