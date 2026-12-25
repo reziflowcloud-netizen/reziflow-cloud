@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/status-8064495284": false,
       "codex/current-8061471434": false,
       "codex/case-breakdown-8060532415": false,
       "codex/pilot-8045541344": false,

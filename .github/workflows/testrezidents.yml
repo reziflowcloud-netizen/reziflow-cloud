@@ -1,7 +1,7 @@
 name: TestRezidents pilot release candidate
 on:
   pull_request:
-    branches: ['codex/case-breakdown-8060532415', 'codex/managed-review-8044915754', 'codex/pilot-8045541344']
+    branches: ['codex/current-8061471434', 'codex/case-breakdown-8060532415', 'codex/managed-review-8044915754', 'codex/pilot-8045541344']
 permissions:
   contents: read
 jobs:

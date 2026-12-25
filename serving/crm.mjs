@@ -33,20 +33,47 @@ export function crmHandler(_unused,input){
       let body=''
       for await(const part of req){body+=part;if(body.length>4096)deny()}
       const url=new URL(req.url,c.crmOrigin)
-      const manage=req.url==='/bridge?manage=1'
+      const status=req.url==='/bridge?status=1'
+      const manage=/^\/bridge\?manage=1(?:&lang=(?:ru|ua|pl))?$/.test(req.url)
+      if(status&&(input.currentManagement!==true||req.method!=='GET')){
+        res.writeHead(404);return res.end()
+      }
       const uid=url.searchParams.get('uid'),client=url.searchParams.get('client')
-      if(!manage&&(url.origin!==c.crmOrigin||url.pathname!=='/bridge'||!uid||!/^[-_a-zA-Z0-9]{20,128}$/.test(uid)||
+      if(!status&&!manage&&(url.origin!==c.crmOrigin||url.pathname!=='/bridge'||!uid||!/^[-_a-zA-Z0-9]{20,128}$/.test(uid)||
         !c.clients.includes(client)||!/^[-_.a-zA-Z0-9]{1,128}$/.test(client)))deny()
       const tokens=(req.headers.cookie||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith('auth-token='))
       const token=tokens.length===1&&tokens[0].slice(11)
       const actor=token&&await verifyToken(token)
+      if(status){
+        if(actor?.role!=='admin')deny()
+        return await withPilotEligibility(actor,c.pin,async user=>{
+          const id=nonce()
+          // Domain separation: status: cannot be an OAuth uid or a revoke: command.
+          const [ticket]=await confirm(user,'status:'+id,c.clients[0],'approve')
+          try{
+            const r=await fetch(c.issuer+'/client-status',{method:'POST',credentials:'omit',
+              redirect:'error',headers:{'content-type':'application/json'},
+              body:JSON.stringify({id,ticket}),signal:AbortSignal.timeout(6000)})
+            if(!r.ok)deny()
+            const {chatgpt,claude}=await r.json()
+            if(![chatgpt,claude].every(v=>['current','reports','disconnected'].includes(v)))deny()
+            res.setHeader('Content-Type','application/json')
+            res.end(JSON.stringify({chatgpt,claude}))
+          }catch{res.writeHead(503);res.end()}
+        })
+      }
       if(manage){
+        const [message,disconnect,done]={
+          ru:['Отключение отзывает все разрешения выбранного приложения, включая отчёты. Другое приложение останется подключённым.','Отключить','Доступ отозван.'],
+          ua:['Відключення відкликає всі дозволи вибраного застосунку, включно зі звітами. Дозволи іншого застосунку не зміняться.','Відключити','Доступ відкликано.'],
+          pl:['Odłączenie wycofa wszystkie uprawnienia wybranej aplikacji, w tym dostęp do raportów. Uprawnienia drugiej aplikacji pozostaną bez zmian.','Odłącz','Dostęp wycofany.']
+        }[url.searchParams.get('lang')||'ru']
         if(actor?.role!=='admin')deny()
         const csrf=digest([scope,'manage',token])
         return await withPilotEligibility(actor,c.pin,async user=>{
           res.setHeader('Content-Type','text/html; charset=utf-8')
           if(req.method==='GET'){
-            return res.end('<h1>TestRezidents · LegalHub</h1><p>Отключение отзывает все разрешения выбранного приложения, включая отчёты. Другое приложение останется подключённым.</p><form method="post"><input type="hidden" name="csrf" value="'+csrf+'"><button name="provider" value="0">Отключить ChatGPT</button><button name="provider" value="1">Отключить Claude</button></form>')
+            return res.end('<h1>TestRezidents · LegalHub</h1><p>'+message+'</p><form method="post"><input type="hidden" name="csrf" value="'+csrf+'"><button name="provider" value="0">'+disconnect+' ChatGPT</button><button name="provider" value="1">'+disconnect+' Claude</button></form>')
           }
           const data=new URLSearchParams(body)
           if(req.method!=='POST'||req.headers.origin!==c.crmOrigin||data.size!==2||data.get('csrf')!==csrf||
@@ -56,7 +83,7 @@ export function crmHandler(_unused,input){
           const result=await fetch(c.issuer+'/revoke-client',{method:'POST',redirect:'error',credentials:'omit',
             headers:{'content-type':'application/json'},body:JSON.stringify({id,client:selected,ticket}),signal:AbortSignal.timeout(6000)})
           if(result.status!==204)deny()
-          res.end('<p>Доступ отозван.</p>')
+          res.end('<p>'+done+'</p>')
         })
       }
       if(!actor&&req.method==='GET'){

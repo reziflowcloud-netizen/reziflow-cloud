@@ -170,7 +170,7 @@ async function run(){
     'tests/managed/isolated-bridge.mjs'],{stdio:['pipe','pipe','ignore']})
   const bridgeLines=createInterface({input:bridgeChild.stdout})[Symbol.asyncIterator]()
   bridgeChild.stdin.write(JSON.stringify({endpoint:cert('worker'),secret:process.env.JWT_SECRET,
-    input:{config,signing:privatePEM(sessionKeys),authority:publicPEM(authorityKeys)}})+'\n')
+    input:{currentManagement:true,config,signing:privatePEM(sessionKeys),authority:publicPEM(authorityKeys)}})+'\n')
   const bridgePID=(await bridgeLines.next()).value?.match(/^READY (\d+)$/)?.[1]
   assert.ok(bridgePID&&bridgePID!==String(authority.pid))
   const jwk=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'})
@@ -227,6 +227,8 @@ async function run(){
     return async (uid,client)=>{
       const url=crmOrigin+'/bridge?'+new URLSearchParams({client,uid})
       const headers={cookie:'auth-token='+token}
+      if(uid==='status')return c.get(crmOrigin+'/bridge?status=1',{headers})
+      if(uid==='language')return c.get(crmOrigin+'/bridge?manage=1&lang='+client,{headers})
       if(uid==='manage'){
         const manage=crmOrigin+'/bridge?manage=1'
         const form=await c.get(manage,{headers})
@@ -250,7 +252,17 @@ async function run(){
   const sibling=await login({actor:{id:other.id,organizationId,sessionVersion:other.sessionVersion},email,password})
   const foreign=await login(actors[1])
   const demo=await login({...actors[0],actor:{...actor,sharedDemo:true}})
+  const status=async(chatgpt,claude)=>{
+    const view=await decision('status')
+    assert.equal(view.status(),200)
+    assert.deepEqual(await view.json(),{chatgpt,claude})
+  }
+  for(const [lang,word] of [['ru','Отключить'],['ua','Відключити'],['pl','Odłącz']]){
+    assert.ok((await (await decision('language',lang)).text()).includes(word))
+  }
+  await status('disconnected','disconnected')
   for(const disallowed of [sibling,foreign,demo]){
+    assert.equal((await disallowed('status')).status(),403)
     assert.equal((await disallowed(nonce(),clients[0].client_id)).status(),403)
   }
   await decider.$disconnect()
@@ -322,6 +334,8 @@ async function run(){
     assert.equal(end.origin+end.pathname,callback)
     assert.equal(end.searchParams.get('iss'),issuer)
     assert.equal(end.searchParams.get('state'),state)
+    // Consent was recorded, but the provider has not exchanged the code.
+    await status(client===a.client_id?'disconnected':'current','disconnected')
     const r=await exchange({grant_type:'authorization_code',code:end.searchParams.get('code'),redirect_uri:callback,code_verifier:verifier},client)
     assert.equal(r.status(),200)
     const tokens=await r.json()
@@ -354,7 +368,9 @@ async function run(){
   step('consent-exchange')
   const [a,b]=clients
   const original=await authorize(a)
+  await status('current','disconnected')
   const second=await authorize(b)
+  await status('current','reports')
   assert.match(original.scope,/crm.current:read/)
   assert.doesNotMatch(second.scope,/crm.current:read/)
   const verify=async tokens=>{
@@ -420,6 +436,8 @@ async function run(){
   const connection=rows.find(r=>r.client===a.client_id)
   await advance(0)
   assert.equal((await decision('manage',a.client_id)).status(),200)
+  await status('disconnected','reports')
+  console.log('MANAGEMENT_OAUTH_STATUS_AND_REVOKE_PASS')
   await advance(100)
   await denied(freshA)
   await verify(freshB)

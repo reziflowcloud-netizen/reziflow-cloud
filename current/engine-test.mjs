@@ -20,7 +20,7 @@ try{
   }
   const {total}=await ask()
   assert.deepEqual(total,{
-    count:4,active:3,closed:1,signedContracts:2,contractValue:'2500.00',cost:'2300.00',paid:'1300.00',
+    count:4,active:3,closed:1,signedContracts:2,contractValue:'2500.00',cost:'2300.00',paid:'1300.00',journalPaid:'1300.00',
     debt:'1100.00',debtors:2,overpayment:'100.00',receipts:'1300.00',payments:6,
     paidMismatchCases:0,withDocuments:2,documentsReady:1,
   })
@@ -62,6 +62,24 @@ try{
   assert.equal(changed.total.receipts,'700.01')
   assert.equal(changed.total.paidMismatchCases,1)
   assert.equal(changed.total.paid,'1300.00')
+  assert.equal(changed.total.journalPaid,'1300.01')
+  const mismatch=changed.records.filter(r=>r.paidMismatch)
+  assert.equal(mismatch.length,1)
+  assert.equal(Math.round((Number(mismatch[0].journalPaid)-Number(mismatch[0].paid))*100),1)
+  const over=await ask({balance:'overpayment'})
+  assert.equal(over.total.overpayment,'100.00')
+  assert.equal(over.total.debt,'0.00')
+  const empty=await ask({month:'2099-12'})
+  for(const field of ['paid','journalPaid','receipts','overpayment','debt'])assert.equal(empty.total[field],'0.00')
+  // Two opposite discrepancies must not disappear when summed.
+  await db.case.update({where:cases[1],data:{totalPaid:600.01}})
+  const offsetting=await ask()
+  assert.equal(offsetting.total.paid,offsetting.total.journalPaid)
+  assert.equal(offsetting.total.paidMismatchCases,2)
+  assert.equal(offsetting.records.filter(r=>r.paidMismatch).length,2)
+  assert.ok(offsetting.records.some(r=>r.paid==='0.00'&&r.journalPaid==='0.00'&&!r.paidMismatch))
+  await db.case.update({where:cases[1],data:{totalPaid:600}})
+  console.log('CURRENT_CARD_VS_JOURNAL_PASS')
   console.log('CURRENT_GROSZ_WARSAW_SCOPE_PASS')
 
   const bySource=await ask({domain:'leads',converted:true,groupBy:'source'})

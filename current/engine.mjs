@@ -215,9 +215,9 @@ async function cases(db,ctx){
     const {received,all,count}=paid.get(c.id)??{all:0n,received:0n,count:0}
     const record={domain:'cases',url:base+'cases/'+c.id,employee,status,service:ref('service',c.serviceId),
       date:field==='payment'?null:day(c[field]),debt:money(diff>0n?diff:0n),
-      overpayment:money(diff<0n?-diff:0n),receipts:money(received)}
+      overpayment:money(diff<0n?-diff:0n),receipts:money(received),paid:money(payment),journalPaid:money(all),paidMismatch:payment!==all}
     out.push({record,active,present,ready:c.documentsReady,signed:c.contractSigned,
-      cost,payment,received,contract:cents(c.contractValue),diff,count,mismatch:payment!==all})
+      cost,payment,received,all,contract:cents(c.contractValue),diff,count,mismatch:payment!==all})
   }
   return out
 }
@@ -281,7 +281,7 @@ function summarize(domain,rows){
   const sum=fn=>money(rows.reduce((acc,r)=>acc+fn(r),0n))
   const active=num(r=>r.active)
   return {count,active,closed:count-active,signedContracts:num(r=>r.signed),
-    contractValue:sum(r=>r.contract),cost:sum(r=>r.cost),paid:sum(r=>r.payment),
+    contractValue:sum(r=>r.contract),cost:sum(r=>r.cost),paid:sum(r=>r.payment),journalPaid:sum(r=>r.all),
     debt:sum(r=>r.diff>0n?r.diff:0n),debtors:num(r=>r.diff>0n),
     overpayment:sum(r=>r.diff<0n?-r.diff:0n),receipts:sum(r=>r.received),
     payments:rows.reduce((n,r)=>n+r.count,0),paidMismatchCases:num(r=>r.mismatch),
