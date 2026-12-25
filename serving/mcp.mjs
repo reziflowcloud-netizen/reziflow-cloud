@@ -91,6 +91,44 @@ export function start(input,shared){
     grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))
   const {app}=createMcpApp({enabled:true,issuer,pathPrefix:'/api/legalhub',clients,
     cookieKeys:input.cookies,jwks:input.jwks,store,analytics:pilot,servingAuthority:pilot,ingressGuard:guard})
+  async function status(req,res){
+    try{
+      if(req.method!=='POST'||req.headers['content-type']!=='application/json')deny()
+      let text=''
+      for await(const part of req){text+=part;if(text.length>4096)deny()}
+      const {id,ticket}=JSON.parse(text)
+      if(!/^[a-f0-9]{64}$/.test(id))deny()
+      const actor=await base.login(ticket,'status:'+id,c.clients[0],false)
+      const result=await store.locked(pin.organizationId,async tx=>{
+        const state=['disconnected','disconnected']
+        if(!await store.enabled(pin.organizationId,tx))return state
+        // At most 20 active pilot connections. A CRM consent row alone
+        // does not prove that the OAuth code was ever exchanged.
+        const connections=await tx.$queryRaw`SELECT id,client FROM mcp_private."Connection"
+          WHERE organization=${pin.organizationId} AND actor=${pin.id} AND session=${actor.sessionVersion}
+            AND NOT revoked AND expires>statement_timestamp() LIMIT 21`
+        if(connections.length>20)deny()
+        if(!connections.length)return state
+        const grants=await tx.$queryRaw`SELECT g.key,g.value FROM mcp_private."Artifact" g
+          WHERE g.model='Grant' AND g.expires>statement_timestamp()
+            AND EXISTS (SELECT FROM mcp_private."Artifact" t WHERE t.grant_key=g.key
+              AND t.model IN ('AccessToken','RefreshToken') AND t.consumed IS NULL
+              AND t.expires>statement_timestamp()) LIMIT 101`
+        if(grants.length>100)deny()
+        for(const row of grants){
+          const grant=store.open(row.value,'Grant:'+row.key)
+          const i=c.clients.indexOf(grant.clientId)
+          if(i<0||!connections.some(x=>x.id===grant.accountId&&x.client===grant.clientId))continue
+          const scopes=(grant.resources?.[issuer+'/mcp']||'').split(' ')
+          if(!scopes.includes('analytics:read'))continue
+          if(state[i]!=='current')state[i]=scopes.includes('crm.current:read')?'current':'reports'
+        }
+        return state
+      })
+      res.setHeader('Content-Type','application/json')
+      res.end(JSON.stringify({chatgpt:result[0],claude:result[1]}))
+    }catch{res.writeHead(403);res.end()}
+  }
   async function revoke(req,res){
     try{
       if(req.method!=='POST'||req.headers['content-type']!=='application/json')deny()
@@ -113,6 +151,7 @@ export function start(input,shared){
   function serve(req,res){
     try{ticket?.assertFresh()}catch{res.writeHead(503);return res.end()}
     if(!guard(req)){res.writeHead(403);return res.end()}
+    if(currentTools&&req.url==='/api/legalhub/client-status')return status(req,res)
     if(currentTools&&req.url==='/api/legalhub/revoke-client')return revoke(req,res)
     if(req.url==='/api/legalhub/bridge'&&req.method==='GET')return bridge(res,c)
     return app(req,res)

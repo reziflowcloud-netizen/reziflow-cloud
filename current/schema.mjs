@@ -28,10 +28,10 @@ const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const when=z.iso.datetime()
 const safeLabel=z.string().min(1).max(80)
 const details={status,statusLabel:safeLabel,employee:worker,employeeLabel:safeLabel,date:day.nullable()}
-const caseMoney={contractValue:money,cost:money,paid:money,debt:money,overpayment:money,receipts:money}
+const caseMoney={contractValue:money,cost:money,paid:money,journalPaid:money,debt:money,overpayment:money,receipts:money}
 const caseURL=z.string().regex(/^https:\/\/app\.legalhubcrm\.com\/cases\/[a-zA-Z0-9_-]{1,100}$/)
 export const recordSchema=z.discriminatedUnion('domain',[
-  z.strictObject({domain:z.literal('cases'),...details,url:caseURL,service,serviceLabel:safeLabel,debt:money,overpayment:money,receipts:money}),
+  z.strictObject({domain:z.literal('cases'),...details,url:caseURL,service,serviceLabel:safeLabel,paid:money,journalPaid:money,paidMismatch:z.boolean(),debt:money,overpayment:money,receipts:money}),
   z.strictObject({domain:z.literal('leads'),...details,url:z.string().regex(/^https:\/\/app\.legalhubcrm\.com\/leads\/[a-zA-Z0-9_-]{1,100}$/),source,converted:z.boolean(),linkedCases:n}),
   z.strictObject({domain:z.literal('tasks'),...details,url:z.string().regex(/^https:\/\/app\.legalhubcrm\.com\/tasks\?notificationTask=[a-zA-Z0-9_-]{1,100}$/),overdue:z.boolean()}),
 ])
