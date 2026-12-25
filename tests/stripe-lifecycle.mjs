@@ -16,7 +16,7 @@ const org=name=>prefix+'-'+name
 const period=t=>new Date(t*1000)
 const list=item=>({object:'list',has_more:false,data:[item]})
 const obj=(object,id,extra={})=>({object,id,livemode:false,...extra})
-const invoice=(i,c='A')=>obj('invoice','in_'+i,{customer:'cus_'+c,
+const invoice=(i,c='A')=>obj('invoice','in_'+i,{created:now-(6-i)*month,customer:'cus_'+c,
   parent:{type:'subscription_details',subscription_details:{subscription:'sub_'+c}},
   status:'paid',collection_method:'charge_automatically',amount_due:1000,amount_paid:1000,amount_remaining:0,currency:'pln'})
 const charge=(i,r=0)=>obj('charge','ch_'+i,{customer:'cus_A',payment_intent:'pi_'+i,paid:true,
@@ -35,7 +35,7 @@ async function read(path){
   assert.ok(i)
   if(path==='invoice_payments?invoice=in_'+i+'&status=paid'||path==='invoice_payments?status=paid&payment[type]=payment_intent&payment[payment_intent]=pi_'+i)return list(payment(i))
   if(path==='payment_intents/pi_'+i+'?expand[]=latest_charge')return obj('payment_intent','pi_'+i,{customer:'cus_A',status:'succeeded',latest_charge:charge(i,refund)})
-  if(path==='charges/ch_'+i)return charge(i,refund)
+  if(path==='charges/ch_'+i)return charge(i,i===3&&current.latest_invoice.id==='in_4'?1000:refund)
   if(path==='invoices/in_'+i)return invoice(i)
   throw Error('unrecognized mock read')
 }
@@ -96,12 +96,14 @@ try {
   assert.equal((await ledger()).revision,1)
   await deliver({...paid,data:{object:invoice(2,'B')}},400)
   console.log('STRIPE_SIGNED_RAW_OFF_TENANT_RENEWAL_PASS')
+  await deliver(event('recovery','invoice.paid',invoice(3)),503)
   current=sub(3,'past_due')
   current.latest_invoice.status='open'
   await deliver(event('late','invoice.payment_failed',invoice(3)))
   await deliver(event('older','invoice.paid',invoice(2)))
   assert.equal((await inspect('A')).billingStatus,'past_due')
   assert.deepEqual((await inspect('A')).currentPeriodEndsAt,period(now+month*2))
+  await deliver(event('recovery','invoice.paid',invoice(3)),503)
   current=sub(3)
   offline=true
   await deliver(event('recovery'),503)
@@ -117,6 +119,7 @@ try {
   current=sub(3)
   await deliver(event('undo','customer.subscription.updated',current))
   assert.equal((await inspect('A')).cancelAtPeriodEnd,false)
+  await deliver(event('partial','charge.refunded',charge(3,250)),503)
   refund=250
   await deliver(event('partial','charge.refunded',charge(3,250)))
   assert.equal((await ledger()).refunded,250)
@@ -156,6 +159,7 @@ try {
   },secret)
   const pending=deliver(event('delayed','invoice.paid',invoice(4)),503,stale)
   await entered
+  await deliver(event('deleted','customer.subscription.deleted',sub(4,'canceled')),503)
   current=sub(4,'canceled')
   await deliver(event('deleted','customer.subscription.deleted',current))
   resume()

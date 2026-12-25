@@ -53,6 +53,11 @@ function verify(raw:Buffer,signature:string,secret:string) {
   if(!kind)return null
   return {key,type,kind,data:object(record(event.data).object,kind)}
 }
+function invoiceCreated(invoice:Record<string,unknown>) {
+  const created=invoice.created
+  check(typeof created==='number' && Number.isSafeInteger(created) && created>0)
+  return created
+}
 function invoiceSub(invoice:Record<string,unknown>) {
   const parent=record(invoice.parent)
   check(parent.type==='subscription_details')
@@ -63,17 +68,22 @@ function invoiceSub(invoice:Record<string,unknown>) {
 async function resolve(event:NonNullable<ReturnType<typeof verify>>,read:Read) {
   const {kind,data}=event
   if(kind==='subscription')return {sub:id(data.id,'sub'),customer:id(data.customer,'cus')}
-  if(kind==='invoice')return {sub:invoiceSub(data),customer:id(data.customer,'cus'),invoice:id(data.id,'in')}
+  if(kind==='invoice')return {sub:invoiceSub(data),customer:id(data.customer,'cus'),invoice:id(data.id,'in'),created:invoiceCreated(data)}
   const cid=id(kind==='charge'?data.id:data.charge,'ch')
   const charge=object(await read('charges/'+cid),'charge')
   check(charge.id===cid && (kind!=='charge'||data.customer===charge.customer))
+  if(kind==='charge'){
+    const refunded=data.amount_refunded
+    check(typeof refunded==='number' && Number.isSafeInteger(refunded) && refunded>0)
+    if(typeof charge.amount_refunded!=='number'||charge.amount_refunded<refunded)throw Error('REFUND_NOT_VISIBLE')
+  }
   const pi=id(charge.payment_intent,'pi')
   const payment=object(single(await read('invoice_payments?status=paid&payment[type]=payment_intent&payment[payment_intent]='+pi)),'invoice_payment')
   check(payment.status==='paid' && record(payment.payment).type==='payment_intent' && record(payment.payment).payment_intent===pi)
   const iid=id(payment.invoice,'in')
   const invoice=object(await read('invoices/'+iid),'invoice')
   check(invoice.id===iid && invoice.customer===charge.customer && invoice.status==='paid')
-  return {sub:invoiceSub(invoice),customer:id(charge.customer,'cus'),invoice:iid,charge:cid}
+  return {sub:invoiceSub(invoice),customer:id(charge.customer,'cus'),invoice:iid,charge:cid,created:invoiceCreated(invoice)}
 }
 
 // The webhook is a trigger. Neither delivery order nor event.created grants access.
@@ -89,7 +99,7 @@ async function reconcile(b:Binding,read:Read,now:number) {
   const terminal=sub.status==='canceled'
   if(b.status==='canceled' && !terminal) throw Error('TERMINAL_SUBSCRIPTION')
   if(terminal || sub.status==='past_due' || sub.status==='unpaid'){
-    return {invoice,status:terminal?'canceled':'past_due',period:b.period,cancel:!terminal&&sub.cancel_at_period_end,
+    return {invoice,created:invoiceCreated(inv),status:terminal?'canceled':'past_due',period:b.period,cancel:!terminal&&sub.cancel_at_period_end,
       refund:invoice===b.invoice?b.refunded:0}
   }
   check(sub.status==='active' && inv.status==='paid' && inv.amount_paid===b.amount && inv.amount_remaining===0)
@@ -109,7 +119,7 @@ async function reconcile(b:Binding,read:Read,now:number) {
     charge.refunded===(refund===b.amount))
   if(invoice===b.invoice && refund<b.refunded)throw Error('STALE_REFUND')
   const full=refund===b.amount
-  return {invoice,status:full?'past_due':'active',period:full?b.period:new Date(end*1000),
+  return {invoice,created:invoiceCreated(inv),status:full?'past_due':'active',period:full?b.period:new Date(end*1000),
     cancel:sub.cancel_at_period_end,refund,charge:cid}
 }
 
@@ -136,6 +146,12 @@ async function processEvent(db:PrismaClient,read:Read,event:NonNullable<ReturnTy
   const state=await reconcile(b,read,Math.floor(Date.now()/1000))
   const historical=source.invoice && source.invoice!==state.invoice
   if(!historical && source.charge && state.charge)check(source.charge===state.charge)
+  // A new invoice can be delivered before the subscription read reflects it.
+  // Never acknowledge that event as a historical invoice or swallow a delayed refund.
+  if(historical && source.created!==undefined && source.created>=state.created)throw Error('INVOICE_NOT_VISIBLE')
+  if(type==='customer.subscription.deleted' && state.status!=='canceled')throw Error('CANCELLATION_NOT_VISIBLE')
+  if(!historical && type==='invoice.paid' && state.status==='past_due' && !state.refund)throw Error('PAYMENT_NOT_VISIBLE')
+  if(!historical && type==='charge.refunded' && state.charge && state.refund<Number(event.data.amount_refunded))throw Error('REFUND_NOT_VISIBLE')
   const review=Boolean(source.charge || state.refund)
   const result=historical?'historical':state.refund===b.amount?'refunded':state.refund?'partial_refund':state.status
   return db.$transaction(async tx=>{
