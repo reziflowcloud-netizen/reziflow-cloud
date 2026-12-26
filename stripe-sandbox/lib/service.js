@@ -8,7 +8,7 @@ function same(left,right){
 export function transport(key,http=fetch){
   if(!/^rk_test_[A-Za-z0-9]{24,}$/.test(key||''))throw Error('sandbox reader required')
   return async path=>{
-    if(!/^(account|subscriptions\/sub_\w+\?expand\[\]=latest_invoice|payment_intents\/pi_\w+\?expand\[\]=latest_charge|charges\/ch_\w+|invoices\/in_\w+|invoice_payments\?(invoice=in_\w+&status=paid|status=paid&payment\[type\]=payment_intent&payment\[payment_intent\]=pi_\w+))$/.test(path))throw Error('read refused')
+    if(!/^(subscriptions\/sub_\w+\?expand\[\]=latest_invoice|payment_intents\/pi_\w+\?expand\[\]=latest_charge|charges\/ch_\w+|invoices\/in_\w+|invoice_payments\?(invoice=in_\w+&status=paid|status=paid&payment\[type\]=payment_intent&payment\[payment_intent\]=pi_\w+))$/.test(path))throw Error('read refused')
     const response=await http('https://api.stripe.com/v1/'+path,{method:'GET',redirect:'error',
       headers:{authorization:'Bearer '+key,'Stripe-Version':'2026-12-16.endive'},
       cache:'no-store',signal:AbortSignal.timeout(3500)})
@@ -16,9 +16,16 @@ export function transport(key,http=fetch){
     return response.json()
   }
 }
-export async function account(read,expected){
-  const a=await read('account')
-  if(a.object!=='account'||a.id!==expected||a.livemode===true)throw Error('sandbox mismatch')
+// Restricted keys do not expose /v1/account. The pinned account, test signing
+// secret and GET of its exact globally unique subscription scope this worker.
+export async function account(read,expected,b){
+  if(!b||b.account!==expected||!/^sub_[A-Za-z0-9]+$/.test(b.subscription))throw Error('sandbox mismatch')
+  const s=await read('subscriptions/'+b.subscription+'?expand[]=latest_invoice')
+  const invoice=s.latest_invoice
+  if(s.object!=='subscription'||s.livemode!==false||s.id!==b.subscription||s.customer!==b.customer||
+    s.items?.data?.length!==1||s.items.data[0].price?.id!==b.price||
+    invoice?.object!=='invoice'||invoice.livemode!==false||invoice.customer!==b.customer||
+    invoice.parent?.subscription_details?.subscription!==b.subscription)throw new Invalid()
 }
 async function binding(db,expected){
   const [b]=await db.$queryRaw`SELECT b.* FROM stripe_qa.binding b
@@ -63,7 +70,10 @@ async function enqueue(db,b,event){
 async function drain(db,read,expected,periodic){
   const b=await binding(db,expected)
   const deadline=Date.now()+29000
-  await account(read,expected)
+  try{await account(read,expected,b)}catch(error){
+    if(error instanceof Invalid)await db.$executeRaw`UPDATE stripe_qa.health SET needs_review=true WHERE singleton`
+    throw error
+  }
   const rows=await db.$queryRaw`SELECT id,trigger_data FROM stripe_qa.inbox
     WHERE status='pending' AND next_attempt<=now() ORDER BY next_attempt,id LIMIT 8`
   for(const row of rows){

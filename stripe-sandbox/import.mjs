@@ -15,7 +15,7 @@ export async function register(db,read,expected,b){
   assert.match(b.invoice,/^in_[a-zA-Z0-9]+$/)
   assert.equal(typeof b.cancel,'boolean')
   assert.ok(Number.isSafeInteger(b.period))
-  await account(read,expected)
+  await account(read,expected,b)
   const period=new Date(1000*b.period)
   const state=await reconcile({...b,amount:1000,currency:'pln',period,refunded:0},read,Math.floor(Date.now()/1000))
   assert.ok(state.invoice===b.invoice&&state.period.getTime()===period.getTime()&&

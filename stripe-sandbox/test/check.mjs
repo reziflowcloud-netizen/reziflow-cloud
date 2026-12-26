@@ -17,7 +17,8 @@ import cron from '../bundle/api/reconcile.js'
 assert.equal((await stripe.fetch(new Request('https://example.invalid'))).status,404)
 assert.equal((await cron.fetch(new Request('https://example.invalid'))).status,404)
 assert.throws(()=>transport('wrong-mode'))
-await assert.rejects(account(mock({}),'acct_B'))
+await assert.rejects(account(mock({}),'acct_B',{account:'acct_A',subscription:'sub_A'}))
+await assert.rejects(account(mock({i:1,start:1}),'acct_A',{account:'acct_A',subscription:'sub_A',customer:'cus_B',price:'price_A'}))
 const db=new pg.Pool({host:'127.0.0.1',port:55496,database:'sandbox_qa',user:'synthetic',
   password:process.env.QA_PASSWORD})
 const sql=async(q,args)=>(await db.query(q,args)).rows
