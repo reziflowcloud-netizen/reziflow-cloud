@@ -72,6 +72,9 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/lib/mcp/schemas.mjs']='65b394895599064272fa3d1ef650368521b631f7'
   expected['src/lib/mcp/server.mjs']='bba56a3b2627e12ad4f43059d0c4c0319f425d9f'
   expected['src/lib/analytics/caseBreakdown.ts']='a8b1d99010fe6b96fe1ab4b0a9972ccfddb65797'
+  // 8092224534: opt-in 365/90-day rehearsal for the loopback client pair only.
+  assert.equal(expected[core],'bba56a3b2627e12ad4f43059d0c4c0319f425d9f')
+  expected[core]='df5559469ac910384d644e8b6ea27dc3ed401225'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

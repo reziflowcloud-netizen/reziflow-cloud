@@ -40,4 +40,4 @@ jobs:
         run: |
           node tests/setup-analytics.mjs
           node tests/setup-mcp.mjs
-          node --test tenant-sandbox/test.mjs tests/mcp-demo-policy.mjs
+          node --test tenant-sandbox/test.mjs tests/mcp-demo-policy.mjs tests/mcp-eligibility-source.mjs
