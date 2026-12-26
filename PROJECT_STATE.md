@@ -289,4 +289,4 @@ isolation, and permissions unless a new task explicitly authorizes a change.
 
 ## Stripe Sandbox · 8099204882
 
-Standalone [Edge, Cron, private CRM and stop procedure](stripe-sandbox/README.md) on #103. The tested CRM slice uses the real billing guard and generated Prisma client. Local synthetic cancellation is separate from any provider event. No Live activation.
+Standalone [Edge, Cron, private CRM and stop procedure](stripe-sandbox/README.md) active on the isolated Free project. The real Sandbox subscription remained Starter and the scheduled reconciliation returned 200. The separate synthetic cloud fixture proved duplicate suppression, restart recovery, missed renewals and the Starter to Free limit change. The first natural webhook for the enrolled subscription is pending. No Live activation.

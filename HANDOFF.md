@@ -261,4 +261,4 @@ See [isolated worker](stripe-sandbox/README.md) for staging, synthetic coverage 
 
 ## Supabase Free Sandbox · 8099204882
 
-Use the [Edge installation](stripe-sandbox/README.md) instead of the earlier Vercel candidate. Dedicated Free project only. The Deno/Prisma fixture proves a signed synthetic event updates the test CRM client limit atomically. Scheduled Stripe GET and actual webhook delivery require separate remote evidence. Keep the 22 December binding and production billing untouched.
+The [Edge installation and evidence](stripe-sandbox/README.md) supersede the earlier Vercel candidate. The dedicated Free project now runs the restricted Sandbox reconciliation every 15 minutes. Its first independent run returned HTTP 200. The separate cloud fixture proved change of the actual test client limit and was retired. Check only for a natural delivery on the unchanged 22 December subscription. Do not replay or repeat activation.

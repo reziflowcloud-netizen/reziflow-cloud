@@ -1,6 +1,12 @@
 # Stripe Sandbox · Issue #57 / 8099204882
 
-**Delivery target** — one new dedicated EU project on Supabase Free in LegalHub C1 Synthetic Lab. No new Vercel project or access to the paused C1 lab, main CRM, MCP, paid organization or CRM keys. Use this plan only when an unused free slot, capacity and absence of paid options are confirmed. If any quota is exhausted, stop and investigate. Do not upgrade. Earlier Vercel files remain a local compatibility test, never deploy them. This repository change alone does not establish a remote connection.
+**Active target** — legalhub-stripe-sandbox, a dedicated EU project on Supabase Free in LegalHub C1 Synthetic Lab. No new Vercel project or access to the paused C1 lab, main CRM, MCP, paid organization or CRM keys. If any quota is exhausted, stop and investigate. Do not upgrade. Earlier Vercel files remain a local compatibility test, never deploy them. The steps below document the installation. Do not reapply it to the active target.
+
+## Verified 26 December 2026 UTC
+
+The deployed Edge handler uses #103 commit 5af211bcb3db35c486963ecbb65470ac7a86d3a0. A single verified 22 December binding was imported without replay. The restricted reader matched the subscription, customer, price, invoice and payment. Unsigned POST returned 400, unauthenticated sync returned 404, authenticated sync returned 200 with Starter active and a client limit of 100. At 18:00 the independent 15-minute job returned HTTP 200 after local PostgreSQL had stopped. Subsequent hardening replaced the persistent cron header in pg_net with a 60-second MAC. The updated SQL task returned 200 at 18:11. No natural delivery had arrived for the original subscription at that check. A zero-receipt unchanged reconciliation is expected. Do not generate an event on that subscription.
+
+The separate cloud trial used a fake provider and independent signed events. Two deliveries while offline returned 204 and left one pending item. The fixture changed from function version 1 to 2. At 18:08 its scheduler recovered one receipt. At 18:09 the next invoice was reconciled without a delivery. A 51st client was admitted on Starter and the test insert rolled back. Two deliveries of the new simulated cancellation produced exactly one canceled receipt. Both the Edge handler and the CRM limit guard denied client 51 on Free with 50 retained clients. Prisma confirmed the refusal over the TLS transaction pooler. This fixture did not call Stripe. Its schedule, endpoint and Edge credentials were removed, its binding paused and its worker disabled with zero sessions. Keep records for audit only.
 
 ## Build and verification
 
