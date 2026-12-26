@@ -1,3 +1,4 @@
+import {sessionPool} from './session-pool.mjs'
 import {tenantServer} from './tenant-mcp.mjs'
 import {tools} from '../current/tools.mjs'
 import {createRemoteReader} from '../current/https-client.mjs'
@@ -177,11 +178,8 @@ export function start(input,shared){
 }
 // One shared pool per isolate. Fetch one immutable pair before dispatch.
 // Never retry a request or serve a previous pair on a failed read.
-let current,pool,accepted
-async function resolvePilot(input){
-  if(input.proof!==undefined||input.config.enabled!==true||input.policy!=='TestRezidents.private.v1')deny()
-  const {project,deployment}=deliveryIdentity()
-  pool??=driver(input)
+let current,sessions,accepted
+async function resolvePilot(input,pool,{project,deployment}){
   const [row]=await protectedTransaction(pool,async tx=>{
     await tx.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
     return tx.$queryRaw`SELECT packet FROM pilot_control.receipt
@@ -209,8 +207,14 @@ export default async function handle(req,res){
   try{
     if(process.env.MCP_ENABLED!=='true'){res.writeHead(404);return res.end()}
     const input=JSON.parse(process.env.MCP_SERVING_CONFIG)
-    const app=input.config?.pilot!==undefined||input.policy!==undefined
-      ?await resolvePilot(input):(current??=start(input))
-    return await app.serve(req,res)
+    const pilot=input.config?.pilot!==undefined||input.policy!==undefined
+    if(pilot&&(input.proof!==undefined||input.config.enabled!==true||input.policy!=='TestRezidents.private.v1'))deny()
+    if(!pilot&&input.config?.enabled!==true){res.writeHead(404);return res.end()}
+    const identity=pilot?deliveryIdentity():null
+    sessions??=sessionPool(driver(input))
+    return await sessions.request(res,async pool=>{
+      const app=pilot?await resolvePilot(input,pool,identity):(current??=start(input,pool))
+      return app.serve(req,res)
+    })
   }catch{if(!res.headersSent)res.writeHead(503);res.end()}
 }

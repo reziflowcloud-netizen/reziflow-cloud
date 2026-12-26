@@ -1,3 +1,7 @@
+import {sessionPool} from '../serving/session-pool.mjs'
+import {protectedTransaction} from '../serving/ledger.mjs'
+import {EventEmitter} from 'node:events'
+import privateDriver from '../serving/generated-private/index.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:https'
@@ -67,7 +71,11 @@ test('signed CRM bridge and hosted organizations issuer with working durable gra
   const signing=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'})
   const input={config:{...config,tenantAccess:{enabled:true,peer:crm.publicKey}},signing:mcp.privateKey,
     jwks:{keys:[{...signing,kid:randomUUID(),alg:'RS256',use:'sig'}]},cookies:[random()],encryption:randomBytes(32).toString('base64')}
-  const boot=()=>launch('mcp',tenantServer(input,ledger,req=>trusted(req,issuer),bridge))
+  const sessions=sessionPool(ledger)
+  const boot=()=>{
+    const handler=launch('mcp',tenantServer(input,ledger,req=>trusted(req,issuer),bridge))
+    return (req,res)=>sessions.request(res,()=>handler(req,res))
+  }
   serve=boot()
   process.env.BRIDGE_CONFIG=JSON.stringify({config,signing:crm.privateKey,tenantAccess:{enabled:true,peer:mcp.publicKey}})
   process.env.MCP_BRIDGE_ENABLED='true'
@@ -165,4 +173,46 @@ test('signed CRM bridge and hosted organizations issuer with working durable gra
   await assert.rejects(call(b,'crm_help',{lang:'ru'}))
   assert.notEqual((await refresh(b)).status(),200)
   console.log('TENANT_HOSTED_PASS signed admission OAuth dynamic CRM immutable reports refresh restart revoke')
+})
+
+test('two actual private driver sessions release both backends and reconnect',async t=>{
+  assert.ok(!process.env.VERCEL)
+  const {ledger}=targetUrls()
+  const observer=new PrismaClient({datasourceUrl:ledger})
+  const clients=[0,1].map(()=>new privateDriver.PrismaClient({datasourceUrl:ledger+'?connection_limit=1'}))
+  t.after(()=>Promise.all([observer,...clients].map(c=>c.$disconnect())))
+  const pools=clients.map(sessionPool)
+  const query=db=>protectedTransaction(db,tx=>tx.$queryRawUnsafe('SELECT pg_backend_pid() AS id'))
+  const admitted=[Promise.withResolvers(),Promise.withResolvers()]
+  const responses=[new EventEmitter(),new EventEmitter()]
+  const pending=pools.map((pool,i)=>pool.request(responses[i],async db=>{
+    const [row]=await query(db)
+    admitted[i].resolve(row.id)
+  }))
+  const ids=await Promise.all(admitted.map((d,i)=>Promise.race([d.promise,pending[i]])))
+  assert.notEqual(ids[0],ids[1])
+  async function live(expected){
+    for(let i=0;i<80;i++){
+      const [row]=await observer.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE pid IN (${ids[0]},${ids[1]}) AND datname=current_database()`
+      if(row.n===expected)return
+      await new Promise(resolve=>setTimeout(resolve,25))
+    }
+    assert.fail('Unexpected number of retained PostgreSQL sessions')
+  }
+  await live(2)
+  responses[0].emit('finish')
+  await pending[0]
+  await live(1)
+  responses[1].emit('close')
+  await pending[1]
+  await live(0)
+  await pools[0].request(responses[0],async db=>{
+    const [row]=await query(db)
+    assert.ok(!ids.includes(row.id))
+    ids[0]=row.id
+    responses[0].emit('finish')
+  })
+  await live(0)
+  console.log('TENANT_SESSION_PASS backends 2 -> 1 -> 0 reconnect -> 0')
 })
