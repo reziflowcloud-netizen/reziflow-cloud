@@ -1,3 +1,4 @@
+import {activateFixture} from './stripe-lifecycle.activation.mjs'
 import assert from 'node:assert/strict'
 import {createHmac,randomBytes} from 'node:crypto'
 import {createServer} from 'node:http'
@@ -87,7 +88,9 @@ try {
     'INSERT INTO stripe_qa.rollback_log DEFAULT VALUES']){
     await assert.rejects(worker.$executeRawUnsafe(sql),e=>e.meta?.code==='42501')
   }
-  for(const c of ['A','B']){
+  await db.organization.create({data:{id:org('A'),slug:org('A'),name:org('A'),status:'active',plan:'free',billingProvider:'manual'}})
+  await activateFixture(db,org('A'),sub(1))
+  for(const c of ['B']){
     await db.organization.create({data:{id:org(c),slug:org(c),name:org(c),status:'active',plan:'starter',
       billingProvider:'stripe',billingCustomerId:'cus_'+c,billingSubscriptionId:'sub_'+c,billingPriceId:'price_'+c,
       billingStatus:'active',currentPeriodEndsAt:period(now+month)}})
