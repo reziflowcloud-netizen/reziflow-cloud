@@ -35,6 +35,7 @@ const PUBLIC_PATHS = [
   '/manifest.json',
   '/notification-sw.js',
   '/api/internal/notifications',
+  '/api/tenant-bridge', // signed MCP decision or session-bound OAuth consent only
   '/api/internal/meta-lead-ads',
   '/api/webhooks/meta/lead-ads',
   '/api/auth/login',
@@ -70,7 +71,7 @@ export async function middleware(request: NextRequest) {
 
   if (isPublic) {
     const addConferenceAttribution = async (response: NextResponse) => {
-      if (pathname === '/conference/demo') return response
+      if (pathname === '/conference/demo' || pathname === '/api/tenant-bridge') return response
       const resolved = await resolveConferenceAttribution(request)
       if (resolved?.newToken) setConferenceAttributionCookie(response, resolved.newToken)
       return response
