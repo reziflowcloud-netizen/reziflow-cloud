@@ -87,7 +87,7 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/app/settings/ai-connections/TenantConnections.tsx']='615e15db2cbd51d2a0ae6083052b53f73163007b'
   // 8099204882 adds a separate issuer for admitted organizations.
   assert.equal(expected[core],'47662b55c03760aa2bbc423e3cf786aa8c9873bc')
-  expected[core]='4bfa2a6441cfffef00dc554efa2ed415a7428a80'
+  expected[core]='5a4e4cba33f4822eaa2f2d0b14a0327f098966f2'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

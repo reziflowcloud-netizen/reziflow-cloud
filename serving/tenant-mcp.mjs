@@ -103,8 +103,9 @@ export function tenantServer(input,db,guard,bridge){
     if(!pin||pin.id!==p.id)deny()
     return exchange(keys,c.crmOrigin+route+'?tenant=1',{actor:principal(p),pin,cmd})
   }
+  const descriptions=tools(()=>deny()).descriptions
   const currentTools={
-    descriptions:tools(()=>deny()).descriptions,
+    descriptions:{...descriptions,crm_query:descriptions.crm_query.replace('Synthetic current CRM.', 'Current CRM of the authorized organization.')},
     register(add){
       tools(()=>deny()).register((name,request,response,run)=>{
         if(name==='crm_help')return add(name,request,response,run)

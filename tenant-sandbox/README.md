@@ -7,7 +7,13 @@ legalhub-organizations-chatgpt and legalhub-organizations-claude with their
 respective configured callbacks and PKCE. The organization CRM bridge runs
 inside CRM. The MCP handler has private-store access only.
 
-## What the administrator does
+## Hosted admission and consent
+
+In the companion CRM checkout the trusted operator runs `node scripts/tenant-admission.mjs plan` with the protected profile over stdin and action admit. Match the issuer, CRM origin, peer fingerprint, organization, administrator and approval reference. Preserve the reference and submit the same approved target and planHash with `apply`. For removal use action revoke and the original reference with a fresh plan. Never pass the profile on a command line. No new code, SQL or deployment is required per organization.
+
+The admitted administrator opens /settings/ai-connections and selects each provider separately. Use the exact displayed HTTPS MCP URL and client ID. Reports contain only frozen aggregates with suppression. Current access additionally discloses individual results, small groups, financial sums and links. Consent identifies the organization by name. Check connected status after authorization. Revoke in the same settings before offboarding. Do not mix the loopback test instructions below with hosted onboarding.
+
+## What the administrator does in the loopback test
 
 1. Sign in with a personal administrator account. Open Settings → ChatGPT and Claude connections. The normal Next.js settings menu and page show the controls only to an admitted administrator.
 2. Select reports or reports plus current data separately for each provider. Reports use the immutable Analytics release, k=5 and joint suppression. Current access explicitly includes small groups, amounts, statuses, responsible staff labels, individual results and CRM links. It excludes contacts, file contents and messages.
