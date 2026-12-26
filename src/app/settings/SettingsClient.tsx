@@ -1,5 +1,7 @@
 // src/app/settings/page.tsx
 'use client'
+import { useDemoNavigation } from '@/context/DemoNavigation'
+import { passwordDemoSetting } from '@/lib/conferenceDemo'
 import NotificationBell from '@/components/NotificationBell'
 import NotificationIcon from '@/components/NotificationIcon'
 import Link from 'next/link'
@@ -10,6 +12,7 @@ import { notificationText } from '@/lib/notificationI18n'
 import { mosCatalogText } from '@/lib/mosCatalogI18n'
 
 export default function SettingsClient({ canManageAll, canManageBilling, canManageMcp=false }: { canManageAll: boolean; canManageBilling: boolean; canManageMcp?:boolean }) {
+  const demo = useDemoNavigation()
   const { t, lang } = useLanguage()
   const notificationsAvailable = useNotificationFeature()
 
@@ -112,7 +115,7 @@ export default function SettingsClient({ canManageAll, canManageBilling, canMana
       <NotificationBell /></div>
       <div className="page-body">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16, maxWidth: 900 }}>
-          {items.map(item => (
+          {items.filter(item => demo !== 'password' || passwordDemoSetting(item.href)).map(item => (
             <Link key={item.href} href={item.href} style={{ textDecoration: 'none' }}>
               <div className="card" style={{ cursor: 'pointer', height: '100%' }}>
                 <div style={{ fontSize: 32, marginBottom: 12 }}>{item.icon}</div>

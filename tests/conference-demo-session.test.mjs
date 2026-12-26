@@ -140,6 +140,15 @@ test('public demo is read-only even on marketing APIs and refuses payment and co
   }
   const shared = await signToken({ id: 8, role: 'employee', sessionMode: 'conference_demo',
     sharedDemo: true, organizationId: 'synthetic-shared' }, '4h')
+  for (const path of ['/settings','/settings/statuses','/settings/lead-sources','/settings/services']) {
+    assert.equal(await check(path,'GET',shared),200)
+    assert.equal(await check(path,'GET'),307)
+    assert.equal(await check(path,'POST',shared),307)
+  }
+  for (const path of ['/settings/ai-connections','/settings/users','/settings/billing','/settings/services/hidden'])
+    assert.equal(await check(path,'GET',shared),307)
+  for (const path of ['/api/statuses','/api/lead-sources','/api/services'])
+    assert.equal(await check(path,'POST',shared),403)
   assert.equal(await check('/api/clients/example', 'PATCH', shared), 200)
   assert.equal(await check('/api/clients/example', 'DELETE', shared), 403)
   assert.equal(await check('/api/cases/example/payments', 'POST', normalToken), 200)

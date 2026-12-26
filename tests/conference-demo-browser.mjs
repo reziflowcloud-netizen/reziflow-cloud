@@ -154,13 +154,51 @@ try{
         assert.equal(new URL(page.url()).pathname,'/dashboard')
         assert.equal((await read('/api/auth/me')).id,user.id)
       }
+      const before=process.argv.includes('--released-menu')
+      const admin=kind==='regular'
+      const available=admin||(!before&&kind==='shared')
+      if(width===390){
+        await page.locator('button[aria-controls="mobile-more-sheet"]').click()
+        await page.locator('#mobile-more-sheet').waitFor()
+      }
+      const menu=page.locator(width===390?'#mobile-more-sheet a[href="/settings"]':'a.sidebar-item[href="/settings"]')
+      const shown=available||(before&&width===1440)
+      if(shown){
+        await menu.click({timeout:6000})
+        await page.waitForURL(base+(available?'/settings':'/dashboard'),{timeout:8000})
+      }else assert.equal(await menu.count(),0)
+      await page.goto(base+'/settings')
+      assert.equal(new URL(page.url()).pathname,available?'/settings':'/dashboard')
+      const ai=page.locator('a[href="/settings/ai-connections"]')
+      assert.equal(await ai.count(),admin?1:0)
+      if(admin){
+        await ai.click()
+        await page.waitForURL(base+'/settings/ai-connections')
+      }else if(available){
+        await page.locator('a[href="/settings/statuses"]').click()
+        await page.waitForURL(base+'/settings/statuses')
+        assert.equal((await read('/api/billing')).status,403)
+      }
+      await page.goto(base+'/settings/ai-connections')
+      assert.equal(new URL(page.url()).pathname,admin?'/settings/ai-connections':'/dashboard')
+      if(admin)for(const name of ['ChatGPT','Claude'])await page.getByRole('heading',{name,exact:true}).waitFor()
+      assert.equal((await read('/api/auth/me')).id,user.id)
+      assert.equal(await page.evaluate(async()=>(await fetch('/api/auth/logout',{method:'POST'})).status),200)
+      await page.goto(base+'/settings')
+      assert.equal(new URL(page.url()).pathname,'/login')
+      const next=admin?shared:regular
+      assert.equal(await page.evaluate(async data=>(await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).status,{email:next.email,password}),200)
+      await page.goto(base+'/settings')
+      assert.equal(new URL(page.url()).pathname,before&&admin?'/dashboard':'/settings')
+      assert.equal((await read('/api/auth/me')).id,next.id)
+      assert.equal(await ai.count(),admin?0:1)
+      console.log('MENU_PASS',host,width,kind,{shown,available,admin})
     }finally{await ctx.close()}
   }
   if(!process.argv.includes('--baseline')){
     await start(visitor)
     for(const width of [390,1440]){
-      for(const kind of ['public','regular','shared'])await run(width,kind)
-      await run(width,'public',hosts[1])
+      for(const host of hosts)for(const kind of ['public','regular','shared'])await run(width,kind,host)
     }
   }
   await start(shared)

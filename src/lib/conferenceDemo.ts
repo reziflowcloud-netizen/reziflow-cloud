@@ -49,6 +49,11 @@ export function isConferenceDemoSession(user: unknown): boolean {
     && (user as { sessionMode?: unknown }).sessionMode === CONFERENCE_DEMO_SESSION_MODE)
 }
 
+// Password demo exposes only catalogues whose writes are already denied below.
+export function passwordDemoSetting(path: string) {
+  return ['/settings', '/settings/statuses', '/settings/lead-sources', '/settings/services'].includes(path)
+}
+
 export function isConferenceDemoPageBlocked(pathname: string) {
   return BLOCKED_PAGE_PREFIXES.some(prefix => matchesPrefix(pathname, prefix))
 }

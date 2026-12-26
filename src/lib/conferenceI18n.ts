@@ -16,7 +16,7 @@ export type ConferenceCopy = {
   benefits: Benefit[]
   note: string
   demoUnavailable: string
-  demoBar: { title: string; text: string; register: string; login: string }
+  demoBar: { title: string; mobileTitle: string; text: string; register: string; login: string }
 }
 
 const uk: ConferenceCopy = {
@@ -51,6 +51,7 @@ const uk: ConferenceCopy = {
   demoUnavailable: 'Демо тимчасово недоступне. Спробуйте ще раз пізніше або створіть власну організацію.',
   demoBar: {
     title: 'Ви у спільному інтерактивному demo',
+    mobileTitle: 'Демо · Лише перегляд',
     text: 'Демо доступне лише для перегляду. Зареєструйтеся, щоб працювати зі своїми даними.',
     register: 'Створити свою організацію',
     login: 'Увійти у свій акаунт',
@@ -80,6 +81,7 @@ const pl: ConferenceCopy = {
   demoUnavailable: 'Demo jest chwilowo niedostępne. Spróbuj ponownie później albo utwórz własną organizację.',
   demoBar: {
     title: 'Korzystasz ze wspólnego interaktywnego demo',
+    mobileTitle: 'Demo · Tylko do odczytu',
     text: 'Wersja demo jest tylko do odczytu. Zarejestruj się, aby pracować na własnych danych.',
     register: 'Utwórz swoją organizację',
     login: 'Zaloguj się na swoje konto',
@@ -109,6 +111,7 @@ const ru: ConferenceCopy = {
   demoUnavailable: 'Демо временно недоступно. Попробуйте позже или создайте собственную организацию.',
   demoBar: {
     title: 'Вы находитесь в общем интерактивном демо',
+    mobileTitle: 'Демо · Только просмотр',
     text: 'Демо доступно только для просмотра. Зарегистрируйтесь, чтобы работать со своими данными.',
     register: 'Создать свою организацию',
     login: 'Войти в свой аккаунт',
@@ -138,6 +141,7 @@ const en: ConferenceCopy = {
   demoUnavailable: 'The demo is temporarily unavailable. Try again later or create your own organization.',
   demoBar: {
     title: 'You are using the shared interactive demo',
+    mobileTitle: 'Demo · Read-only',
     text: 'This demo is read-only. Sign up to work with your own data.',
     register: 'Create your organization',
     login: 'Sign in to your account',

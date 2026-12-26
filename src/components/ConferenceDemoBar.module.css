@@ -23,6 +23,10 @@
   font-size: 13px;
 }
 
+.mobileTitle {
+  display: none;
+}
+
 .copy span {
   color: #c6dae7;
   font-size: 11px;
@@ -81,6 +85,11 @@
     padding: 9px 12px;
   }
 
+  .mobileTitle {
+    display: block;
+  }
+
+  .desktopTitle,
   .copy span {
     display: none;
   }

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from './lib/authToken'
 import {
   publicDemoRequestBlocked,
+  passwordDemoSetting,
   isConferenceDemoApiBlocked,
   isConferenceDemoPageBlocked,
   isConferenceDemoSession,
@@ -98,7 +99,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.json({error:'Forbidden'}, {status:403})
   }
   if (isConferenceDemoSession(payload)) {
-    if (isConferenceDemoPageBlocked(pathname)) {
+    const catalogue = payload.sharedDemo === true && payload.role === 'employee' &&
+      ['GET', 'HEAD'].includes(request.method) && passwordDemoSetting(pathname)
+    if (!catalogue && isConferenceDemoPageBlocked(pathname)) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }
     if (pathname.startsWith('/api/') && isConferenceDemoApiBlocked(pathname, request.method)) {

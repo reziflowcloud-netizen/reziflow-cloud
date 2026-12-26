@@ -1,4 +1,5 @@
 'use client'
+import { useDemoNavigation } from '@/context/DemoNavigation'
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
@@ -74,6 +75,7 @@ function SheetIcon({ type }: { type: 'tasks' | 'stages' | 'calendar' | 'settings
 export default function MoreBottomSheet({ open, pathname, user, onClose, onLogout }: MoreBottomSheetProps) {
   const { lang, setLang } = useLanguage()
   const labels = LABELS[lang]
+  const demo = useDemoNavigation()
   const sheetRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const dragStartRef = useRef<number | null>(null)
@@ -124,11 +126,11 @@ export default function MoreBottomSheet({ open, pathname, user, onClose, onLogou
 
   if (!open) return null
 
-  const canOpenSettings = Boolean(
+  const canOpenSettings = demo === 'password' || (demo === null && Boolean(
     user
     && !user.isConferenceDemo
     && (user.role === 'admin' || user.role === 'owner'),
-  )
+  ))
   const roleLabel = user?.role === 'admin' || user?.role === 'owner' ? labels.administrator : labels.employee
   const destinations: Array<{ key: 'tasks' | 'stages' | 'calendar' | 'settings'; href: string }> = [
     { key: 'tasks', href: '/tasks' },
