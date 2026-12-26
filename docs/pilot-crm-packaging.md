@@ -10,7 +10,7 @@
 
 ## Offline build
 
-Use a full clone including #98, Node 24.14.0, Git and tar. Keep automatic publication disabled. A plain Git checkout lacks the generated bridge. The candidate gate compares runtime inputs against the released CRM and accepts only the reviewed conference demo route change. It pins the bridge, middleware and both service bundles independently.
+Use a full clone including #98, Node 24.14.0, Git and tar. Keep automatic publication disabled. A plain Git checkout lacks the generated bridge. The candidate gate compares runtime inputs against the released CRM and accepts only the reviewed conference demo route, visitor policy and middleware changes. It pins the bridge, middleware and both service bundles independently.
 
 ```sh
 export NEXT_TELEMETRY_DISABLED=1

@@ -11,6 +11,7 @@ import http from 'node:http'
 import {setTimeout as delay} from 'node:timers/promises'
 import {PrismaClient} from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import {seedPublicDemo} from '../scripts/demo-public.mjs'
 import {chromium} from 'playwright'
 
 const uri=new URL(process.env.AI_SETTINGS_QA_URL)
@@ -58,7 +59,10 @@ try{
   for(let i=0;i<3;i++)ids.push((await db.organization.create({data:{name:'Synthetic '+i,slug:randomUUID()}})).id)
   const password=randomBytes(32).toString('hex'),hash=await bcrypt.hash(password,10)
   const create=(organizationId,role)=>db.user.create({data:{organizationId,role,email:randomUUID()+'@example.test',password:hash,name:'Fixture'}})
-  const visitor=await create(ids[0],'employee'),shared=await create(ids[1],'admin'),regular=await create(ids[2],'admin')
+  const sample=await seedPublicDemo()
+  const visitor={id:sample.userId,organizationId:sample.organizationId}
+  const demoCase=await db.case.findFirstOrThrow({where:{organizationId:sample.organizationId,assignedToId:sample.userId},select:{id:true}})
+  const unmarked=await create(ids[0],'employee'),shared=await create(ids[1],'admin'),regular=await create(ids[2],'admin')
   const other=await db.client.create({data:{organizationId:ids[2],firstName:'Synthetic',lastName:'Foreign'}})
   const start=async (person,id=String(person.id))=>{
     await stop()
@@ -96,7 +100,7 @@ try{
       const cookie=(await ctx.cookies(base)).find(c=>c.name==='auth-token')
       console.log(width,host,kind,url.pathname,me.status,trace.map(x=>[x.path,x.status,x.issued,x.sent]))
       assert.equal(url.origin,base)
-      if(['collision','privileged','invalid'].includes(kind)){
+      if(['collision','privileged','invalid','unmarked'].includes(kind)){
         if(process.argv.includes('--baseline')){
           assert(cookie?.secure&&cookie.httpOnly)
           assert(trace.some(x=>x.path==='/dashboard'&&x.sent&&x.status===307))
@@ -118,6 +122,29 @@ try{
       assert.equal(me.isConferenceDemo,kind!=='regular')
       if(kind!=='shared')assert.equal(trace.find(x=>x.path==='/conference/demo')?.issued,kind!=='regular')
       assert(trace.some(x=>x.path==='/dashboard'&&x.sent&&x.status===200))
+      if(kind==='public'){
+        const results=await page.evaluate(async id=>{
+          const requests=[
+            ['/api/cases/'+id+'/payments','POST'],['/api/cases/'+id,'PATCH'],
+            ['/api/cases/'+id,'DELETE'],['/api/billing/checkout','POST'],['/api/contact','POST'],
+            ['/api/partner/referrals','POST'],['/api/auth/forgot-password','POST'],
+            ['/api/mcp-connections','GET'],['/bridge?status=1','GET'],['/bridge?manage=1','GET'],
+          ]
+          return Promise.all(requests.map(async ([path,method])=>(await fetch(path,{method,redirect:'manual'})).status))
+        },demoCase.id)
+        assert.deepEqual(results,Array(results.length).fill(403))
+        for(const resource of ['clients','leads','tasks','cases']){
+          const response=await page.evaluate(async path=>{
+            const r=await fetch(path)
+            return [r.status,(await r.text()).includes('Demo')]
+          },'/api/'+resource)
+          assert.equal(response[0],200,resource)
+          if(resource==='clients')assert(response[1],'sample client missing')
+        }
+        assert.equal((await read('/api/cases/'+demoCase.id)).status,200)
+        assert.equal(await db.payment.count({where:{caseId:demoCase.id}}),0)
+        console.log('PUBLIC_DEMO_READ_ONLY_PASS',width)
+      }
       if(kind!=='regular'){
         assert.equal(me.role,'employee')
         assert.equal((await read('/api/clients/'+other.id)).status,404)
@@ -143,6 +170,8 @@ try{
     await run(1440,'shared')
     await db.user.update({where:{id:shared.id},data:{role:'employee'}})
     await run(390,'collision')
+    await start(unmarked)
+    await run(390,'unmarked')
     await start(regular)
     await run(1440,'privileged')
     await start(visitor,visitor.id+'bad')

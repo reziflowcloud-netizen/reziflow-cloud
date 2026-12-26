@@ -1,5 +1,10 @@
 # Project State
 
+## Issue 57 / 8090061778 · isolated candidate
+
+[Dedicated synthetic demo and CRM-only rollout](docs/public-demo-release.md) supersedes the provisioning notes below. No Production change. Current operator binding comparison remains unknown. Preserve the existing shared login, current pilot services, and the previous CRM alias target.
+
+
 ## Public demo candidate · Issue 57 / 8066967755
 
 [Live release](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8066808254) remains CRM 698d128 with adapter, authority and MCP 6b57342. See [offline staging and rollback](docs/pilot-crm-packaging.md). No promotion is part of this change.
