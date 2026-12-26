@@ -254,3 +254,11 @@ For every follow-up:
 
 ## Issue 57 / 8090061778 · Stripe isolated only
 The #53 signed activation callback and #93 restricted lifecycle are now exercised together in tests/stripe-lifecycle.mjs. See docs/stripe-lifecycle-qa.md. STRIPE_53_TO_93_PASS covers a synthetic Free to Starter transaction, rollback and concurrent duplicate deliveries. No provider payment, Checkout or service activation is part of this test. Keep billing OFF. The original sandbox order remains evidence and must not be replayed.
+
+## Sandbox automation candidate · 8092078949
+
+See [isolated worker](stripe-sandbox/README.md) for staging, synthetic coverage and the external approval package. No remote handler active. Keep the #93 local route and the verified single binding unchanged.
+
+## Supabase Free Sandbox · 8099204882
+
+The [Edge installation and evidence](stripe-sandbox/README.md) supersede the earlier Vercel candidate. The dedicated Free project now runs the restricted Sandbox reconciliation every 15 minutes. Its first independent run returned HTTP 200. The separate cloud fixture proved change of the actual test client limit and was retired. Check only for a natural delivery on the unchanged 22 December subscription. Do not replay or repeat activation.

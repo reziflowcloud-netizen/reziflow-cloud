@@ -1,0 +1,7 @@
+{
+  "framework": null,
+  "git": {"deploymentEnabled": false},
+  "regions": ["dub1"],
+  "functions": {"api/*.js": {"maxDuration":60}},
+  "crons": [{"path": "/api/reconcile", "schedule": "*/15 * * * *"}]
+}

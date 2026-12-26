@@ -1,0 +1,51 @@
+name: Sandbox worker
+on:
+  pull_request:
+    branches: [codex/billing-8060692963, main]
+    paths:
+      - 'stripe-sandbox/**'
+      - 'src/lib/stripeLifecycle.ts'
+      - 'src/lib/billing.ts'
+      - 'prisma/schema.prisma'
+      - 'certs/supabase-prod-ca-2021.pem'
+      - '.github/workflows/stripe-independent.yml'
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: localFixtureOnly
+          POSTGRES_DB: sandbox_qa
+        ports:
+          - 55496:5432
+        options: >-
+          --health-cmd "pg_isready -U synthetic -d sandbox_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: stripe-sandbox
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: cd .. && npm ci --ignore-scripts --no-fund --no-audit && npx prisma generate
+      - run: npm run stage
+      - run: ./node_modules/.bin/deno check --no-lock --node-modules-dir=none edge-out/supabase/functions/legalhub-sandbox/index.ts
+      - run: ./node_modules/.bin/deno check --no-lock --node-modules-dir=none lab-out/supabase/functions/legalhub-fixture/index.ts
+      - run: npm ci --prefix bundle --ignore-scripts --no-fund --no-audit
+      - run: npm test
+        env:
+          QA_PASSWORD: localFixtureOnly
+          TZ: Europe/Warsaw

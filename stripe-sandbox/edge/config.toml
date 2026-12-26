@@ -1,0 +1,6 @@
+project_id = "legalhub-isolated-sandbox"
+
+[functions.legalhub-sandbox]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/legalhub-sandbox/index.ts"
