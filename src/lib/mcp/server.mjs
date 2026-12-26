@@ -37,6 +37,14 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
        clients.length!==2||clients.some(c=>!c.client_id.startsWith('current-fixture-')))throw Error('DETAIL_MODE_REFUSED')
     app.use((req,res,next)=>req.socket.remoteAddress==='127.0.0.1'?next():res.sendStatus(403))
   }
+  // Only the separate two-provider loopback rehearsal may exercise the pilot
+  // lifetime outside the signed authority. Keep all other profiles unchanged.
+  const rehearsal=store?.policy==='tenant-consent-loopback-v1'
+  if(rehearsal&&(!syntheticHttp||!synthetic||pilot||detailApp||process.env.VERCEL||pathPrefix||
+      base.hostname!=='127.0.0.1'||base.protocol!=='http:'||!store.requireConsent||
+      clients.length!==2||clients[0].client_id!=='synthetic-chatgpt'||clients[1].client_id!=='synthetic-claude'))
+    throw Error('TENANT_REHEARSAL_REFUSED')
+  const durable=Boolean(servingAuthority)||rehearsal
   const label='SYNTHETIC ONLY - NOT LIVE CRM DATA'
   if(analytics?.syntheticOnly && !pilot)throw Error('PILOT_REFUSED')
   if(fixture!==undefined){
@@ -84,7 +92,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     features:{devInteractions:{enabled:false},revocation:{enabled:true,allowedPolicy:(_ctx,client,token)=>client.clientId===token.clientId},userinfo:{enabled:false},
       resourceIndicators:{enabled:true,defaultResource:()=>{throw new errors.InvalidTarget()},useGrantedResource:()=>false,
         getResourceServerInfo:async(_ctx,target)=>{if(target!==resource)throw new errors.InvalidTarget();return {scope:supported.join(' '),audience:resource,accessTokenFormat:'opaque',accessTokenTTL:300}}}},
-    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:servingAuthority?90*86400:3600,Grant:servingAuthority?365*86400:3600,Session:3600,Interaction:300,IdToken:300},
+    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:durable?90*86400:3600,Grant:durable?365*86400:3600,Session:3600,Interaction:300,IdToken:300},
     issueRefreshToken:(ctx,client,source)=>client.grantTypeAllowed('refresh_token')&&source.scopes.has('offline_access')&&ctx.oidc.grant.getOIDCScopeFiltered(['offline_access'])==='offline_access',rotateRefreshToken:true,
     extraTokenClaims:async(ctx)=>{if(ctx.oidc.params.resource!==resource)throw new errors.InvalidTarget();return undefined},
     revokeGrantPolicy:()=>true,
@@ -152,7 +160,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     // Chromium applies form-action to redirects too. Permit only this exact,
     // provider-validated preregistered callback origin, never an arbitrary URL.
     res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
-    const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection '+(servingAuthority?'for up to one year with a 90-day refresh inactivity limit':'for up to one hour')+' without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
+    const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection '+(durable?'for up to one year with a 90-day refresh inactivity limit':'for up to one hour')+' without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
     const option=requested(details)?'<p>TestRezidents · Только вымышленные данные. Дополнительно разрешить этой организации и выбранному приложению чтение актуальных сумм, малых выборок, статусов, меток сотрудников и ссылок на дела. Без контактов, файлов, переписки и изменений. Отзыв в CRM /bridge?manage=1.</p><button name="decision" value="current">Разрешить текущие данные и отчёты</button>':''
     res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${synthetic?'<p>'+label+'</p>':''}<p>${detailApp?'Allow this separate client to read current CRM counts including small groups, financial sums and paged individual records with links. No messages, credentials, personal contact fields, file contents or changes.':'Standard access includes frozen privacy-protected reports. No CRM changes.'}</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}">${option}<button name="decision" value="allow">Allow reports only</button><button name="decision" value="deny">Deny</button></form>`)
   }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent(pathPrefix+'/consent/'+req.params.uid));next(error)}})

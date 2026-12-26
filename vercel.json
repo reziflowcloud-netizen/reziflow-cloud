@@ -5,6 +5,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/tenant-consent-8092224534": false,
       "codex/status-8064495284": false,
       "codex/current-8061471434": false,
       "codex/case-breakdown-8060532415": false,
