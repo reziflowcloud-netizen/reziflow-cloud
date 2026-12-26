@@ -258,3 +258,7 @@ The #53 signed activation callback and #93 restricted lifecycle are now exercise
 ## Sandbox automation candidate · 8092078949
 
 See [isolated worker](stripe-sandbox/README.md) for staging, synthetic coverage and the external approval package. No remote handler active. Keep the #93 local route and the verified single binding unchanged.
+
+## Supabase Free Sandbox · 8099204882
+
+Use the [Edge installation](stripe-sandbox/README.md) instead of the earlier Vercel candidate. Dedicated Free project only. The Deno/Prisma fixture proves a signed synthetic event updates the test CRM client limit atomically. Scheduled Stripe GET and actual webhook delivery require separate remote evidence. Keep the 22 December binding and production billing untouched.

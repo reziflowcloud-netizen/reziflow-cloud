@@ -5,6 +5,8 @@ on:
     paths:
       - 'stripe-sandbox/**'
       - 'src/lib/stripeLifecycle.ts'
+      - 'src/lib/billing.ts'
+      - 'prisma/schema.prisma'
       - '.github/workflows/stripe-independent.yml'
 permissions:
   contents: read
@@ -37,7 +39,9 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: cd .. && npm ci --ignore-scripts --no-fund --no-audit && npx prisma generate
       - run: npm run stage
+      - run: ./node_modules/.bin/deno check --no-lock --node-modules-dir=none edge-out/supabase/functions/legalhub-sandbox/index.ts
       - run: npm ci --prefix bundle --ignore-scripts --no-fund --no-audit
       - run: npm test
         env:

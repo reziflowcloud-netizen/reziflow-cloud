@@ -16,7 +16,7 @@ export function mock(state){
     const i=state.i
     if(path==='account')return {id:'acct_A',object:'account'}
     if(path==='subscriptions/sub_A?expand[]=latest_invoice')return obj('subscription','sub_A',{
-      customer:'cus_A',status:'active',cancel_at_period_end:!!state.cancel,latest_invoice:invoice(i),
+      customer:'cus_A',status:state.canceled?'canceled':'active',cancel_at_period_end:!!state.cancel,latest_invoice:invoice(i),
       items:single({current_period_end:state.start+i*86400,quantity:1,price:obj('price','price_A',{
         unit_amount:state.amount??1000,currency:'pln',recurring:{interval:'month',interval_count:1,usage_type:'licensed'}})})})
     if(path==='invoice_payments?invoice=in_'+i+'&status=paid')return single(obj('invoice_payment','inpay_'+i,{

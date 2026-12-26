@@ -286,3 +286,7 @@ Fixes development thread. Scope each future finding as an independent
 maintenance/refinement task. Preserve the accepted navigation, responsive
 structure, routing semantics, authentication behavior, business logic, tenant
 isolation, and permissions unless a new task explicitly authorizes a change.
+
+## Stripe Sandbox · 8099204882
+
+Standalone [Edge, Cron, private CRM and stop procedure](stripe-sandbox/README.md) on #103. The tested CRM slice uses the real billing guard and generated Prisma client. Local synthetic cancellation is separate from any provider event. No Live activation.

@@ -29,8 +29,11 @@ const schedule=setInterval(async()=>{
     headers:{authorization:'Bearer '+process.env.CRON},signal:AbortSignal.timeout(8000)})}
   catch{if(process.connected)process.exitCode=1}finally{busy=false}
 },180)
-process.on('message',next=>{
-  Object.assign(state,next)
+process.on('message',async next=>{
+  const cron=state.cron
+  state.cron=false
+  while(busy)await new Promise(resolve=>setTimeout(resolve,10))
+  Object.assign(state,{cron},next)
   process.send('ok')
 })
 process.on('disconnect',()=>{

@@ -6,11 +6,14 @@
     "node": "24.x"
   },
   "scripts": {
-    "stage": "node stage.mjs",
+    "stage": "node stage.mjs && node edge-stage.mjs",
     "test": "node test/check.mjs"
   },
   "dependencies": {
     "@vercel/functions": "4.0.8",
     "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "deno": "2.9.10"
   }
 }

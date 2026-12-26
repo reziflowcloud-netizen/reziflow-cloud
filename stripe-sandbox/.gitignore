@@ -1,4 +1,5 @@
 bundle/
+edge-out/
 node_modules/
 .env*
 .vercel/

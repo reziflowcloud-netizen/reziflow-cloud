@@ -5,6 +5,9 @@ import {once} from 'node:events'
 import {fork} from 'node:child_process'
 import {setTimeout as delay} from 'node:timers/promises'
 import pg from 'pg'
+import {PrismaClient} from '@prisma/client'
+import {assertBillingLimit} from '../edge-out/supabase/functions/legalhub-sandbox/billing.js'
+import {execFileSync} from 'node:child_process'
 import {register} from '../import.mjs'
 import {invoice,mock} from './provider.mjs'
 import {store} from '../bundle/lib/store.js'
@@ -18,6 +21,21 @@ await assert.rejects(account(mock({}),'acct_B'))
 const db=new pg.Pool({host:'127.0.0.1',port:55496,database:'sandbox_qa',user:'synthetic',
   password:process.env.QA_PASSWORD})
 const sql=async(q,args)=>(await db.query(q,args)).rows
+const crm=new PrismaClient({datasourceUrl:'postgresql://synthetic:'+encodeURIComponent(process.env.QA_PASSWORD)+
+  '@127.0.0.1:55496/sandbox_qa?schema=stripe_crm'})
+async function exerciseCRM(plan,allowed){
+  const organizationId='stripe-fixture-single'
+  const org=await crm.organization.findUniqueOrThrow({where:{id:organizationId},select:{plan:true}})
+  assert.equal(org.plan,plan)
+  const rollback=new Error('completed synthetic insert')
+  await assert.rejects(crm.$transaction(async tx=>{
+    await assertBillingLimit(organizationId,'clients',1,tx)
+    await tx.client.create({data:{organizationId,firstName:'Synthetic',lastName:'Example'},select:{id:true}})
+    assert.equal(await tx.client.count({where:{organizationId}}),51)
+    throw rollback
+  }),e=>allowed?e===rollback:e.code==='BILLING_LIMIT_REACHED'&&e.used===50&&e.limit===50)
+  assert.equal(await crm.client.count({where:{organizationId}}),50)
+}
 const token=()=>randomBytes(24).toString('hex')
 const password=token(),secret='whsec_'+token(),cronKey=token()
 const start=Math.floor(Date.now()/1000)
@@ -62,12 +80,15 @@ try{
   const {ok}=await first("SELECT current_database()='sandbox_qa' AND current_user='synthetic' AND to_regnamespace('stripe_qa') IS NULL AS ok")
   assert.equal(ok,true)
   await sql(readFileSync(new URL('../schema.sql',import.meta.url),'utf8'))
+  await sql(readFileSync(new URL('../crm.sql',import.meta.url),'utf8'))
+  await exerciseCRM('free',false)
   await sql("ALTER ROLE lh_sandbox_worker LOGIN PASSWORD '"+password+"'")
   const data={account:'acct_A',customer:'cus_A',subscription:'sub_A',price:'price_A',invoice:'in_1',period:start+86400,cancel:false}
   const transfer=b=>register(store(db),mock(state),'acct_A',b)
   await assert.rejects(transfer({...data,account:'acct_B'}))
   await assert.rejects(transfer({...data,invoice:'in_3'}))
   await transfer(data)
+  await exerciseCRM('starter',true)
   await assert.rejects(transfer(data))
   assert.equal((await first('SELECT count(*)::int AS n FROM stripe_qa.binding')).n,1)
   await launch({start,i:2,offline:true})
@@ -119,8 +140,20 @@ try{
   assert.equal((await first('SELECT invoice FROM stripe_qa.binding')).invoice,'in_4')
   await sql('UPDATE stripe_qa.binding SET paused=true')
   assert.equal(await send('disabled',5),503)
+  await stop()
+  await sql('UPDATE stripe_qa.binding SET paused=false')
+  const deno=process.platform==='win32'?'node_modules/deno/deno.exe':'node_modules/.bin/deno'
+  execFileSync(deno,['run','--no-lock','--node-modules-dir=none','--allow-env','--allow-net=127.0.0.1:55496',
+    '--allow-read=./edge-out','test/edge.mjs'],{stdio:'inherit',timeout:45000,
+    env:{PATH:process.env.PATH,SystemRoot:process.env.SystemRoot,LOCALAPPDATA:process.env.LOCALAPPDATA,
+      USERPROFILE:process.env.USERPROFILE,HOME:process.env.HOME,START:String(start),WORKER_PASSWORD:password}})
+  assert.equal((await first("SELECT count(*)::int AS n FROM stripe_qa.receipt r JOIN stripe_qa.inbox i ON i.id=r.id JOIN stripe_crm.access_check a ON a.id=r.organization WHERE i.id='evt_fixtureCancel' AND i.status='done' AND a.plan='free' AND r.result='canceled'")).n,1)
+  await exerciseCRM('free',false)
+  await sql('UPDATE stripe_qa.binding SET paused=true')
+  console.log('PRISMA_CLIENT_51_ROLLBACK_PASS Free blocked, Starter insert, canceled blocked')
   console.log('SANDBOX_AUTOMATION_PASS signed HTTP, isolation, outage, restart, duplicate, historical, background, missed invoice, review, pause')
 }finally{
   await stop()
+  await crm.$disconnect()
   await db.end()
 }
