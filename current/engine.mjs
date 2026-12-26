@@ -46,8 +46,8 @@ async function check(db,p){
     restrictedAccess:false,sessionVersion:p.sessionVersion,organization:{is:{status:'active'}}},select:{id:true}})
   if(!row)deny()
 }
-export async function authorize(db,p){
-  await assertFixture(db)
+export async function authorize(db,p,checkSource=assertFixture){
+  await checkSource(db)
   await check(db,p)
   return true
 }
@@ -304,12 +304,12 @@ function groups(ctx,rows){
   return [...partitions].map(([key,set])=>({key,label:label(ctx,key),...summarize(q.domain,set)}))
     .sort((a,b)=>score(a)===score(b)?a.key.localeCompare(b.key):score(a)>score(b)?-1:1)
 }
-export async function query(db,principal,input){
+export async function query(db,principal,input,checkSource=assertFixture){
   const q=normalized(input)
   const result=await db.$transaction(async tx=>{
     await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY')
     await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '3000ms'")
-    await assertFixture(tx)
+    await checkSource(tx)
     await check(tx,principal)
     const [{now}]=await tx.$queryRaw`SELECT transaction_timestamp() AS now`
     const range=monthRange(q)

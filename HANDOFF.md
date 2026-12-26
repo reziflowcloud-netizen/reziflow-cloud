@@ -1,3 +1,11 @@
+## 8099204882 · PR #104 hosted organizations
+
+The separate /organizations issuer supports signed admission and independent ChatGPT and Claude permissions. Follow [hosted admission and consent](tenant-sandbox/README.md#hosted-admission-and-consent) in the companion CRM release. The TestRezidents issuer, client identities and consent text stay unchanged. Local CI uses synthetic clients and does not establish a live provider connection. Earlier loopback-only notes below describe the previous candidate.
+
+## 8098264086 · independent current data consent
+
+The [separate opt-in application](tenant-sandbox/README.md) uses CRM settings for provider-level reports or current access. Tested only on disposable PostgreSQL. No pilot release or permission change.
+
 # LegalHub CRM Handoff
 
 ## Current production baseline — 2026-12-25, issue #57

@@ -1,0 +1,51 @@
+name: Isolated organization and provider consent
+on:
+  pull_request:
+    branches: ['codex/status-8064495284']
+    paths: ['serving/**', 'tests/tenant-platform.mjs', 'tests/tenant-session.mjs', 'tenant-sandbox/**', 'src/lib/mcp/**', 'src/app/settings/**', 'current/**', '.github/workflows/tenant-consent.yml']
+permissions:
+  contents: read
+jobs:
+  tenant-consent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      MCP_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node node_modules/prisma/build/index.js generate
+      - run: node node_modules/prisma/build/index.js generate --schema serving/private.prisma
+      - run: npm ci --prefix serving --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/tenant-platform.mjs tests/tenant-session.mjs
+      - run: node serving/build-tenant-crm.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Synthetic CRM, private store, Chromium, OAuth and MCP
+        run: |
+          set -euo pipefail
+          # Port forwarding from a service container would break the existing
+          # current reader's server-side 127.0.0.1 identity check.
+          export PATH="$(pg_config --bindir):$PATH"
+          dir=$(mktemp -d)
+          export PGHOST=127.0.0.1 PGPORT=55438 PGUSER=synthetic PGPASSWORD=synthetic-ci-only
+          printf '%s\n' "$PGPASSWORD" > "$dir/password"
+          initdb -D "$dir/db" -U synthetic --pwfile="$dir/password" --auth=scram-sha-256 --no-sync --no-locale -E UTF8
+          pg_ctl -D "$dir/db" -l "$dir/server.log" -o "-k $dir -h 127.0.0.1 -p $PGPORT" -w start
+          trap 'pg_ctl -D "$dir/db" -m fast -w stop' EXIT
+          createdb analytics_qa
+          export ANALYTICS_QA_URL="postgresql://synthetic:synthetic-ci-only@127.0.0.1:$PGPORT/analytics_qa"
+          export ANALYTICS_LEDGER_QA_URL="postgresql://synthetic:synthetic-ci-only@127.0.0.1:$PGPORT/analytics_release_qa"
+          node tests/setup-analytics.mjs
+          node tests/setup-mcp.mjs
+          node tenant-sandbox/prepare-current.mjs
+          npx tsc --noEmit
+          node --test --test-force-exit --test-timeout=300000 tenant-sandbox/test.mjs tests/mcp-demo-policy.mjs tests/mcp-eligibility-source.mjs
+          node --test --test-force-exit --test-timeout=240000 tenant-sandbox/hosted.mjs

@@ -4,7 +4,7 @@ import {authorize,query} from './engine.mjs'
 import {resultSchema} from './schema.mjs'
 import {commands,principal,pageResult,queryResult} from './contract.mjs'
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
-export function createReader(db,clock=Date.now,{selectionKey}={}){
+export function createReader(db,clock=Date.now,{selectionKey,checkSource}={}){
   // Fixture-only default. Hosted replicas use an identical dedicated 256-bit key.
   if(!process.env.VERCEL&&selectionKey===undefined)selectionKey=randomBytes(32)
   if(!Buffer.isBuffer(selectionKey)||selectionKey.length!==32)throw Error('SELECTION_KEY_REQUIRED')
@@ -27,17 +27,17 @@ export function createReader(db,clock=Date.now,{selectionKey}={}){
   }
   return async function read(actor,message){
     const who=principal.parse(actor),cmd=commands.parse(message)
-    await authorize(db,who)
+    await authorize(db,who,checkSource)
     if(cmd.action==='authorize')return true
     const owner=digest([who,cmd.connection])
     if(cmd.action==='query'){
-      const {records,...summary}=resultSchema.parse(await query(db,who,cmd.input))
+      const {records,...summary}=resultSchema.parse(await query(db,who,cmd.input,checkSource))
       const selection=records.length?issue(owner,{input:cmd.input,hash:digest([records,summary.total,summary.groups]),offset:0,until:clock()+180000}):null
       return queryResult.parse({...summary,selection})
     }
     const selected=open(owner,cmd.input.selection)
     if(selected.until<=clock())throw Error('STALE_SELECTION')
-    const {records,total,groups,...meta}=resultSchema.parse(await query(db,who,selected.input))
+    const {records,total,groups,...meta}=resultSchema.parse(await query(db,who,selected.input,checkSource))
     if(selected.hash!==digest([records,total,groups])||selected.until<=clock())throw Error('STALE_SELECTION')
     if(selected.offset&&cmd.input.group!==undefined&&cmd.input.group!==selected.group)throw Error('STALE_SELECTION')
     const group=selected.group??cmd.input.group??null

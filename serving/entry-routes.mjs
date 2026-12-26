@@ -5,6 +5,10 @@ const aliases=new Map([
   [metadata+'oauth-protected-resource'+prefix+'/mcp',prefix+metadata+'oauth-protected-resource'],
   ...['oauth-authorization-server','openid-configuration'].map(name=>[metadata+name+prefix,prefix+metadata+name])
 ])
+for(const name of ['oauth-authorization-server','openid-configuration','oauth-protected-resource']){
+  const path=prefix+'/organizations'
+  aliases.set(metadata+name+path+(name==='oauth-protected-resource'?'/mcp':''),path+metadata+name)
+}
 const escape=s=>s.replaceAll('.','\\.')
 export function selector(side){
   if(side==='crm')return '^/bridge$'

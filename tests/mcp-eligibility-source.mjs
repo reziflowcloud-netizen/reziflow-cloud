@@ -72,6 +72,22 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   expected['src/lib/mcp/schemas.mjs']='65b394895599064272fa3d1ef650368521b631f7'
   expected['src/lib/mcp/server.mjs']='bba56a3b2627e12ad4f43059d0c4c0319f425d9f'
   expected['src/lib/analytics/caseBreakdown.ts']='a8b1d99010fe6b96fe1ab4b0a9972ccfddb65797'
+  // 8092224534: opt-in 365/90-day rehearsal for the loopback client pair only.
+  assert.equal(expected[core],'bba56a3b2627e12ad4f43059d0c4c0319f425d9f')
+  expected[core]='df5559469ac910384d644e8b6ea27dc3ed401225'
+  // 8098264086. Only the QA fixture can select the regular settings UI
+  // and double-consent path. Keep hosted current reader and authority unchanged.
+  assert.equal(expected[core],'df5559469ac910384d644e8b6ea27dc3ed401225')
+  expected[core]='47662b55c03760aa2bbc423e3cf786aa8c9873bc'
+  assert.equal(expected['src/app/settings/page.tsx'],'fd6764edea602f573aafca8790993c066bbd0d5d')
+  expected['src/app/settings/page.tsx']='978c37f942eb36c99920aab35b8332c681e91dac'
+  assert.equal(expected['src/app/settings/ai-connections/page.tsx'],'633d6c4e9abaf3715e54abbcf55d0c0777a8388b')
+  expected['src/app/settings/ai-connections/page.tsx']='4fe170bc63d154f2698c7b9173fbb4ee18a960a3'
+  expected['src/app/settings/tenantFixture.ts']='f3780a8d38bcb39c3c5aaf4c41054ff1d335fbf8'
+  expected['src/app/settings/ai-connections/TenantConnections.tsx']='615e15db2cbd51d2a0ae6083052b53f73163007b'
+  // 8099204882 adds a separate issuer for admitted organizations.
+  assert.equal(expected[core],'47662b55c03760aa2bbc423e3cf786aa8c9873bc')
+  expected[core]='e70c025819ff52795d8d6b138999f139713cfad1'
   const actual = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -90,5 +106,5 @@ test('reviewed803192 and803419 deltas are explicit and all other accepted79 appl
   }).trim().split(/\r?\n/);
   assert.equal(blobs.length, actual.length);
   for (let i = 0; i < actual.length; i++) assert.equal(blobs[i], expected[actual[i]], actual[i]);
-  assert.equal(actual.length, scoped.expectedCount+2);
+  assert.equal(actual.length, scoped.expectedCount+4);
 });

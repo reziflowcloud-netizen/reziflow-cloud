@@ -20,7 +20,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   const app=express();app.disable('x-powered-by')
   if(!enabled){app.use((_req,res)=>res.sendStatus(404));return {app}}
   const base=new URL(issuer)
-  if(!['','/api/legalhub'].includes(pathPrefix)||base.origin+pathPrefix!==issuer||base.username||base.password||!(base.protocol==='https:'||(syntheticHttp&&base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname))))throw new Error('Canonical HTTPS issuer required')
+  const organization=pathPrefix==='/api/legalhub/organizations'&&servingAuthority?.tenantMode===true&&store?.policy==='hosted-organizations-v1'
+  if(!organization&&!['','/api/legalhub'].includes(pathPrefix)||base.origin+pathPrefix!==issuer||base.username||base.password||!(base.protocol==='https:'||(syntheticHttp&&base.protocol==='http:'&&['127.0.0.1','localhost'].includes(base.hostname))))throw new Error('Canonical HTTPS issuer required')
   const origin=base.origin
   if(servingAuthority && (fixture||syntheticHttp||base.protocol!=='https:'||!ingressGuard||
     servingAuthority.issuer!==issuer||servingAuthority!==analytics||!store.requireConsent||
@@ -37,7 +38,15 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
        clients.length!==2||clients.some(c=>!c.client_id.startsWith('current-fixture-')))throw Error('DETAIL_MODE_REFUSED')
     app.use((req,res,next)=>req.socket.remoteAddress==='127.0.0.1'?next():res.sendStatus(403))
   }
-  const label='SYNTHETIC ONLY - NOT LIVE CRM DATA'
+  // Only the separate two-provider loopback rehearsal may exercise the pilot
+  // lifetime outside the signed authority. Keep all other profiles unchanged.
+  const rehearsal=store?.policy==='tenant-consent-loopback-v1'
+  if(rehearsal&&(!syntheticHttp||!synthetic||pilot||detailApp||process.env.VERCEL||pathPrefix||
+      base.hostname!=='127.0.0.1'||base.protocol!=='http:'||!store.requireConsent||
+      clients.length!==2||clients[0].client_id!=='synthetic-chatgpt'||clients[1].client_id!=='synthetic-claude'))
+    throw Error('TENANT_REHEARSAL_REFUSED')
+  const durable=Boolean(servingAuthority)||rehearsal
+  const label=organization?'LegalHub - immutable organization reports':'SYNTHETIC ONLY - NOT LIVE CRM DATA'
   if(analytics?.syntheticOnly && !pilot)throw Error('PILOT_REFUSED')
   if(fixture!==undefined){
     const split=issuer==='https://127.0.0.1:3443/api/legalhub'&&pathPrefix==='/api/legalhub'&&
@@ -52,7 +61,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   if(!Array.isArray(cookieKeys)||!cookieKeys.length||cookieKeys.some(key=>typeof key!=='string'||key.length<32)||!jwks?.keys?.length)throw new Error('Persistent signing and cookie keys required')
   if(!clients.length||clients.some(c=>!c.client_id||!c.redirect_uris?.length||c.redirect_uris.some(uri=>{const u=new URL(uri);return u.protocol!=='https:'&&!(syntheticHttp&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname))})))throw new Error('Exact preregistered clients required')
   const resource=issuer+'/mcp',scope=detailApp?'crm.current:read':'analytics:read'
-  const extension=servingAuthority?.currentTools
+  const extension=rehearsal?analytics.currentTools:servingAuthority?.currentTools
   const currentScope='crm.current:read'
   const supported=extension?[scope,currentScope]:[scope]
   const requested=details=>extension&&String(details.params.scope).split(' ').includes(currentScope)
@@ -84,7 +93,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     features:{devInteractions:{enabled:false},revocation:{enabled:true,allowedPolicy:(_ctx,client,token)=>client.clientId===token.clientId},userinfo:{enabled:false},
       resourceIndicators:{enabled:true,defaultResource:()=>{throw new errors.InvalidTarget()},useGrantedResource:()=>false,
         getResourceServerInfo:async(_ctx,target)=>{if(target!==resource)throw new errors.InvalidTarget();return {scope:supported.join(' '),audience:resource,accessTokenFormat:'opaque',accessTokenTTL:300}}}},
-    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:servingAuthority?90*86400:3600,Grant:servingAuthority?365*86400:3600,Session:3600,Interaction:300,IdToken:300},
+    ttl:{AccessToken:300,AuthorizationCode:60,RefreshToken:durable?90*86400:3600,Grant:durable?365*86400:3600,Session:3600,Interaction:300,IdToken:300},
     issueRefreshToken:(ctx,client,source)=>client.grantTypeAllowed('refresh_token')&&source.scopes.has('offline_access')&&ctx.oidc.grant.getOIDCScopeFiltered(['offline_access'])==='offline_access',rotateRefreshToken:true,
     extraTokenClaims:async(ctx)=>{if(ctx.oidc.params.resource!==resource)throw new errors.InvalidTarget();return undefined},
     revokeGrantPolicy:()=>true,
@@ -113,7 +122,9 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
   async function live(id,tx,client){
     const row=await store.connection(id,tx)
     if(!row||row.revoked||isMcpDemo({id:row.actor,organizationId:row.organization})||!await store.enabled(row.organization,tx))throw new AnalyticsError(401,'INVALID_TOKEN')
-    if(pilot){
+    if(organization){
+      if((client&&row.client!==client)||!store.clients.has(row.client))throw new AnalyticsError(403,'CONSENT_REQUIRED')
+    }else if(pilot){
       const pin=store.consentPins?.get(row.organization)
       if(!store.requireConsent||pin?.consentActorId!==row.actor||pin?.consentReference!==pilot.consent)throw new AnalyticsError(403,'PILOT_REFUSED')
       await pilot.grant(row,client)
@@ -132,7 +143,7 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     await analytics.catalog(principal);return principal
   }
   const challenge=async res=>{await store.journal('unauthenticated','transport','denied');return res.status(401).set('WWW-Authenticate',`Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="${extension?[...supported,'offline_access'].join(' '):scope}"`).json({error:'invalid_token'})}
-  app.get('/.well-known/oauth-protected-resource',(_req,res)=>res.json({resource,authorization_servers:[issuer],scopes_supported:servingAuthority?[...supported,'offline_access']:[scope],bearer_methods_supported:['header']}))
+  app.get('/.well-known/oauth-protected-resource',(_req,res)=>res.json({resource,authorization_servers:[issuer],scopes_supported:durable?[...supported,'offline_access']:[scope],bearer_methods_supported:['header']}))
   const consentAdapter=new (store.adapter())('Consent')
   app.get('/consent/:uid',async(req,res,next)=>{try{
     const details=await provider.interactionDetails(req,res)
@@ -143,7 +154,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     if(details.uid!==req.params.uid||details.params.resource!==resource||!String(details.params.scope).split(' ').includes(scope))throw new AnalyticsError(400,'INVALID_AUTHORIZATION')
     if(!await store.enabled(principal.organizationId))throw new AnalyticsError(403,'INTEGRATION_DISABLED')
     const csrf=randomBytes(32).toString('base64url')
-    await consentAdapter.upsert(details.uid,{csrf,principal},300)
+    const choice=rehearsal||organization?await store.choice(principal,details.params.client_id):undefined
+    await consentAdapter.upsert(details.uid,{csrf,principal,choice},300)
     const callback=new URL(String(details.params.redirect_uri))
     // no-referrer makes native HTML form POSTs send Origin:null in browsers.
     // Preserve strict Origin/CSRF checks; suppress referrers across origins while
@@ -152,9 +164,9 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     // Chromium applies form-action to redirects too. Permit only this exact,
     // provider-validated preregistered callback origin, never an arbitrary URL.
     res.set('Content-Security-Policy',`default-src 'none'; form-action 'self' ${callback.origin}; frame-ancestors 'none'; base-uri 'none'`)
-    const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection '+(servingAuthority?'for up to one year with a 90-day refresh inactivity limit':'for up to one hour')+' without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
-    const option=requested(details)?'<p>TestRezidents · Только вымышленные данные. Дополнительно разрешить этой организации и выбранному приложению чтение актуальных сумм, малых выборок, статусов, меток сотрудников и ссылок на дела. Без контактов, файлов, переписки и изменений. Отзыв в CRM /bridge?manage=1.</p><button name="decision" value="current">Разрешить текущие данные и отчёты</button>':''
-    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${synthetic?'<p>'+label+'</p>':''}<p>${detailApp?'Allow this separate client to read current CRM counts including small groups, financial sums and paged individual records with links. No messages, credentials, personal contact fields, file contents or changes.':'Standard access includes frozen privacy-protected reports. No CRM changes.'}</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}">${option}<button name="decision" value="allow">Allow reports only</button><button name="decision" value="deny">Deny</button></form>`)
+    const background=String(details.params.scope).split(' ').includes('offline_access')?'<p>Requested background access: refresh this read-only connection '+(durable?'for up to one year with a 90-day refresh inactivity limit':'for up to one hour')+' without keeping this CRM browser session open. Access tokens last five minutes. Revoke access at any time in CRM settings.</p>':''
+    const option=requested(details)&&(!(rehearsal||organization)||choice?.mode==='current')?'<p>'+(rehearsal||organization?html(choice.name):'TestRezidents')+(organization?' · ':' · Только вымышленные данные. ')+'Дополнительно разрешить этой организации и выбранному приложению чтение актуальных сумм, малых выборок, статусов, меток сотрудников и ссылок на дела. Без контактов, файлов, переписки и изменений. Отзыв в CRM '+(rehearsal||organization?'/settings/ai-connections':'/bridge?manage=1')+'.</p><button name="decision" value="current">Разрешить текущие данные и отчёты</button>':''
+    res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LegalHub connection consent</title><h1>Connect LegalHub Analytics</h1><p>Client: ${html(details.params.client_id)}</p><p>Return to: ${html(callback.hostname)}</p><p>Organization: ${html(principal.organizationId)}. User: ${html(principal.id)}.</p>${organization?'<p>Вы разрешаете выбранному приложению читать данные указанной организации «'+html(choice.name)+'». В режиме отчётов доступны только зафиксированные показатели со скрытием малых групп. Изменения в CRM запрещены. Отозвать доступ можно в настройках подключений CRM.</p>':synthetic?'<p>'+label+'</p>':''}<p>${detailApp?'Allow this separate client to read current CRM counts including small groups, financial sums and paged individual records with links. No messages, credentials, personal contact fields, file contents or changes.':'Standard access includes frozen privacy-protected reports. No CRM changes.'}</p>${background}<form method="post"><input type="hidden" name="csrf" value="${csrf}">${option}<button name="decision" value="allow">Allow reports only</button><button name="decision" value="deny">Deny</button></form>`)
   }catch(error){if(error.code==='CRM_LOGIN_REQUIRED'&&/^[A-Za-z0-9_-]{20,128}$/.test(req.params.uid))return res.redirect(303,'/login?next='+encodeURIComponent(pathPrefix+'/consent/'+req.params.uid));next(error)}})
   app.post('/consent/:uid',express.urlencoded({extended:false,limit:'4kb'}),async(req,res,next)=>{try{
     if(req.headers.origin!==origin)throw new AnalyticsError(403,'CSRF_REJECTED')
@@ -171,7 +183,8 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     if(JSON.stringify(pending.principal)!==JSON.stringify(principal))throw new AnalyticsError(403,'CSRF_REJECTED')
     await consentAdapter.consume(details.uid)
     if(!includeCurrent&&req.body.decision!=='allow')return provider.interactionFinished(req,res,{error:'access_denied',error_description:'User denied access'},{mergeWithLastSubmission:false})
-    const accountId=await store.connect(principal,details.params.client_id)
+    const approved=rehearsal||organization?{...principal,nonce:pending.choice?.nonce,current:Boolean(includeCurrent)}:principal
+    const accountId=await store.connect(approved,details.params.client_id)
     const grant=new provider.Grant({accountId,clientId:details.params.client_id})
     grant.addOIDCScope(String(details.params.scope).split(' ').filter(s=>['openid','offline_access',scope].includes(s)).join(' '))
     grant.addResourceScope(resource,scope)
@@ -198,15 +211,15 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     const detailsEnabled=Boolean(extension&&token.scopes.has(currentScope))
     const register=(name,inputSchema,outputSchema,run)=>{
       const needsCurrent=Boolean(extension&&['crm_query','crm_records'].includes(name))
-      const source=extension&&name.startsWith('crm_')?(name==='crm_help'?'LegalHub product guide':'TestRezidents - current synthetic CRM'):label
-      return server.registerTool(name,{description:extension&&name.startsWith('crm_')?extension.descriptions[name]:detailApp?detailApp.descriptions[name]:servingAuthority?label+(name==='analytics_catalog'
+      const source=extension&&name.startsWith('crm_')?(name==='crm_help'?'LegalHub product guide':organization?'LegalHub - current organization CRM':rehearsal?'LegalHub - current synthetic CRM':'TestRezidents - current synthetic CRM'):label
+      return server.registerTool(name,{description:extension&&name.startsWith('crm_')?extension.descriptions[name]:organization?(name==='analytics_catalog'?'List immutable report metrics.':'Read an immutable organization report for a closed Warsaw month. Small groups suppressed.'):detailApp?detailApp.descriptions[name]:servingAuthority?label+(name==='analytics_catalog'
       ?' List available periods, asOf and case availability. Case kind means service.'
       :' Use month YYYY-MM and omit metric for the full report including cases.atRelease (all existing), createdInMonth, active, closed, byStatus and byService. Suppressed and missing values are not zero.'):synthetic?label:name==='analytics_catalog'?'List privacy-protected Analytics metrics and population definitions.':'Read an immutable organization release for one closed Warsaw month. Current inventory is frozen at release, not historical state.',inputSchema,outputSchema:synthetic?outputSchema.extend({dataSource:z.literal(source)}):outputSchema,annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:needsCurrent?[scope,currentScope]:[scope]}]}},async input=>{
       // Discovery must include the tools before ChatGPT can ask for their
       // scopes. A descriptor is never a grant. Do not call the reader here.
       if(needsCurrent&&!detailsEnabled){
         await store.locked(row.organization,tx=>extension.audit(tx,storeHash(row.id),name,'denied'))
-        return {isError:true,content:[{type:'text',text:'Connect TestRezidents with current CRM access to continue.'}],
+        return {isError:true,content:[{type:'text',text:rehearsal||organization?'Approve current CRM access in settings and OAuth.':'Connect TestRezidents with current CRM access to continue.'}],
           _meta:{'mcp/www_authenticate':[
             `Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource", scope="${scope} ${currentScope} offline_access", error="insufficient_scope", error_description="Current CRM access requires separate consent"`
           ]}}
@@ -224,12 +237,15 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     }
     if(detailApp)detailApp.register(register);else{
     extension?.register(register,true)
-    register('analytics_catalog',catalogInput,servingAuthority?servingCatalog:catalogOutput,servingAuthority?(principal,_args,tx)=>pilot.boundCatalog(tx,principal):async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
-    register('analytics_summary',summaryInput,servingAuthority?servingSummary:summaryOutput,(principal,input,tx)=>(servingAuthority||pilot?.splitLoopback)?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
+    register('analytics_catalog',catalogInput,servingAuthority&&!organization?servingCatalog:catalogOutput,servingAuthority?(principal,_args,tx)=>pilot.boundCatalog(tx,principal):async principal=>({schemaVersion:'2',metrics:await analytics.catalog(principal)}))
+    register('analytics_summary',summaryInput,servingAuthority&&!organization?servingSummary:summaryOutput,(principal,input,tx)=>(servingAuthority||pilot?.splitLoopback)?pilot.boundSummary(tx,principal,input):analytics.query(principal,input))
     }
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})
     res.on('close',()=>{void transport.close();void server.close()})
-    await server.connect(transport);await transport.handleRequest(req,res,req.body)
+    await server.connect(transport)
+    // GET only listens for events after the token, live role and quota checks.
+    if(req.method==='GET'&&servingAuthority)res.emit('legalhub:mcp-get-ready')
+    await transport.handleRequest(req,res,req.body)
   }catch(error){if(error.status===401||error.status===403)return challenge(res);next(error)}})
   app.use(provider.callback())
   app.use((error,_req,res,_next)=>{if(!res.headersSent)res.status(error instanceof AnalyticsError?error.status:503).json({error:error instanceof AnalyticsError?error.code:'REQUEST_UNAVAILABLE'})})
