@@ -118,7 +118,7 @@ try {
     if(!ready)await pause(250)
   }
   assert(ready)
-  browser=await chromium.launch({args:['--no-proxy-server','--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND']})
+  browser=await chromium.launch({args:['--no-proxy-server','--host-resolver-rules=MAP localhost 127.0.0.1, EXCLUDE 127.0.0.1']})
   async function login(person){
     const ctx=await browser.newContext({ignoreHTTPSErrors:true})
     const response=await ctx.request.post(base+'/api/auth/login',{data:{email:person.email,password},headers:{Origin:base}})
@@ -151,6 +151,9 @@ try {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     const consent=await ctx.newPage()
     consent.setDefaultTimeout(10000)
+    consent.on('requestfailed', r=>console.log('CONSENT_FAILED',r.method(),r.failure()?.errorText?.split(' ')[0]))
+    consent.on('response', r=>console.log('CONSENT_HTTP',r.request().method(),new URL(r.url()).origin===base?'crm':'issuer',r.status()))
+    consent.on('console', m=>{if(/Content Security Policy/i.test(m.text()))console.log('CONSENT_CSP',m.type(),m.text().includes('report-only')?'report':'enforced')})
     const uid=randomBytes(32).toString('hex')
     const screen=await consent.goto(base+'/api/tenant-bridge?uid='+uid+'&client='+chat)
     assert.equal(screen.status(),200)
