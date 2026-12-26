@@ -152,7 +152,7 @@ export function start(input,shared){
   }
   let tenants
   function serve(req,res){
-    try{ticket?.assertFresh()}catch{res.writeHead(503);return res.end()}
+    try{ticket?.assertFresh()}catch{console.error('MCP_UNAVAILABLE freshness');res.writeHead(503);return res.end()}
     if(!guard(req)){res.writeHead(403);return res.end()}
     if(req.url.startsWith('/api/legalhub/organizations/')){
       if(!ticket||c.tenantAccess?.enabled!==true){res.writeHead(404);return res.end()}
@@ -179,7 +179,7 @@ export function start(input,shared){
 // One shared pool per isolate. Fetch one immutable pair before dispatch.
 // Never retry a request or serve a previous pair on a failed read.
 let current,sessions,accepted
-async function resolvePilot(input,pool,{project,deployment}){
+async function resolvePilot(input,pool,{project,deployment},mark){
   const [row]=await protectedTransaction(pool,async tx=>{
     await tx.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
     return tx.$queryRaw`SELECT packet FROM pilot_control.receipt
@@ -198,12 +198,15 @@ async function resolvePilot(input,pool,{project,deployment}){
     if(row.packet!==accepted.packet)deny()
     return accepted.app
   }
+  mark("proof")
   const app=start({...input,proof:JSON.parse(row.packet)},pool)
+  mark("preflight")
   await app.preflight()
   accepted={app,packet:row.packet}
   return app
 }
 export default async function handle(req,res){
+  let phase="identity"
   try{
     if(process.env.MCP_ENABLED!=='true'){res.writeHead(404);return res.end()}
     const input=JSON.parse(process.env.MCP_SERVING_CONFIG)
@@ -213,8 +216,17 @@ export default async function handle(req,res){
     const identity=pilot?deliveryIdentity():null
     sessions??=sessionPool(driver(input))
     return await sessions.request(res,async pool=>{
-      const app=pilot?await resolvePilot(input,pool,identity):(current??=start(input,pool))
+      phase="receipt"
+      const app=pilot?await resolvePilot(input,pool,identity,value=>{phase=value}):(current??=start(input,pool))
+      phase="serve"
       return app.serve(req,res)
     })
-  }catch{if(!res.headersSent)res.writeHead(503);res.end()}
+  }catch(error){
+    // Only fixed stage names and validated database error classes, never messages or payloads.
+    const code=error?.errorCode??error?.code
+    const db=error?.meta?.code
+    console.error('MCP_UNAVAILABLE',phase,/^P[0-9]{4}$/.test(code)?String(code):'-',/^[0-9A-Z]{5}$/.test(db)?String(db):'-')
+    if(!res.headersSent)res.writeHead(503)
+    res.end()
+  }
 }
