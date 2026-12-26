@@ -4,6 +4,14 @@ import {read,seal,deny,digest,nonce,distinctKeys,scopeOf} from './protocol.mjs'
 import {principal,commands} from '../current/contract.mjs'
 
 export const clients=new Map([['legalhub-organizations-chatgpt','ChatGPT'],['legalhub-organizations-claude','Claude']])
+// New ChatGPT plugins use the shared callback. Keep the signed app-specific
+// redirect and never extend Claude, local profiles or the legacy issuer.
+export function tenantRedirects(clientId,callback){
+  if(clientId==='legalhub-organizations-chatgpt'&&callback==='https://chatgpt.com/connector/oauth/OLl3lxCaCKXz'){
+    return [callback,'https://chatgpt.com/connector_platform_oauth_redirect']
+  }
+  return [callback]
+}
 export const prefix='/api/legalhub/organizations'
 export const route='/api/tenant-bridge'
 export const uid=z.string().regex(/^[-_A-Za-z0-9]{20,128}$/)

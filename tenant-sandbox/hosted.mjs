@@ -123,7 +123,7 @@ test('signed CRM bridge and hosted organizations issuer with working durable gra
   async function connect(i){
     const redirect_uri=callbacks[i],client_id=[...clients.keys()][i]
     const code_verifier=random(),state=randomUUID()
-    const params=new URLSearchParams({response_type:'code',client_id,redirect_uri,scope:'analytics:read crm.current:read offline_access',
+    const params=new URLSearchParams({response_type:'code',client_id,redirect_uri,scope:i?'analytics:read crm.current:read offline_access':'openid offline_access analytics:read crm.current:read',
       resource,state,code_challenge:createHash('sha256').update(code_verifier).digest('base64url'),code_challenge_method:'S256'})
     const response=await page.goto(issuer+'/oauth/authorize?'+params)
     assert.equal(response.status(),200,'authorization start')

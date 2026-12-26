@@ -35,3 +35,15 @@ test('Vercel automation credential has one exact name and participates in the si
     process.env = prior
   }
 })
+
+test('only the signed ChatGPT tenant profile adds the exact shared plugin redirect', async () => {
+  const {tenantRedirects}=await import('../serving/tenant-protocol.mjs')
+  const signed='https://chatgpt.com/connector/oauth/OLl3lxCaCKXz'
+  const shared='https://chatgpt.com/connector_platform_oauth_redirect'
+  const chat='legalhub-organizations-chatgpt'
+  assert.deepEqual(tenantRedirects(chat,signed),[signed,shared])
+  assert.deepEqual(tenantRedirects('legalhub-organizations-claude',signed),[signed])
+  for(const other of [shared,signed+'x','https://127.0.0.1/one']){
+    assert.deepEqual(tenantRedirects(chat,other),[other])
+  }
+})

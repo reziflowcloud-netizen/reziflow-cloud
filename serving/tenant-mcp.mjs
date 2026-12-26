@@ -5,7 +5,7 @@ import {queryResult,pageResult} from '../current/contract.mjs'
 import {deny,digest,nonce} from './protocol.mjs'
 import {ANALYTICS_CATALOG,analyticsPeriod} from '../src/lib/analytics/policy.ts'
 import {createMcpApp} from '../src/lib/mcp/server.mjs'
-import {credentials,exchange,issuer,prefix,route,clients,management,unpack,reply} from './tenant-protocol.mjs'
+import {credentials,exchange,issuer,prefix,route,clients,tenantRedirects,management,unpack,reply} from './tenant-protocol.mjs'
 
 const admissionKey=org=>digest(['admission-v1',org])
 const principal=({id,organizationId,sessionVersion})=>({id,organizationId,sessionVersion})
@@ -128,7 +128,7 @@ export function tenantServer(input,db,guard,bridge){
     login:store.login.bind(store),
     boundCatalog:async()=>({schemaVersion:'2',metrics:ANALYTICS_CATALOG}),
     boundSummary:store.summary.bind(store)}
-  const registered=[...clients.keys()].map((client_id,i)=>({client_id,redirect_uris:[c.callbacks[i]],response_types:['code'],
+  const registered=[...clients.keys()].map((client_id,i)=>({client_id,redirect_uris:tenantRedirects(client_id,c.callbacks[i]),response_types:['code'],
     grant_types:['authorization_code','refresh_token'],token_endpoint_auth_method:'none'}))
   const {app}=createMcpApp({enabled:true,issuer:endpoint,pathPrefix:prefix,clients:registered,
     cookieKeys:input.cookies.map(k=>createHmac('sha256',k).update(endpoint).digest('hex')),
