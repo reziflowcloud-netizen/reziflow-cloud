@@ -251,3 +251,6 @@ For every follow-up:
 4. Verify only the affected area plus proportionate mobile, desktop, access,
    and security regressions.
 5. Stop before production unless deployment is explicitly authorized.
+
+## Issue 57 / 8090061778 · Stripe isolated only
+The #53 signed activation callback and #93 restricted lifecycle are now exercised together in tests/stripe-lifecycle.mjs. See docs/stripe-lifecycle-qa.md. STRIPE_53_TO_93_PASS covers a synthetic Free to Starter transaction, rollback and concurrent duplicate deliveries. No provider payment, Checkout or service activation is part of this test. Keep billing OFF. The original sandbox order remains evidence and must not be replayed.
