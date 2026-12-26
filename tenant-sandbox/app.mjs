@@ -1,6 +1,8 @@
 // Separate loopback application. No dependency from the deployed pilot or CRM.
 import express from 'express'
-import { syntheticCrmAdapter } from '../scripts/synthetic-crm-adapter.mjs'
+import { tools } from '../current/tools.mjs'
+import { createReader } from '../current/reader.mjs'
+
 import { createHash, randomBytes, randomUUID, generateKeyPairSync } from 'node:crypto'
 import { PrismaClient } from '@prisma/client'
 import { createMcpApp } from '../src/lib/mcp/server.mjs'
@@ -14,9 +16,9 @@ import { AnalyticsError } from '../src/lib/analytics/policy.ts'
 const clients = new Map([['synthetic-chatgpt','ChatGPT'], ['synthetic-claude','Claude']])
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const reject = () => { throw new AnalyticsError(403,'CONSENT_REQUIRED') }
-const route = '/settings/ai-connections'
+const route = '/tenant-controls'
 const binding = (p,client) => hash(['reports-v1',p.organizationId,p.id,client])
-const escape = s => String(s).replace(/[&<>"']/g,c => '&#'+c.charCodeAt(0)+';')
+const levels=['off','reports','current']
 
 // Keep organization eligibility, provider choice and the final OAuth consent separate.
 // The existing core validates interaction, client, audience, session and PKCE.
@@ -25,7 +27,10 @@ class TenantStore extends McpPrivateStore {
     super(ledger,key,{requireConsent:true,consentPins:pins})
     this.policy='tenant-consent-loopback-v1'
     this.check=check
-    this.consumeApproval=(tx,p,client)=>this.requireProvider(tx,p,client)
+    this.consumeApproval=async(tx,p,client)=>{
+      const approval=await this.requireProvider(tx,p,client)
+      if(!p.nonce||approval.nonce!==p.nonce||(p.current&&approval.mode!=='current'))reject()
+    }
   }
   // Index only the hash of the random connection id on each Grant. Never
   // scan/decrypt other organizations' OAuth artifacts to render statuses.
@@ -47,7 +52,7 @@ class TenantStore extends McpPrivateStore {
       AND actor=${p.id} AND session=${p.sessionVersion} AND client=${client}
       AND NOT revoked AND expires>statement_timestamp() LIMIT 21`
     if(rows.length>20) reject()
-    if(!rows.length) return false
+    if(!rows.length) return 'off'
     const keys=rows.map(row=>hash(row.id))
     const grants=await tx.$queryRaw`SELECT g.key,g.value FROM mcp_private."Artifact" g
       WHERE g.model='Grant' AND g.uid=ANY(${keys}::text[]) AND g.expires>statement_timestamp()
@@ -55,11 +60,15 @@ class TenantStore extends McpPrivateStore {
           AND t.model IN ('AccessToken','RefreshToken') AND t.consumed IS NULL
           AND t.expires>statement_timestamp()) LIMIT 21`
     if(grants.length>20) reject()
-    return grants.some(row=>{
+    let granted='off'
+    for(const row of grants){
       const g=this.open(row.value,'Grant:'+row.key)
       const scope=g.resources?.[this.resource]||''
-      return g.clientId===client && rows.some(item=>item.id===g.accountId) && scope.split(' ').includes('analytics:read')
-    })
+      if(g.clientId!==client || !rows.some(item=>item.id===g.accountId) || !scope.split(' ').includes('analytics:read')) continue
+      if(scope.split(' ').includes('crm.current:read'))return 'current'
+      granted='reports'
+    }
+    return granted
   }
   async permission(tx,p,client) {
     if(!clients.has(client)) reject()
@@ -68,10 +77,17 @@ class TenantStore extends McpPrivateStore {
       WHERE model='ProviderConsentV1' AND key=${key} AND expires>statement_timestamp()`
     return row ? this.open(row.value,'ProviderConsentV1:'+key) : null
   }
+  async choice(p,client){
+    const approval=await this.permission(this.db,p,client)
+    const name=await this.check(p)
+    if(!approval||approval.session!==p.sessionVersion)return {mode:'off',name}
+    return {mode:approval.mode,nonce:approval.nonce,name}
+  }
   async requireProvider(tx,p,client) {
     const approval=await this.permission(tx,p,client)
-    if(!approval?.allowed || approval.session!==p.sessionVersion) reject()
+    if(!['reports','current'].includes(approval?.mode)||approval.session!==p.sessionVersion) reject()
     await this.check(p)
+    return approval
   }
   async connection(id,tx=this.db) {
     const row=await super.connection(id,tx)
@@ -87,11 +103,10 @@ class TenantStore extends McpPrivateStore {
       const items=[]
       for(const [client,label] of clients){
         const prior=await this.permission(tx,p,client)
-        const enabled=prior?.allowed===true && prior.session===p.sessionVersion
-        const action=enabled?'revoke':'permit'
-        const csrf=hash([route,token,client,action,prior?.nonce])
+        const mode=prior?.session===p.sessionVersion&&levels.includes(prior.mode)?prior.mode:'off'
+        const csrf=hash([route,token,client,mode,prior?.nonce])
         if(change?.client===client){
-          if(change.csrf!==csrf || change.action!==action) reject()
+          if(change.csrf!==csrf || !levels.includes(change.mode)||change.mode===mode) reject()
           // Renewing consent must never revive an older account or refresh token.
           const stale=await tx.$queryRaw`UPDATE mcp_private."Connection" SET revoked=true
             WHERE organization=${p.organizationId} AND actor=${p.id} AND client=${client}
@@ -99,17 +114,17 @@ class TenantStore extends McpPrivateStore {
           for(const row of stale) await tx.$executeRaw`INSERT INTO mcp_private."ControlAudit" (organization,actor,kind,connection)
             VALUES (${p.organizationId},${p.id},'connection_revoked',${hash(row.id)})`
           const key=binding(p,client)
-          const value=this.seal({allowed:!enabled,session:p.sessionVersion,nonce:randomUUID(),
+          const value=this.seal({mode:change.mode,session:p.sessionVersion,nonce:randomUUID(),
             time:Date.now()},'ProviderConsentV1:'+key)
           await tx.$executeRaw`INSERT INTO mcp_private."Artifact" (model,key,value,expires)
             VALUES ('ProviderConsentV1',${key},${value},statement_timestamp()+interval '365 days')
             ON CONFLICT (model,key) DO UPDATE SET value=excluded.value,expires=excluded.expires`
           await this.check(p)
         }
-        const connected=!change&&enabled&&await this.connected(tx,p,client)
-        items.push({client,label,enabled,connected,action,csrf})
+        const granted=!change&&mode!=='off'?await this.connected(tx,p,client):'off'
+        items.push({client,label,mode,granted,connected:granted!=='off',csrf})
       }
-      return {items,name}
+      return {items,name,resource:this.resource}
     })
   }
 }
@@ -119,10 +134,10 @@ export function targetUrls(){
   const match=/^postgresql:\/\/synthetic:synthetic-ci-only@127\.0\.0\.1:([1-9]\d{3,4})\/analytics_qa$/.exec(crm)
   if(!match || +match[1]<1025 || +match[1]===5432 || +match[1]>65535 ||
      ledger!==crm.replace('/analytics_qa','/analytics_release_qa')) reject()
-  return {crm,ledger}
+  return {crm:crm.replace('/analytics_qa','/current_fixture'),ledger}
 }
 
-export async function createTenantConsentApp({enabled=false,issuer,callback,pins,clock,key}={}){
+export async function createTenantConsentApp({enabled=false,issuer,callback,pins,clock,key,handleCRM}={}){
   const app=express().disable('x-powered-by')
   if(!enabled) return {app:app.use((_req,res)=>res.sendStatus(404))}
   if(enabled!==true||process.env.VERCEL||process.env.NODE_ENV==='production'||process.env.MCP_HOSTED_PROFILE_MODE||
@@ -150,6 +165,15 @@ export async function createTenantConsentApp({enabled=false,issuer,callback,pins
   store.resource=issuer+'/mcp'
   const analytics={
     syntheticData:true,
+    currentTools:{
+      ...tools(createReader(db)),
+      async audit(tx,connection,tool,outcome){
+        if(!['crm_query','crm_records','crm_help'].includes(tool)||!['allowed','denied'].includes(outcome)) reject()
+        const event=JSON.stringify({connection,tool,outcome,at:Date.now()})
+        await tx.$executeRaw`INSERT INTO mcp_private."Artifact" (model,key,value,expires)
+          VALUES ('CurrentJournalV1',${randomUUID()},${event},now()+interval '30 days')`
+      }
+    },
     async catalog(p){await check(p);return api.catalog(p)},
     async query(p,input){await check(p);return api.query(p,input)}
   }
@@ -168,19 +192,18 @@ export async function createTenantConsentApp({enabled=false,issuer,callback,pins
   })
   // Use only the original CRM login handler. In particular do not expose
   // the fixture's old organization-wide configuration endpoint.
+  const {syntheticCrmAdapter}=await import('../scripts/synthetic-crm-adapter.mjs')
   const crm=syntheticCrmAdapter({db,store,analytics,issuer})
   app.get('/login',(req,res)=>crm.page(req,res))
   app.post('/api/auth/login',express.raw({type:'application/json',limit:'4kb'}),async(req,res)=>{
     if(req.headers.origin!==issuer||!Buffer.isBuffer(req.body))return res.sendStatus(403)
     try{await crm.handle(req,res,req.body)}catch{res.sendStatus(503)}
   })
-  app.get('/settings',async(_req,res)=>{
-    try{
-      const actor=res.locals.auth&&await verifyToken(res.locals.auth)
-      if(!actor)reject()
-      await check(actor)
-      res.set('Cache-Control','no-store').type('html').send('<meta charset="utf-8"><h1>Настройки</h1><a href="'+route+'">Подключения ИИ</a>')
-    }catch{res.sendStatus(403)}
+  app.use((req,res,next)=>{
+    if(req.path==='/settings'||req.path==='/settings/ai-connections'||req.path.startsWith('/_next/')||req.path==='/api/auth/me'){
+      return handleCRM(req,res)
+    }
+    next()
   })
   app.all(route,express.urlencoded({extended:false,limit:'2kb'}),async(req,res)=>{
     res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Referrer-Policy':'same-origin'})
@@ -190,14 +213,9 @@ export async function createTenantConsentApp({enabled=false,issuer,callback,pins
       const change=req.method==='POST'?req.body:null
       if(req.method==='POST'&&(req.headers.origin!==issuer||!change||
         Object.keys(change).length!==3||!clients.has(change.client))) reject()
-      const {items,name}=await store.controls({...actor,sessionVersion:tokenSessionVersion(actor)},token,change)
-      if(change)return res.redirect(303,route)
-      res.type('html').send(`<!doctype html><meta charset="utf-8"><h1>${escape(name)} · ИИ</h1>
-        <p>Только искусственные данные. Разрешение на чтение защищённых отчётов этой организации действует до года. Продление доступа автоматически при активности в течение 90 дней.
-        Для подключения отдельно подтвердите OAuth в выбранном приложении. Отзыв отключает его подключения.</p>
-        ${items.map(i=>`<form method="post"><h2>${i.label}</h2>
-        <p>${i.connected?'Подключено':i.enabled?'Разрешено, ожидается подключение OAuth':'Не разрешено'}</p><input type="hidden" name="client" value="${i.client}">
-        <input type="hidden" name="csrf" value="${i.csrf}"><button name="action" value="${i.action}">${i.enabled?'Отозвать':'Разрешить'} ${i.label}</button></form>`).join('')}`)
+      const controls=await store.controls({...actor,sessionVersion:tokenSessionVersion(actor)},token,change)
+      if(change)return res.sendStatus(204)
+      res.json(controls)
     }catch{res.sendStatus(403)}
   })
   // Force a new explicit interaction when one browser changes CRM principals.

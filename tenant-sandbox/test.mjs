@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {checkCurrent} from './test-current.mjs'
 import bcrypt from 'bcryptjs'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -11,6 +12,8 @@ import { signToken } from '../src/lib/authToken.ts'
 import { createTenantConsentApp,targetUrls } from './app.mjs'
 
 const urls=targetUrls()
+process.env.NEXT_TELEMETRY_DISABLED='1'
+process.env.DATABASE_URL=urls.crm
 const db=new PrismaClient({datasourceUrl:urls.crm}), ledger=new PrismaClient({datasourceUrl:urls.ledger})
 const chat='synthetic-chatgpt',claude='synthetic-claude'
 const key=randomBytes(32).toString('base64')
@@ -27,11 +30,13 @@ async function tenant(count){
   return {email:u.email,password,pin:{id:u.id,organizationId:org.id,reference},actor:{id:u.id,organizationId:org.id,sessionVersion:0,role:'admin'}}
 }
 test('isolated opt-in → OAuth PKCE → protected organization reports → provider revocation',async t=>{
-  const servers=[]
-  let instance,browser
+  const servers=[],transports=new Map()
+  let instance,browser,crm
   t.after(async()=>{
+    await Promise.allSettled([...transports.values()].map(s=>s.close()))
     await browser?.close()
     for(const s of servers)await new Promise(r=>s.close(r))
+    await crm?.close()
     await instance?.close()
     await Promise.all([db.$disconnect(),ledger.$disconnect()])
   })
@@ -51,16 +56,25 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
   const config={enabled:true,pins:[a.pin,b.pin],key,issuer,callback,clock:()=>new Date('2026-12-15T12:00Z')}
   await assert.rejects(createTenantConsentApp({...config,pins:[a.pin,a.pin]}))
   await assert.rejects(createTenantConsentApp({...config,issuer:'https://example.invalid'}))
-  instance=await createTenantConsentApp(config)
+  process.env.MCP_TENANT_FIXTURE=JSON.stringify(config.pins)
+  const {default:next}=await import('next')
+  crm=next({dev:true,webpack:true,hostname:'127.0.0.1',port:Number(new URL(issuer).port)})
+  await crm.prepare()
+  instance=await createTenantConsentApp({...config,handleCRM:crm.getRequestHandler()})
   browser=await chromium.launch()
   const ctx=await browser.newContext(), page=await ctx.newPage(), http=ctx.request
-  page.setDefaultTimeout(5000)
+  await ctx.route('**/*',route=>{
+    const host=new URL(route.request().url()).hostname
+    return host==='127.0.0.1'?route.continue():route.abort()
+  })
+  page.setDefaultTimeout(90000)
+  const controls=issuer+'/tenant-controls'
   async function login(actor){
     await ctx.addCookies([{name:'auth-token',value:await signToken(actor),domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}])
   }
   async function passwordLogin(tenant){
     const tab=await ctx.newPage()
-    tab.setDefaultTimeout(10000)
+    tab.setDefaultTimeout(90000)
     await tab.goto(issuer+'/login')
     await tab.locator('#email').fill(tenant.email)
     await tab.locator('#password').fill(tenant.password)
@@ -70,28 +84,34 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
     ])
     assert.equal(response.status(),200)
     await tab.waitForURL(settings)
-    assert.ok((await tab.locator('h1').innerText()).includes('Example'))
+    await tab.getByTestId(chat).waitFor()
     await tab.goto(issuer+'/settings')
-    await tab.getByRole('link',{name:'Подключения ИИ'}).click()
+    await tab.locator('a[href="/settings/ai-connections"]').first().click()
     await tab.waitForURL(settings)
+    await tab.getByTestId(claude).waitFor()
     await tab.close()
   }
   async function settingsForm(client){
-    const response=await page.goto(settings)
+    const response=await http.get(controls)
     assert.equal(response.status(),200)
-    const form=page.locator('form').filter({has:page.locator('input[name="client"][value="'+client+'"]')})
-    return {client,csrf:await form.locator('input[name="csrf"]').inputValue(),action:await form.locator('button').getAttribute('value')}
+    const result=await response.json()
+    assert.equal(result.resource,resource)
+    return result.items.find(i=>i.client===client)
   }
-  async function change(client,action){
-    const form=await settingsForm(client)
-    assert.equal(form.action,action)
-    await page.locator('form').filter({has:page.locator('input[name="client"][value="'+client+'"]')}).locator('button').click()
-    assert.notEqual((await settingsForm(client)).action,action)
-    return form
+  async function change(client,mode){
+    await page.goto(settings)
+    await page.getByTestId(client).waitFor()
+    const [response]=await Promise.all([
+      page.waitForResponse(r=>r.request().method()==='POST'&&r.url()===controls),
+      page.getByTestId(client+'-'+mode).click()
+    ])
+    assert.equal(response.status(),204)
+    await page.locator('[data-testid="'+client+'"][data-mode="'+mode+'"]').waitFor()
+    assert.equal((await settingsForm(client)).mode,mode)
   }
-  async function begin(client_id){
+  async function begin(client_id,details=true){
     const verifier=randomBytes(32).toString('base64url'),state=randomUUID()
-    const params=new URLSearchParams({response_type:'code',client_id,redirect_uri:callback,scope:'analytics:read offline_access',
+    const params=new URLSearchParams({response_type:'code',client_id,redirect_uri:callback,scope:'analytics:read offline_access'+(details?' crm.current:read':''),
       resource,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state})
     const start=await page.goto(issuer+'/oauth/authorize?'+params)
     assert.equal(start.status(),200)
@@ -117,12 +137,14 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
     assert.ok(token.access_token&&token.refresh_token)
     return {...token,client_id:pending.client_id}
   }
-  async function call(token,extra={}){
-    const client=new Client({name:'QA',version:'1'})
-    try{
+  async function call(token,extra={},name='analytics_summary'){
+    let client=transports.get(token.access_token)
+    if(!client){
+      client=new Client({name:'QA',version:'1'})
       await client.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:'Bearer '+token.access_token}}}))
-      return await client.callTool({name:'analytics_summary',arguments:{month:'2026-11',metric:'summary',...extra}})
-    }finally{await client.close()}
+      transports.set(token.access_token,client)
+    }
+    return client.callTool({name,arguments:name==='analytics_summary'?{month:'2026-11',metric:'summary',...extra}:extra})
   }
   async function expectLeads(token,n){
     const result=await call(token)
@@ -130,49 +152,70 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
   }
   const refresh=async token=>http.post(issuer+'/oauth/token',{form:{grant_type:'refresh_token',client_id:token.client_id,refresh_token:token.refresh_token,resource}})
   for(const p of [other.actor,{...a.actor,id:b.actor.id},{...a.actor,sharedDemo:true},{...a.actor,sessionMode:'conference_demo'}]){
-    await login(p);assert.equal((await http.get(settings)).status(),403)
+    await login(p);assert.equal((await http.get(controls)).status(),403)
+    assert.equal((await http.get(settings,{maxRedirects:0,timeout:150000})).status(),307)
   }
   await passwordLogin(a)
-  const pre=await settingsForm(chat)
-  assert.equal((await http.post(settings,{headers:{origin:issuer},form:{...pre,organizationId:b.actor.organizationId}})).status(),403)
-  assert.equal((await http.post(settings,{headers:{origin:issuer},form:{...pre,client:claude}})).status(),403)
-  assert.equal((await http.post(settings,{form:pre})).status(),403)
+  const pre={client:chat,csrf:(await settingsForm(chat)).csrf,mode:'reports'}
+  assert.equal((await http.post(controls,{headers:{origin:issuer},form:{...pre,organizationId:b.actor.organizationId}})).status(),403)
+  assert.equal((await http.post(controls,{headers:{origin:issuer},form:{...pre,client:claude}})).status(),403)
+  assert.equal((await http.post(controls,{form:pre})).status(),403)
   assert.equal(await complete(await begin(chat)),null)
-  await change(chat,'permit')
-  assert.ok((await page.locator('body').innerText()).includes('Разрешено, ожидается подключение OAuth'))
-  assert.equal((await http.post(settings,{headers:{origin:issuer},form:pre})).status(),403)
+  await change(chat,'reports')
+  assert.equal((await settingsForm(chat)).connected,false)
+  assert.equal((await http.post(controls,{headers:{origin:issuer},form:pre})).status(),403)
   assert.equal(await complete(await begin(claude)),null)
-  const aChat=await complete(await begin(chat))
+  const request=await begin(chat)
+  assert.equal(await page.locator('button[value="current"]').count(),0)
+  const aChat=await complete(request)
   await expectLeads(aChat,10)
-  await settingsForm(chat)
-  assert.ok((await page.locator('body').innerText()).includes('Подключено'))
+  assert.equal((await settingsForm(chat)).granted,'reports')
   assert.equal((await call(aChat,{organizationId:b.actor.organizationId})).isError,true)
+  assert.equal((await call(aChat,{domain:'cases'},'crm_query')).isError,true)
+  assert.equal((await call(aChat,{lang:'ru'},'crm_help')).structuredContent.kind,'product_guide')
   const pending=await begin(chat)
   await passwordLogin(b)
   assert.equal(await complete(pending),null)
-  assert.equal((await http.post(settings,{headers:{origin:issuer},form:pre})).status(),403)
-  await change(chat,'permit')
-  const bChat=await complete(await begin(chat))
+  assert.equal((await http.post(controls,{headers:{origin:issuer},form:pre})).status(),403)
+  await change(chat,'current')
+  const bChat=await complete(await begin(chat),'current')
   await expectLeads(bChat,5)
   await passwordLogin(a)
-  await change(claude,'permit')
+  await change(claude,'current')
   assert.equal(await complete(await begin(claude),'deny'),null)
-  const aClaude=await complete(await begin(claude))
+  const lower=await complete(await begin(claude))
+  assert.equal((await settingsForm(claude)).granted,'reports')
+  assert.equal((await call(lower,{domain:'cases'},'crm_query')).isError,true)
+  const aClaude=await complete(await begin(claude),'current')
   await expectLeads(aClaude,10)
+  assert.equal((await settingsForm(claude)).granted,'current')
+  await page.goto(settings)
+  await page.locator('[data-testid="synthetic-claude"][data-granted="current"]').waitFor()
+  await page.locator('[data-testid="synthetic-chatgpt"][data-granted="reports"]').waitFor()
+  await checkCurrent({db,a,b,aClaude,bChat,call})
   const rotated=await refresh(aClaude)
   assert.equal(rotated.status(),200)
   const replacement=await rotated.json()
   assert.ok(replacement.refresh_token && replacement.refresh_token!==aClaude.refresh_token)
   Object.assign(aClaude,replacement)
-  await change(chat,'revoke')
+  await change(chat,'off')
   await assert.rejects(call(aChat))
   assert.notEqual((await refresh(aChat)).status(),200)
   await expectLeads(bChat,5)
   await expectLeads(aClaude,10)
-  await change(chat,'permit')
+  await change(chat,'current')
   await assert.rejects(call(aChat))
+  const beforeDowngrade=await complete(await begin(chat),'current')
+  assert.equal((await call(beforeDowngrade,{domain:'cases'},'crm_query')).structuredContent.total.debt,'200.00')
+  await change(chat,'reports')
+  await assert.rejects(call(beforeDowngrade,{domain:'cases'},'crm_query'))
+  assert.notEqual((await refresh(beforeDowngrade)).status(),200)
+  assert.equal((await call(aClaude,{domain:'cases'},'crm_query')).structuredContent.total.debt,'200.00')
+  assert.equal((await call(bChat,{domain:'cases'},'crm_query')).structuredContent.total.debt,'8400.00')
   const current=await complete(await begin(chat))
   await expectLeads(current,10)
+  assert.equal((await call(current,{domain:'cases'},'crm_query')).isError,true)
+  console.log('TENANT_DOWNGRADE_PASS old token and refresh refused, peer providers and tenants preserved')
   const where={id:a.actor.id}
   await begin(chat)
   await db.user.update({where,data:{role:'employee'}})
@@ -181,7 +224,7 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
     page.locator('button[value="allow"]').click()
   ])
   assert.equal(response[0].status(),403)
-  assert.equal((await http.get(settings)).status(),403)
+  assert.equal((await http.get(controls)).status(),403)
   await assert.rejects(call(current))
   assert.notEqual((await refresh(aClaude)).status(),200)
   await db.user.update({where,data:{role:'admin',restrictedAccess:true}})
@@ -189,7 +232,7 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
   await db.user.update({where,data:{restrictedAccess:false,sessionVersion:{increment:1}}})
   await assert.rejects(call(current))
   await passwordLogin(a)
-  assert.equal((await settingsForm(chat)).action,'permit')
+  assert.equal((await settingsForm(chat)).mode,'off')
   await expectLeads(bChat,5)
   const receipt=createHash('sha256').update(JSON.stringify(['reports-v1',b.actor.organizationId,b.actor.id,chat])).digest('hex')
   const [lifetime]=await ledger.$queryRaw`SELECT

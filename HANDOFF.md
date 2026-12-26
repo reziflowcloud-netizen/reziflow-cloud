@@ -1,6 +1,6 @@
-## 8092224534 · isolated tenant consent
+## 8098264086 · independent current data consent
 
-The [separate opt-in application](tenant-sandbox/README.md) exercises two administrators and independent OAuth consents on disposable PostgreSQL only. No pilot release or permission change.
+The [separate opt-in application](tenant-sandbox/README.md) uses CRM settings for provider-level reports or current access. Tested only on disposable PostgreSQL. No pilot release or permission change.
 
 # LegalHub CRM Handoff
 
