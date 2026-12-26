@@ -66,6 +66,10 @@ try {
   const items=clients.map((client,i)=>({client,label:i?'Claude':'ChatGPT',mode:'off',granted:'off',connected:false,csrf:digest(client)}))
   await listen(35986,async(req,res)=>{
     try{
+      if(req.method==='GET' && req.url==='/api/legalhub/organizations/bridge'){
+        res.setHeader('content-type','text/html')
+        return res.end('<h1>Signed OAuth handoff</h1>')
+      }
       assert.equal(req.method,'POST')
       assert.equal(req.url,'/api/legalhub/organizations/tenant-controls')
       let raw=''
@@ -77,6 +81,12 @@ try {
       scope=q.scope
       let payload
       if(d.action==='status')payload=d.organizationId===pin.organizationId?pin:null
+      else if(d.action==='issue'){
+        assert.equal(d.actor.id,pin.id)
+        assert.equal(d.actor.organizationId,pin.organizationId)
+        assert.equal(d.client,clients[0])
+        payload=[randomBytes(32).toString('hex'),randomBytes(32).toString('hex')]
+      }
       else{
         assert.equal(d.action,'controls')
         assert.equal(d.actor.id,pin.id)
@@ -139,6 +149,18 @@ try {
     await page.getByTestId(chat).locator('summary').click()
     assert.equal(await page.getByTestId(chat).locator('input').first().inputValue(),issuer+'/organizations/mcp')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    const consent=await ctx.newPage()
+    consent.setDefaultTimeout(10000)
+    const uid=randomBytes(32).toString('hex')
+    const screen=await consent.goto(base+'/api/tenant-bridge?uid='+uid+'&client='+chat)
+    assert.equal(screen.status(),200)
+    assert.ok(screen.headers()['content-security-policy'].includes("form-action 'self' "+new URL(issuer).origin))
+    await consent.getByRole('button',{name:'Продолжить'}).click()
+    await consent.getByRole('heading',{name:'Signed OAuth handoff'}).waitFor()
+    assert.ok(consent.url().startsWith(issuer+'/organizations/bridge#'+uid+'.'))
+    await consent.close()
+    await page.bringToFront()
+    console.log('TENANT_OAUTH_CSP_REDIRECT_PASS',width)
     items[0].connected=true
     items[0].granted='reports'
     await page.reload()

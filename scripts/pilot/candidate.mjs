@@ -25,7 +25,7 @@ export function candidateSource(useRelease=false){
     'src/app/settings/ai-connections/TenantConnections.tsx':'0f7b0053ccc89a0aae1df95f9a6a44afc0894374',
     'src/app/settings/ai-connections/page.tsx':'6dc1a574a4afe7756f8d8bda3f2fe420cadc2fc5',
     'src/app/settings/page.tsx':'89bb8336dfacb0f100284f394d6cf26dc59ce5b4',
-    'src/lib/mcp/tenantBridge.mjs':'727b1ad24f5b726a24e4dae991d505649627c06f',
+    'src/lib/mcp/tenantBridge.mjs':'04154435ef5f4680ffb8b075089bd0f3a71d4676',
     'src/lib/mcp/tenantSettings.ts':'f3558b4604136341b0067ecf7dcf1ef1f921557a',
     'src/middleware.ts':'54279bb0969718aa496beb97716da6d88f97e98e',
     'vercel.json':'c28fc33a0a997b74aea7d7c3b0210f4bcbc5cdde',
