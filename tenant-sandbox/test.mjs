@@ -1,4 +1,5 @@
 import test from 'node:test'
+import bcrypt from 'bcryptjs'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -17,12 +18,13 @@ process.env.JWT_SECRET=randomBytes(48).toString('base64url')
 delete process.env.SHARED_DEMO_BINDING
 async function tenant(count){
   const org=await db.organization.create({data:{name:'Example '+count,slug:'tenant-sandbox-'+randomUUID()}})
-  const u=await db.user.create({data:{name:'Administrator',role:'admin',organizationId:org.id,email:randomUUID()+'@example.invalid',password:'!disabled!'}})
+  const password=randomBytes(32).toString('base64url')
+  const u=await db.user.create({data:{name:'Administrator',role:'admin',organizationId:org.id,email:randomUUID()+'@example.invalid',password:await bcrypt.hash(password,12)}})
   await db.lead.createMany({data:Array.from({length:count},()=>({organizationId:org.id,createdAt:new Date('2026-11-12T12:00Z')}))})
   const reference='qa-'+randomUUID()
   await ledger.$executeRaw`INSERT INTO mcp_private."Organization" (organization,enabled,consent_actor,consent_version,consent_reference,consent_at)
     VALUES (${org.id},true,${u.id},'aggregate-v1',${reference},now())`
-  return {pin:{id:u.id,organizationId:org.id,reference},actor:{id:u.id,organizationId:org.id,sessionVersion:0,role:'admin'}}
+  return {email:u.email,password,pin:{id:u.id,organizationId:org.id,reference},actor:{id:u.id,organizationId:org.id,sessionVersion:0,role:'admin'}}
 }
 test('isolated opt-in → OAuth PKCE → protected organization reports → provider revocation',async t=>{
   const servers=[]
@@ -55,6 +57,24 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
   page.setDefaultTimeout(5000)
   async function login(actor){
     await ctx.addCookies([{name:'auth-token',value:await signToken(actor),domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}])
+  }
+  async function passwordLogin(tenant){
+    const tab=await ctx.newPage()
+    tab.setDefaultTimeout(10000)
+    await tab.goto(issuer+'/login')
+    await tab.locator('#email').fill(tenant.email)
+    await tab.locator('#password').fill(tenant.password)
+    const [response]=await Promise.all([
+      tab.waitForResponse(r=>r.request().method()==='POST'&&r.url()===issuer+'/api/auth/login'),
+      tab.getByRole('button',{name:'Sign in'}).click()
+    ])
+    assert.equal(response.status(),200)
+    await tab.waitForURL(settings)
+    assert.ok((await tab.locator('h1').innerText()).includes('Example'))
+    await tab.goto(issuer+'/settings')
+    await tab.getByRole('link',{name:'Подключения ИИ'}).click()
+    await tab.waitForURL(settings)
+    await tab.close()
   }
   async function settingsForm(client){
     const response=await page.goto(settings)
@@ -112,7 +132,7 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
   for(const p of [other.actor,{...a.actor,id:b.actor.id},{...a.actor,sharedDemo:true},{...a.actor,sessionMode:'conference_demo'}]){
     await login(p);assert.equal((await http.get(settings)).status(),403)
   }
-  await login(a.actor)
+  await passwordLogin(a)
   const pre=await settingsForm(chat)
   assert.equal((await http.post(settings,{headers:{origin:issuer},form:{...pre,organizationId:b.actor.organizationId}})).status(),403)
   assert.equal((await http.post(settings,{headers:{origin:issuer},form:{...pre,client:claude}})).status(),403)
@@ -128,13 +148,13 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
   assert.ok((await page.locator('body').innerText()).includes('Подключено'))
   assert.equal((await call(aChat,{organizationId:b.actor.organizationId})).isError,true)
   const pending=await begin(chat)
-  await login(b.actor)
+  await passwordLogin(b)
   assert.equal(await complete(pending),null)
   assert.equal((await http.post(settings,{headers:{origin:issuer},form:pre})).status(),403)
   await change(chat,'permit')
   const bChat=await complete(await begin(chat))
   await expectLeads(bChat,5)
-  await login(a.actor)
+  await passwordLogin(a)
   await change(claude,'permit')
   assert.equal(await complete(await begin(claude),'deny'),null)
   const aClaude=await complete(await begin(claude))
@@ -168,7 +188,7 @@ test('isolated opt-in → OAuth PKCE → protected organization reports → prov
   await assert.rejects(call(aClaude))
   await db.user.update({where,data:{restrictedAccess:false,sessionVersion:{increment:1}}})
   await assert.rejects(call(current))
-  await login({...a.actor,sessionVersion:1})
+  await passwordLogin(a)
   assert.equal((await settingsForm(chat)).action,'permit')
   await expectLeads(bChat,5)
   const receipt=createHash('sha256').update(JSON.stringify(['reports-v1',b.actor.organizationId,b.actor.id,chat])).digest('hex')

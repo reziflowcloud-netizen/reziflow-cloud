@@ -1,6 +1,7 @@
 ## 8092224534 · isolated tenant consent
 
 The [separate opt-in application](tenant-sandbox/README.md) exercises two administrators and independent OAuth consents on disposable PostgreSQL only. No pilot release or permission change.
+
 # LegalHub CRM Handoff
 
 ## Current production baseline — 2026-12-25, issue #57
@@ -389,4 +390,3 @@ For every follow-up:
 4. Verify only the affected area plus proportionate mobile, desktop, access,
    and security regressions.
 5. Stop before production unless deployment is explicitly authorized.
-

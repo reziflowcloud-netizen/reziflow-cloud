@@ -1,5 +1,6 @@
 // Separate loopback application. No dependency from the deployed pilot or CRM.
 import express from 'express'
+import { syntheticCrmAdapter } from '../scripts/synthetic-crm-adapter.mjs'
 import { createHash, randomBytes, randomUUID, generateKeyPairSync } from 'node:crypto'
 import { PrismaClient } from '@prisma/client'
 import { createMcpApp } from '../src/lib/mcp/server.mjs'
@@ -164,6 +165,22 @@ export async function createTenantConsentApp({enabled=false,issuer,callback,pins
     if(auth.length>1)return res.sendStatus(403)
     res.locals.auth=auth[0]?.slice(11)
     next()
+  })
+  // Use only the original CRM login handler. In particular do not expose
+  // the fixture's old organization-wide configuration endpoint.
+  const crm=syntheticCrmAdapter({db,store,analytics,issuer})
+  app.get('/login',(req,res)=>crm.page(req,res))
+  app.post('/api/auth/login',express.raw({type:'application/json',limit:'4kb'}),async(req,res)=>{
+    if(req.headers.origin!==issuer||!Buffer.isBuffer(req.body))return res.sendStatus(403)
+    try{await crm.handle(req,res,req.body)}catch{res.sendStatus(503)}
+  })
+  app.get('/settings',async(_req,res)=>{
+    try{
+      const actor=res.locals.auth&&await verifyToken(res.locals.auth)
+      if(!actor)reject()
+      await check(actor)
+      res.set('Cache-Control','no-store').type('html').send('<meta charset="utf-8"><h1>Настройки</h1><a href="'+route+'">Подключения ИИ</a>')
+    }catch{res.sendStatus(403)}
   })
   app.all(route,express.urlencoded({extended:false,limit:'2kb'}),async(req,res)=>{
     res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Referrer-Policy':'same-origin'})
