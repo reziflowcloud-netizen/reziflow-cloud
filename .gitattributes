@@ -1,1 +1,2 @@
 scripts/pilot/route.js text eol=lf
+src/lib/mcp/tenantBridge.mjs -text

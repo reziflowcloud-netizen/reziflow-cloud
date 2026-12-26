@@ -39,12 +39,20 @@ if(mode==='stage'||mode==='released'){
   writeFileSync(join(root,'src/middleware.ts'),middleware.replace('const PUBLIC_PATHS = [',"const PUBLIC_PATHS = [\n  '/bridge',"))
   verifyCrm(root,source)
   console.log('Staged offline',rev,source.authority)
+}else if(mode==='verify-candidate'){
+  verifyCrm(root,source)
+  const routes=JSON.parse(read('.next/server/app-paths-manifest.json'))
+  for(const name of ['/bridge/route','/api/tenant-control/route','/api/tenant-bridge/route',
+      '/api/auth/login/route','/api/internal/notifications/route','/settings/ai-connections/page',
+      '/conference/demo/route','/login/page','/api/cases/[id]/payments/route']){
+    assert(routes[name]&&existsSync(join(root,'.next/server',routes[name])),name)
+  }
 }else if(mode==='verify'){
   const routes=JSON.parse(read('.next/server/app-paths-manifest.json'))
   for(const path of ['/bridge/route','/api/auth/login/route','/api/internal/notifications/route','/conference/demo/route','/login/page']){
     assert(routes[path]&&existsSync(join(root,'.next/server',routes[path])),path)
   }
-}else throw Error('Expected stage|released NEW_DIR VERIFIED_OVERLAY or verify BUILT_101_DIR')
+}else throw Error('Expected stage|released NEW_DIR VERIFIED_OVERLAY or verify-candidate BUILT_DIR or verify BUILT_101_DIR')
 verified(root)
 assert.match(read('src/middleware.ts'),/const PUBLIC_PATHS = \[\s*'\/bridge',/)
 assert.deepEqual(JSON.parse(read('vercel.json')).regions,['dub1'])
