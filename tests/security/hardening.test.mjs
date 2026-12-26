@@ -38,7 +38,7 @@ test('integration settings responses expose state and masks, never stored creden
   assert.doesNotMatch(webhookRoute, /key:\s*settings\.leadWebhookKey/)
   assert.doesNotMatch(storageRoute, /accessToken:\s*dropbox\.accessToken/)
   assert.doesNotMatch(cloudinaryRoute, /uploadPreset:/)
-  assert.match(organizationSettingsRoute, /settings:\s*normalizeSettings\(nextSettings\)/)
+  assert.match(organizationSettingsRoute, /settings:\s*normalizeSettings\(organization\.settings\)/)
 })
 
 test('browser document serialization never exposes provider identifiers or URLs', () => {
@@ -66,7 +66,7 @@ test('nested child selectors always bind child id to the parent case id', () => 
 
 test('all nested case mutation routes use the shared parent-child selector', async () => {
   const paths = [
-    'src/app/api/cases/[id]/payments/[paymentId]/route.ts',
+
     'src/app/api/cases/[id]/custom-dates/[dateId]/route.ts',
     'src/app/api/cases/[id]/documents/[docId]/route.ts',
     'src/app/api/cases/[id]/comments/[docId]/route.ts',
@@ -76,6 +76,16 @@ test('all nested case mutation routes use the shared parent-child selector', asy
     assert.match(source, /caseChildWhere\(params\.id,/)
     assert.match(source, /findScopedCase\(params\.id, organizationId/)
   }
+})
+
+test('Payment routes delegate to the tenant-locked parent-child mutation', async () => {
+  for (const path of ['payments/route.ts', 'payments/[paymentId]/route.ts']) {
+    const route = await readFile(resolve(workspace, 'src/app/api/cases/[id]/' + path), 'utf8')
+    assert.match(route, /writePayment\(request, await props.params,/)
+  }
+  const helper = await readFile(resolve(workspace, 'src/lib/paymentWrite.ts'), 'utf8')
+  assert.match(helper, /caseChildWhere\(params\.id, params.paymentId\)/)
+  assert.match(helper, /"organizationId" = \$\{organizationId\} FOR UPDATE/)
 })
 
 test('DocUpdate routes delegate to the shared transactional parent-child scope',async()=>{

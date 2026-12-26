@@ -65,16 +65,24 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const userId = Number.parseInt(String(process.env.CONFERENCE_DEMO_USER_ID || ''), 10)
+  const rawId = (process.env.CONFERENCE_DEMO_USER_ID || '').trim()
+  const userId = /^[1-9][0-9]*$/.test(rawId) ? Number(rawId) : NaN
   const organizationId = String(process.env.CONFERENCE_DEMO_ORGANIZATION_ID || '').trim()
 
-  if (!process.env.JWT_SECRET || !Number.isInteger(userId) || userId <= 0 || !organizationId) {
+  if (!process.env.JWT_SECRET || !Number.isSafeInteger(userId) || userId <= 0 || !organizationId) {
     return unavailable(request)
   }
 
+  // Never reuse the password demo tenant, even under a different user.
+  if (process.env.SHARED_DEMO_BINDING?.startsWith(organizationId + ':')) return unavailable(request)
+
   try {
     const user = await prisma.user.findFirst({
-      where: { id: userId, organizationId },
+      where: {
+        id: userId, organizationId, email: 'conference-visitor@example.invalid',
+        role: 'employee', restrictedAccess: true, password: '!disabled-public-demo-v1!',
+        organization: { slug: 'legalhub-public-demo-v1', status: 'active', notificationAutomationEnabled: false },
+      },
       select: {
         id: true,
         name: true,
@@ -97,7 +105,7 @@ export async function GET(request: NextRequest) {
       },
     })
 
-    if (!user?.organization || user.organization.id !== organizationId || user.organization.status !== 'active') {
+    if (!user?.organization || user.role !== 'employee' || user.organization.id !== organizationId || user.organization.status !== 'active') {
       return unavailable(request)
     }
 

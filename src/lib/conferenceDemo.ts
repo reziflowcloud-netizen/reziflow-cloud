@@ -60,3 +60,27 @@ export function isConferenceDemoApiBlocked(pathname: string, method: string) {
 
   return /^\/api\/cases\/[^/]+\/documents(?:\/|$)/.test(pathname)
 }
+
+// A public visitor can browse the isolated sample tenant. The password demo
+// uses its separate existing policy. Keep new CRM APIs closed by default.
+const PUBLIC_DEMO_READS = new Set([
+  '/api/auth/me', '/api/case-options', '/api/custom-field-values', '/api/custom-sections',
+  '/api/document-templates', '/api/employees', '/api/lead-sources', '/api/lead-statuses',
+  '/api/notifications', '/api/notifications/preferences', '/api/organization-settings',
+  '/api/services', '/api/staff-scope', '/api/statuses', '/api/task-priorities',
+  '/api/ui-section-settings', '/api/user-preferences', '/api/users',
+])
+
+export function publicDemoRequestBlocked(pathname: string, method: string) {
+  if (pathname === '/bridge') return true
+  if (!pathname.startsWith('/api/')) return false
+  if (method === 'POST') {
+    // Existing login/exit flows and conference attribution, never CRM mutations.
+    return !['/api/auth/login', '/api/auth/logout', '/api/conference/demo/exit', '/api/conference/events'].includes(pathname)
+  }
+  if (method !== 'GET' && method !== 'HEAD') return true
+  return !PUBLIC_DEMO_READS.has(pathname)
+    && !/^\/api\/(cases|clients|leads|tasks)(\/[\w-]+)?$/.test(pathname)
+    && !/^\/api\/cases\/[\w-]+\/(checklist|documents)$/.test(pathname)
+    && !/^\/api\/leads\/[\w-]+\/(contacts|reminders)$/.test(pathname)
+}

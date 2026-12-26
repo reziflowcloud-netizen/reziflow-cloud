@@ -1,0 +1,51 @@
+name: TestRezidents connection settings
+on:
+  pull_request:
+    branches: [main, codex/speed-release-8062046839]
+    paths: ['scripts/demo-public.mjs','tests/demo-public.mjs','src/lib/conferenceDemo.ts','src/app/conference/**','src/middleware.ts','src/lib/authToken.ts','src/lib/sharedDemo.ts','tests/conference-demo-browser.mjs','src/app/settings/**','src/lib/mcp/**','tests/ai-connection-settings.mjs','.github/workflows/ai-connection-settings.yml']
+permissions:
+  contents: read
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: synthetic
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: ai_settings_qa
+        ports: ['5432/tcp']
+        options: --health-cmd "pg_isready -U synthetic -d ai_settings_qa" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://synthetic@127.0.0.1:1/never_connect
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ai_settings_qa
+      - run: npx next build
+      - run: npx playwright install --with-deps chromium
+      - name: Synthetic login, pilot gate, mocked status and provider navigation
+        run: node tests/ai-connection-settings.mjs
+        env:
+          AI_SETTINGS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ai_settings_qa
+      - name: Public demo, password demo, normal login and misconfigured identities on HTTPS
+        run: |
+          node --test tests/conference-demo-session.test.mjs tests/vercel-cpu-quick-wins.test.mjs
+          node tests/demo-public.mjs
+          node tests/conference-demo-browser.mjs
+        env:
+          AI_SETTINGS_QA_URL: postgresql://synthetic:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ai_settings_qa

@@ -8,11 +8,14 @@ import bcrypt from 'bcryptjs'
 import {SignJWT} from 'jose'
 import {chromium} from 'playwright'
 
+const speedMode=process.env.CRM_SPEED_QA==='1'
+const speed=speedMode?await import('./crm-speed.mjs'):null
+let queries=0
 const target=new URL(process.env.LEAD_ASSIGNMENT_QA_URL||'about:blank')
 assert.equal(target.hostname,'127.0.0.1');assert.ok(target.port&&target.port!=='5432');assert.equal(target.pathname,'/lead_assignment_qa');assert.equal(target.search+target.hash,'')
 assert.equal(target.protocol,'postgresql:');assert.equal(target.username,'synthetic');assert.equal(target.password,'synthetic-ci-only')
 assert.ok(Number(target.port)>1024)
-const db=new PrismaClient({datasourceUrl:target.href}),origin='http://127.0.0.1:3119',orgs=[]
+const db=new PrismaClient({datasourceUrl:speedMode?target.href+'?connect_timeout=30':target.href}),origin=speedMode?'http://127.0.0.1:3186':'http://127.0.0.1:3119',orgs=[]
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(path|systemroot|windir|temp|tmp|localappdata|userprofile|home)$/i.test(k)))
 Object.assign(env,{NODE_ENV:'production',DATABASE_URL:target.href,JWT_SECRET:'synthetic-framework-'+randomBytes(48).toString('base64url'),NEXT_TELEMETRY_DISABLED:'1'})
 // Only for the disposable framework test above. Both arms share one loopback
@@ -37,6 +40,7 @@ function loopbackTiming() {
       socket.on('error',close)
       socket.once('close', close)
     }
+    speed?.countQueries(app,()=>queries++)
     app.pipe(pg)
     pg.on('data', data => {
       if (!ms) return void app.write(data)
@@ -57,6 +61,7 @@ function loopbackTiming() {
       })
       const url = new URL(target.href)
       url.port = String(listener.address().port)
+      if(speedMode){url.searchParams.set('sslmode','disable');url.searchParams.set('connect_timeout','30')}
       return url.href
     },
     set(value) { assert.ok([0,20].includes(value)); ms = value; deliveries = 0 },
@@ -176,9 +181,9 @@ try{
   const guest=await db.user.create({data:{organizationId:a.id,name:'Shared demonstration',email:randomUUID()+'@example.test',password:owner.password,role:'admin'}})
   env.SHARED_DEMO_BINDING=a.id+':'+guest.id
   env.DATABASE_URL=await timing.start()
-  server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3119'],{env,stdio:'ignore',windowsHide:true})
+  server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',new URL(origin).port],{env,stdio:'ignore',windowsHide:true})
   let ready=false
-  for(let n=0;n<100;n++){try{if((await fetch(origin+'/login')).status===200){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200))}
+  for(let n=0;n<(speedMode?450:100);n++){try{if((await fetch(origin+'/login')).status===200){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200))}
   assert.ok(ready,'Production build must start without Production configuration')
   browser=await chromium.launch({headless:true})
   const context=await browser.newContext(),page=await context.newPage(),errors=[]
@@ -189,6 +194,10 @@ try{
   await page.locator('input[type="password"]').fill(password)
   await page.locator('button[type="submit"]').click()
   await page.waitForURL('**/dashboard')
+  if(speed){
+    await speed.speed({context,page,db,timing,origin,a,b,owner,queries:()=>queries})
+    assert.deepEqual(errors,[])
+  }else{
   const me=await context.request.get(origin+'/api/auth/me');assert.equal(me.status(),200)
   const cookies=await context.cookies(),cookie=cookies.find(x=>x.name==='auth-token')
   assert.ok(cookie?.httpOnly);assert.ok(cookie?.secure);assert.equal(cookie.sameSite,'Lax')
@@ -275,14 +284,20 @@ try{
   fixture.push({...baseCase,employeeId:null,status:'Новий'})
   await db.case.createMany({data:fixture})
   await page.evaluate(()=>localStorage.setItem('rezi_lang','uk'))
+  let lookups=0
+  page.on('request',req=>{
+    if(['/api/statuses','/api/employees'].includes(new URL(req.url()).pathname))lookups++
+  })
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:844})
     await page.goto(origin+'/cases')
     await page.getByRole('button',{name:/^Новий\s*\(?5\)?$/}).first().waitFor({timeout:12000})
     if (width === 1440) {
+      const before=lookups
       await page.locator('select:visible').filter({has:page.locator('option[value="employee:'+employee.id+'"]')})
         .selectOption('employee:'+employee.id)
       await page.getByRole('button',{name:/^Other \(37\)$/}).waitFor()
+      assert.equal(lookups,before,'staff scope must not reload catalogs')
     }
     const expected = width === 1440 ? 4 : 5
     await page.getByRole('button',{name:width===1440 ? /^Новий \(4\)$/ : /^Новий\s*5$/}).first().click()
@@ -291,6 +306,88 @@ try{
     assert.equal(await rows.count(),expected)
     assert.equal(new URL(page.url()).pathname,'/cases')
     console.log('CASE_STATUS_PASS',width,expected)
+  }
+  // The multi-value PATCH must claim the scoped version exactly once and roll
+  // back valid sibling values if even one custom field belongs to another tenant.
+  {
+    const make=organizationId=>db.customSection.create({data:{organizationId,scope:'case',title:'Fixture',fields:{create:[{label:'A'},{label:'B'}]}},include:{fields:true}})
+    const [own,other]=await Promise.all([make(a.id),make(b.id)])
+    const [one,two]=own.fields
+    const record=await db.case.findFirstOrThrow({where:{organizationId:a.id,clientId:local.id}})
+    const path=origin+'/api/cases/'+record.id
+    const patch=(expected,values)=>context.request.patch(path,{
+      headers:{Origin:origin,'X-LegalHub-Case-Write':'versioned'},
+      data:{expectedUpdatedAt:expected,customFieldValues:values,notes:'Fixture'},
+    })
+    const stamp=record.updatedAt.toISOString()
+    assert.equal((await patch(stamp,{[one.id]:'invalid',[other.fields[0].id]:'foreign'})).status(),400)
+    for(const key of ['0'+one.id,one.id+'e0']){
+      assert.equal((await patch(stamp,{[key]:'bad'})).status(),400)
+    }
+    const where={recordType:'case',recordId:record.id}
+    assert.equal(await db.customFieldValue.count({where}),0)
+    const responses=await Promise.all(['a','b'].map(v=>patch(stamp,{[one.id]:v,[two.id]:v})))
+    assert.deepEqual(responses.map(r=>r.status()).sort(),[200,409])
+    const winner=await responses.find(r=>r.status()===200).json()
+    assert.ok(!('statusHistory' in winner)&&!('client' in winner))
+    const saved=await db.customFieldValue.findMany({where})
+    assert.equal(saved.length,2)
+    assert.equal(saved[0].value,saved[1].value)
+    assert.equal((await patch(winner.updatedAt,{[one.id]:'next',[two.id]:''})).status(),200)
+    assert.equal(await db.customFieldValue.count({where:{...where,value:'next'}}),1)
+    await db.customSection.deleteMany({where:{id:{in:[own.id,other.id]}}})
+    console.log('CASE_BATCH_PASS scoped, atomic, versioned insert and update')
+  }
+  await page.evaluate(()=>localStorage.setItem('rezi_lang','ru'))
+  for (const width of [1440,390]) {
+    const item = await db.case.create({data:{...baseCase,totalPaid:10.01,totalValue:100}})
+    await page.setViewportSize({width,height:844})
+    await page.goto(origin+'/cases/'+item.id)
+    await page.getByRole('button',{name:/Оплаты/}).first().click()
+    const amount = page.locator('input[type=number][step="0.01"]:visible').first()
+    await amount.fill('1.23')
+    const response = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/cases/'+item.id+'/payments' && r.request().method()==='POST')
+    const button = page.getByRole('button',{name:width===390?'Добавить оплату':'+ Добавить',exact:true}).filter({visible:true}).first()
+    let posted=0
+    const countPost=req=>{if(req.method()==='POST' && new URL(req.url()).pathname==='/api/cases/'+item.id+'/payments')posted++}
+    page.on('request',countPost)
+    await button.evaluate(el=>{el.click();el.click()})
+    assert.equal((await response).status(),200)
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[type=number][step="0.01"]')).find(x=>x.getClientRects().length)?.value==='')
+    const saved = await db.case.findUniqueOrThrow({where:{id:item.id},include:{payments:true}})
+    page.off('request',countPost)
+    assert.equal(posted,1,'double click must submit a single payment')
+    assert.equal(saved.totalPaid,11.24)
+    assert.equal(saved.payments.length,1)
+    assert.equal(saved.payments[0].amount,1.23)
+    assert.equal(new URL(page.url()).pathname,'/cases/'+item.id)
+    // A second independent payment for the same amount commits on loopback.
+    // Drop its response and verify the UI performs only a journal read.
+    const paymentUrl=origin+'/api/cases/'+item.id+'/payments'
+    await page.route(paymentUrl,async route=>{
+      const committed=await route.fetch({maxRetries:0})
+      assert.equal(committed.status(),200)
+      await route.abort('failed')
+    },{times:1})
+    page.on('request',countPost)
+    const warning=page.waitForEvent('dialog')
+    await amount.fill('1.23')
+    const clicked=button.click()
+    const dialog=await warning
+    const message=dialog.message()
+    await dialog.accept()
+    await clicked
+    assert.match(message,/проверьте журнал оплат перед повторным вводом/)
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[type=number][step="0.01"]')).find(x=>x.getClientRects().length)?.value==='')
+    if(width===390) assert(await button.isDisabled())
+    else await button.click()
+    const afterLoss=await db.case.findUniqueOrThrow({where:{id:item.id},include:{payments:true}})
+    page.off('request',countPost)
+    assert.equal(posted,2)
+    assert.equal(afterLoss.totalPaid,12.47)
+    assert.deepEqual(afterLoss.payments.map(p=>p.amount),[1.23,1.23])
+    console.log('PAYMENT_LOST_RESPONSE_PASS',width)
+    console.log('PAYMENT_CARD_PASS',width)
   }
   await db.case.deleteMany({where:{organizationId:a.id,clientId:local.id}})
   await db.caseStatus.deleteMany({where:{organizationId:a.id}})
@@ -312,6 +409,7 @@ try{
   assert.equal((await context.request.get(origin+'/api/auth/me')).status(),401)
   await context.close()
   console.log('FRAMEWORK_BROWSER_PASS actual password login, Secure cookies, authenticated pages, profile cookie refresh, tenant404, CSRF403, logout; artificial DB only')
+  }
 }finally{
   await browser?.close();server?.kill();timing.stop()
   for (const id of orgs) {
@@ -320,6 +418,7 @@ try{
     await db.lead.deleteMany({where})
     await db.case.deleteMany({where})
     await db.client.deleteMany({where})
+    if(speed){await db.service.deleteMany({where});await db.employee.deleteMany({where})}
     await db.organization.delete({where:{id}})
   }
   await db.$disconnect()

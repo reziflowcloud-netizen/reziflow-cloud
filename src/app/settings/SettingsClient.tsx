@@ -9,11 +9,12 @@ import { useLanguage } from '@/context/LanguageContext'
 import { notificationText } from '@/lib/notificationI18n'
 import { mosCatalogText } from '@/lib/mosCatalogI18n'
 
-export default function SettingsClient({ canManageAll, canManageBilling }: { canManageAll: boolean; canManageBilling: boolean }) {
+export default function SettingsClient({ canManageAll, canManageBilling, canManageMcp=false }: { canManageAll: boolean; canManageBilling: boolean; canManageMcp?:boolean }) {
   const { t, lang } = useLanguage()
   const notificationsAvailable = useNotificationFeature()
 
   const items = useMemo(() => [
+    ...(canManageMcp?[{href:'/settings/ai-connections',icon:'🔗',title:lang==='pl'?'Połączenia ChatGPT i Claude':lang==='uk'?'Підключення ChatGPT і Claude':'Подключения ChatGPT и Claude',desc:lang==='pl'?'Uprawnienia i instrukcje połączenia':lang==='uk'?'Права доступу та інструкції':'Права доступа и инструкции'}]:[]),
     ...(canManageAll || canManageBilling ? [{
       href: '/settings/mos-documents', icon: '📄', title: mosCatalogText[lang].title, desc: mosCatalogText[lang].intro,
     }] : []),
@@ -101,7 +102,7 @@ export default function SettingsClient({ canManageAll, canManageBilling }: { can
       title: t('integrations_title'),
       desc: t('integrations_sub'),
     },
-  ], [canManageAll, canManageBilling, t, lang, notificationsAvailable])
+  ], [canManageAll, canManageBilling, canManageMcp, t, lang, notificationsAvailable])
 
   return (
     <div className="fade-in">
