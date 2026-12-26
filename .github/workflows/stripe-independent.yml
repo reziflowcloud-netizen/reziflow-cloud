@@ -7,6 +7,7 @@ on:
       - 'src/lib/stripeLifecycle.ts'
       - 'src/lib/billing.ts'
       - 'prisma/schema.prisma'
+      - 'certs/supabase-prod-ca-2021.pem'
       - '.github/workflows/stripe-independent.yml'
 permissions:
   contents: read
