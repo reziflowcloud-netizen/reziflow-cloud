@@ -346,7 +346,7 @@ export async function DELETE(_: NextRequest, props: { params: Promise<{ id: stri
       })
       deletedCloudinaryFiles = await deleteCloudinaryDocumentResources(caseDocuments)
 
-      await prisma.payment.deleteMany({ where: { caseId: { in: caseIds } } })
+      // Payment is ON DELETE CASCADE. Keep the journal intact if deleting the case fails.
       await prisma.comment.deleteMany({ where: { caseId: { in: caseIds } } })
       await prisma.statusHistory.deleteMany({ where: { caseId: { in: caseIds } } })
       await prisma.document.deleteMany({ where: { caseId: { in: caseIds } } })
@@ -357,7 +357,7 @@ export async function DELETE(_: NextRequest, props: { params: Promise<{ id: stri
         await (prisma as any).caseDocument.deleteMany({ where: { caseId: { in: caseIds } } })
       } catch (e) { /* игнорируем если таблицы не существуют */ }
       // Удаляем сами дела
-      await prisma.case.deleteMany({ where: { id: { in: caseIds } } })
+      await prisma.case.deleteMany({ where: { organizationId, clientId: params.id, id: { in: caseIds } } })
     }
 
     // Удаляем историю путешествий

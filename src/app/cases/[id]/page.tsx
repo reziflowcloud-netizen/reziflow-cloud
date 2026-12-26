@@ -109,6 +109,7 @@ export default function CaseDetailPage() {
   const [comment, setComment] = useState('')
   const [commentEditor, setCommentEditor] = useState<CommentEditor | null>(null)
   const [commentSaving, setCommentSaving] = useState(false)
+  const paymentSubmitting = useRef(false)
   const commentSaveBusy = useRef(false)
   const [form, setForm] = useState<any>({})
   const [uploading, setUploading] = useState(false)
@@ -641,11 +642,33 @@ export default function CaseDetailPage() {
   }
 
   async function addPayment() {
-    if (!payAmount) return
-    await autosave.flush()
-    if (autosave.state === 'error' || autosave.state === 'conflict') return
-    await fetch(`/api/cases/${id}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: payAmount, note: payNote, specialMethod: paySpecialMethod }) })
-    await refreshCase(); setPayAmount(''); setPayNote(''); setPaySpecialMethod(false)
+    if (!payAmount || paymentSubmitting.current) return
+    paymentSubmitting.current = true
+    try {
+      await autosave.flush()
+      if (autosave.state === 'error' || autosave.state === 'conflict') return
+      // A lost response can follow a commit. Reconcile with a GET only.
+      let confirmed = false
+      try {
+        const saved = await fetch(`/api/cases/${id}/payments`, {
+          method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: payAmount, note: payNote, specialMethod: paySpecialMethod }),
+        })
+        if ([400, 401, 403, 404, 409].includes(saved.status)) return alert(t('save_error'))
+        if (saved.ok) {
+          const receipt = await saved.json()
+          confirmed = Boolean(receipt?.id && receipt.caseId === id)
+        }
+      } catch {
+        // No reliable receipt. Check the journal below.
+      }
+      const refreshed = await refreshCase().then(() => true, () => false)
+      setPayAmount(''); setPayNote(''); setPaySpecialMethod(false)
+      if (!confirmed) alert(t('payment_unconfirmed'))
+      else if (!refreshed) alert(t('payment_refresh_failed'))
+    } finally {
+      paymentSubmitting.current = false
+    }
   }
 
   function startEditPayment(p: any) {
@@ -662,11 +685,12 @@ export default function CaseDetailPage() {
     if (!editingPayment?.amount) return
     await autosave.flush()
     if (autosave.state === 'error' || autosave.state === 'conflict') return
-    await fetch(`/api/cases/${id}/payments/${editingPayment.id}`, {
+    const saved = await fetch(`/api/cases/${id}/payments/${editingPayment.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(editingPayment),
     })
+    if (!saved.ok) return alert(t('save_error'))
     await refreshCase()
     setEditingPayment(null)
   }
@@ -675,7 +699,8 @@ export default function CaseDetailPage() {
     if (!confirm(t('delete_payment_confirm'))) return
     await autosave.flush()
     if (autosave.state === 'error' || autosave.state === 'conflict') return
-    await fetch(`/api/cases/${id}/payments/${paymentId}`, { method: 'DELETE' })
+    const saved = await fetch(`/api/cases/${id}/payments/${paymentId}`, { method: 'DELETE' })
+    if (!saved.ok) return alert(t('save_error'))
     await refreshCase()
   }
 
@@ -730,6 +755,7 @@ export default function CaseDetailPage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        planTaskId: plan.id,
         amount: plan.amount,
         note: buildPlannedPaymentNote(plan, plannedDate, today),
         date: paymentDate,
@@ -740,7 +766,6 @@ export default function CaseDetailPage() {
       alert(`${t('payment_convert_failed')}: ${err.error || paymentRes.status}`)
       return
     }
-    await fetch(`/api/tasks/${plan.id}`, { method: 'DELETE' })
     await refreshCase()
   }
 

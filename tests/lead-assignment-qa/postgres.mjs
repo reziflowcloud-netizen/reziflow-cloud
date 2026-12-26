@@ -56,6 +56,14 @@ function routes(db, actor) {
     return { status: result.status, body: await result.json() }
   }
   return {
+    pay: (method,id,body={},paymentId) => load('src/app/api/cases/[id]/payments/'+(paymentId?'[paymentId]/':'')+'route')[method](
+      request(method,body),{params:{id,paymentId}}).then(response),
+    importPaid: async paid => {
+      const form = new FormData()
+      form.append('file',new File(['name;surname;email;paid\nSynthetic;QA;'+randomUUID()+'@example.test;'+paid+'\n'],'sample.csv'))
+      form.append('confirm','true')
+      return response(await load('src/app/api/import/route').POST(new NextRequest('http://127.0.0.1/api/import',{method:'POST',body:form})))
+    },
     create: body => load('src/app/api/leads/route').POST(request('POST', { fullName: 'Synthetic lead', ...body })).then(response),
     patch: (lead, body) => load('src/app/api/leads/[id]/route').PATCH(
       request('PATCH', { expectedUpdatedAt: lead.updatedAt, ...body }, true), { params: { id: lead.id } },
@@ -278,5 +286,112 @@ test('Lead conversion and assignment against disposable PostgreSQL', { timeout: 
     } finally {
       await one.$disconnect()
     }
+  })
+})
+
+test('Case payments preserve card offsets under concurrency and interruption', { timeout: 60000 }, async t => {
+  const org = await db.organization.create({ data:{ name:'Synthetic Payment',slug:randomUUID() } })
+  const other = await db.organization.create({ data:{ name:'Synthetic Other',slug:randomUUID() } })
+  const makeUser = (role, restrictedAccess=false, organizationId=org.id) => db.user.create({
+    data:{ organizationId, role, restrictedAccess, password:'no-login', name:'QA', email:randomUUID()+'@example.test' },
+  })
+  const admin = await makeUser('admin')
+  const ordinary = await makeUser('employee')
+  const limited = await makeUser('employee',true)
+  const outside = await makeUser('admin',false,other.id)
+  const api = routes(db,admin)
+  const restricted = routes(db,limited)
+  const client = await db.client.create({data:{organizationId:org.id,firstName:'QA',lastName:'Test'}})
+  const create = (totalPaid,assignedToId=null) => db.case.create({
+    data:{organizationId:org.id,clientId:client.id,totalPaid,assignedToId,totalValue:100},
+  })
+  const {id} = await create(10.01,limited.id)
+  const card = (caseId=id) => db.case.findUniqueOrThrow({where:{id:caseId},include:{payments:{orderBy:{id:'asc'}}}})
+  const post = amount => api.pay('POST',id,{amount})
+  await t.test('foreign org, reassignment, ordinary and restricted rights, nested payment ID',async()=>{
+    assert.equal((await routes(db,outside).pay('POST',id,{amount:1})).status,404)
+    const second = await create(0)
+    assert.equal((await restricted.pay('POST',second.id,{amount:1})).status,404)
+    const made = await routes(db,ordinary).pay('POST',second.id,{amount:0})
+    assert.equal(made.status,200)
+    for (const verb of ['PATCH','DELETE']) {
+      assert.equal((await api.pay(verb,id,{amount:2},made.body.id)).status,404)
+      assert.equal((await restricted.pay(verb,second.id,{amount:2},made.body.id)).status,404)
+      assert.equal((await routes(db,outside).pay(verb,second.id,{amount:2},made.body.id)).status,404)
+    }
+    const ok = await restricted.pay('POST',id,{amount:'0,10'})
+    assert.equal(ok.status,200)
+    assert.equal((await card()).totalPaid,10.11)
+    assert.equal((await restricted.pay('PATCH',id,{amount:0.20},ok.body.id)).status,200)
+    assert.equal((await card()).totalPaid,10.21)
+    await db.case.update({where:{id},data:{assignedToId:null}})
+    assert.equal((await restricted.pay('DELETE',id,{},ok.body.id)).status,404)
+    assert.equal((await api.pay('DELETE',id,{},ok.body.id)).status,200)
+    assert.equal((await card()).totalPaid,10.01)
+    for (const amount of ['3xyz','1.005',null,[],1e18]) assert.equal((await post(amount)).status,400)
+  })
+  await t.test('parallel insert/edit/delete preserve exact grosz and the signed offset',async()=>{
+    const check = async () => {
+      const row = await card()
+      assert.equal(row.totalPaid,(1001+row.payments.reduce((n,p)=>n+Math.round(p.amount*100),0))/100)
+      return row
+    }
+    const made = await Promise.all([0.1,0.2,0.3,1.23,0.01,0.02,0.03,0.04,0.05,0.06,0.07,0.08].map(post))
+    assert.ok(made.every(r=>r.status===200))
+    const row = await check()
+    assert.equal(row.payments.length,12)
+    const writes = await Promise.all([
+      ...made.slice(0,5).map(r=>api.pay('PATCH',id,{amount:2.55},r.body.id)),
+      ...made.slice(5,10).map(r=>api.pay('DELETE',id,{},r.body.id)),
+      post(105.55),post(-1.22),
+    ])
+    assert.ok(writes.every(r=>r.status===200))
+    assert.ok((await check()).totalPaid>100)
+    const duplicate = await Promise.all([1,2].map(()=>api.pay('DELETE',id,{},made[0].body.id)))
+    assert.deepEqual(duplicate.map(r=>r.status).sort(),[200,404])
+    assert.equal((await check()).payments.length,8)
+    const mismatch=await create(5)
+    await db.payment.create({data:{caseId:mismatch.id,amount:9}})
+    await api.pay('POST',mismatch.id,{amount:1})
+    assert.equal((await card(mismatch.id)).totalPaid,6)
+  })
+  const plan = async (caseId=id) => db.task.create({data:{organizationId:org.id,title:'Synthetic plan',
+    description:JSON.stringify({paymentPlan:{caseId,amount:'1.23'}})}})
+  await t.test('transaction abort after journal mutation rolls back row, card and planned task',async()=>{
+    const before = await card()
+    const task = await plan()
+    await db.$executeRawUnsafe(`CREATE FUNCTION refuse_payment() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$`)
+    await db.$executeRawUnsafe(`CREATE TRIGGER refusal BEFORE UPDATE OF "totalPaid" ON "Case" FOR EACH ROW EXECUTE FUNCTION refuse_payment()`)
+    try {
+      await assert.rejects(post(1.75),/injected/)
+      await assert.rejects(api.pay('POST',id,{amount:1.23,planTaskId:task.id}),/injected/)
+      for (const verb of ['PATCH','DELETE']) await assert.rejects(api.pay(verb,id,{amount:2},before.payments[0].id),/injected/)
+      assert.deepEqual(await card(),before)
+      assert.deepEqual(await db.task.findUnique({where:{id:task.id}}),task)
+    } finally {
+      await db.$executeRawUnsafe('DROP TRIGGER refusal ON "Case"')
+      await db.$executeRawUnsafe('DROP FUNCTION refuse_payment()')
+    }
+    const second = await create(0)
+    const once = () => api.pay('POST',id,{amount:1.23,planTaskId:task.id})
+    assert.equal((await api.pay('POST',second.id,{amount:1.23,planTaskId:task.id})).status,409)
+    const pair = await Promise.all([once(),once()])
+    assert.deepEqual(pair.map(r=>r.status).sort(),[200,404])
+    assert.equal((await card()).payments.length,before.payments.length+1)
+    assert.equal(await db.task.count({where:{id:task.id}}),0)
+  })
+  await t.test('CSV opening payment is not a dated receipt and survives subsequent changes',async()=>{
+    const count = await db.case.count()
+    assert.equal((await restricted.importPaid('10.00')).status,403)
+    assert.equal((await api.importPaid('1.234')).status,400)
+    assert.equal(await db.case.count(),count)
+    const receipt = await api.importPaid('1 234,56 PLN')
+    assert.equal(receipt.status,200)
+    const created = await db.case.findFirstOrThrow({where:{organizationId:org.id,totalPaid:1234.56}})
+    assert.equal((await card(created.id)).payments.length,0)
+    const a=await api.pay('POST',created.id,{amount:0.01})
+    assert.equal((await card(created.id)).totalPaid,1234.57)
+    await api.pay('DELETE',created.id,{},a.body.id)
+    assert.equal((await card(created.id)).totalPaid,1234.56)
   })
 })

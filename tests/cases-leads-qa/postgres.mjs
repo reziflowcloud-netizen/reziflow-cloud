@@ -242,6 +242,12 @@ test('real PostgreSQL: access, immutable selection, stale filters and transactio
     assert.deepEqual(new Set(byEmployee.body.map(row => row.id)), new Set([legacy.id, other.id, pending.id, result.body.id]))
     assert.equal((await asRestricted('cases?view=list&staffScope=employee:' + otherEmployee.id)).status, 403)
     assert.deepEqual((await asForeign('cases?view=list')).body, [])
+    const compact = await asRestricted('clients?view=list&compact=1')
+    assert.equal(compact.status,200)
+    const nested = compact.body.find(c=>c.id===customer.id).cases
+    assert.deepEqual(new Set(nested.map(c=>c.id)),new Set([legacy.id,pending.id,result.body.id,explicitOther.id]))
+    assert.ok(nested.every(c=>!Object.hasOwn(c,'clientId')))
+    assert.deepEqual((await asForeign('clients?view=list&compact=1')).body,[])
     for (const row of [other, explicitOther]) assert.equal((await caseBulk(asRestricted, [legacy, row])).status, 409)
     assert.equal((await caseBulk(asForeign, [legacy])).status, 409)
     assert.equal((await caseBulk(asAdmin, [legacy], { action: 'assign_employee', employeeId: foreignEmployee.id })).status, 400)

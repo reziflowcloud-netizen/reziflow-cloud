@@ -1,3 +1,4 @@
+import { importedMoney } from '@/lib/paymentAmount'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { createCaseWithChecklist } from '@/lib/documentChecklist'
@@ -263,12 +264,6 @@ function parseDate(value: string) {
   return Number.isNaN(iso.getTime()) ? null : iso
 }
 
-function parseMoney(value: string) {
-  const clean = value.replace(/\s/g, '').replace(/[^\d,.-]/g, '').replace(',', '.')
-  const number = Number(clean)
-  return Number.isFinite(number) ? number : 0
-}
-
 function uniqueFilled(values: string[]) {
   return Array.from(new Set(values.map(value => value.trim()).filter(Boolean)))
 }
@@ -417,6 +412,14 @@ export async function POST(request: NextRequest) {
 
     const columnMap = normalizeSubmittedColumnMap(formData.get('columnMap'), parsed.headers, autoColumnMap)
     const rows = parsed.rows.slice(0, limit)
+    // Validate before creating fields, clients or cases. Opening balances are
+    // stored on the card, never fabricated as dated journal receipts.
+    for (const row of rows) {
+      if (importedMoney(read(row, columnMap.case.totalValue)) === null ||
+          importedMoney(read(row, columnMap.case.totalPaid)) === null) {
+        return NextResponse.json({ error: 'Invalid monetary amount in CSV' }, { status: 400 })
+      }
+    }
     const customFieldIds = await ensureImportFields(organizationId, columnMap.unknown, rows)
     const fallbackStatus = await defaultCaseStatus(organizationId)
     const importedStatusNames = uniqueFilled(rows.map(row => read(row, columnMap.case.status)))
@@ -569,8 +572,8 @@ export async function POST(request: NextRequest) {
 
       const importedStatus = read(row, columnMap.case.status)
       const status = importedStatus.trim() ? (statusByName.get(importedStatus.trim()) || importedStatus.trim()) : fallbackStatus
-      const totalValue = parseMoney(read(row, columnMap.case.totalValue))
-      const totalPaid = parseMoney(read(row, columnMap.case.totalPaid))
+      const totalValue = importedMoney(read(row, columnMap.case.totalValue))!
+      const totalPaid = importedMoney(read(row, columnMap.case.totalPaid))!
       const serviceName = read(row, columnMap.case.service)
       const service = serviceName ? serviceByName.get(serviceName) : null
 

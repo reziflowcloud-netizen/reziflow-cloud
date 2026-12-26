@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     const listView = request.nextUrl.searchParams.get('view') === 'list'
 
     if (listView) {
+      const compact = request.nextUrl.searchParams.get('compact') === '1'
       const [clients, allCases, statuses] = await Promise.all([
         prisma.client.findMany({
           where: clientWhereForScope(scope, organizationId),
@@ -60,24 +61,30 @@ export async function GET(request: NextRequest) {
             caseNumber: true,
             status: true,
             clientId: true,
-            service: { select: { id: true, name: true, color: true } },
+            service: { select: { id: true, name: true, color: true, organizationId: true } },
           },
           orderBy: { createdAt: 'desc' },
         }),
         prisma.caseStatus.findMany({ where: { organizationId }, select: { name: true, color: true } }),
       ])
       const statusColorMap = new Map(statuses.map(status => [status.name, status.color]))
-      const casesMap: Record<string, any[]> = {}
+      const casesMap = new Map<string, any[]>()
       for (const caseItem of allCases) {
-        if (!casesMap[caseItem.clientId]) casesMap[caseItem.clientId] = []
-        casesMap[caseItem.clientId].push({
-          ...caseItem,
+        const { clientId, service, ...summary } = caseItem
+        const rows = casesMap.get(clientId) ?? []
+        rows.push({
+          ...summary,
+          ...(compact ? {} : { clientId }),
+          service: service?.organizationId === organizationId
+            ? { ...(compact ? {} : { id: service.id }), name: service.name, color: service.color }
+            : null,
           statusColor: statusColorMap.get(caseItem.status) || null,
         })
+        casesMap.set(clientId, rows)
       }
       return NextResponse.json(clients.map(client => ({
         ...client,
-        cases: casesMap[client.id] || [],
+        cases: casesMap.get(client.id) || [],
       })))
     }
 

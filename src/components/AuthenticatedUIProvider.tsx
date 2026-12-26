@@ -1,10 +1,13 @@
 import { LanguageProvider } from '@/context/LanguageContext'
 import { NotificationFeatureProvider } from '@/context/NotificationFeatureContext'
 
-// Authenticated layouts already read cookies and render dynamically. Only the
-// global feature flag crosses this boundary; notification data stays API-scoped.
-export default function AuthenticatedUIProvider({ children }: { children: React.ReactNode }) {
+import { DemoNavigation } from '@/context/DemoNavigation'
+import { isConferenceDemoSession } from '@/lib/conferenceDemo'
+
+// Only a navigation hint crosses the client boundary, never the session.
+export default function AuthenticatedUIProvider({ children, session }: { children: React.ReactNode; session?: Record<string, unknown> }) {
+  const demo = !isConferenceDemoSession(session) ? null : session?.sharedDemo === true ? 'password' : 'public'
   return <NotificationFeatureProvider enabled={process.env.NOTIFICATIONS_ENABLED === 'true'}>
-    <LanguageProvider>{children}</LanguageProvider>
+    <DemoNavigation value={demo}><LanguageProvider>{children}</LanguageProvider></DemoNavigation>
   </NotificationFeatureProvider>
 }

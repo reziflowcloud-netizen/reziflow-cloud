@@ -11,7 +11,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const user = await getUser()
   if (!user) redirect('/')
   return (
-    <LanguageProvider>
+    <LanguageProvider session={user}>
       <div style={{ display: 'flex' }}>
         <Sidebar
           userName={user.name as string}

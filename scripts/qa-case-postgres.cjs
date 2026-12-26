@@ -22,7 +22,7 @@ async function main() {
   const user = await db.user.create({ data: { email: `case-qa-${suffix}@example.invalid`, password: await bcrypt.hash(password, 10), name: 'QA Owner', role: 'owner', organizationId: org.id } })
   const otherUser = await db.user.create({ data: { email: `case-other-${suffix}@example.invalid`, password: user.password, name: 'Other QA', role: 'owner', organizationId: otherOrg.id } })
   const client = await db.client.create({ data: { firstName: 'Isolated', lastName: 'QA', organizationId: org.id, assignedToId: user.id } })
-  const record = await db.case.create({ data: { clientId: client.id, organizationId: org.id, assignedToId: user.id, caseNumber: `QA-${suffix}`, notes: 'initial' } })
+  const record = await db.case.create({ data: { clientId: client.id, organizationId: org.id, assignedToId: user.id, caseNumber: `QA-${suffix}`, notes: 'initial', totalPaid: 15 } })
   const second = await db.case.create({ data: { clientId: client.id, organizationId: org.id, assignedToId: user.id, caseNumber: `QA-next-${suffix}` } })
   const section = await db.customSection.create({ data: { organizationId: org.id, scope: 'case', title: 'QA custom', fields: { create: [{ label: 'QA custom text', type: 'text' }, { label: 'QA custom number', type: 'number' }] } }, include: { fields: true } })
   const service = await db.service.create({ data: { organizationId: org.id, name: 'QA service' } })

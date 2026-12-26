@@ -229,7 +229,10 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
 
   try {
     const body = await request.json()
-    const existing = await prisma.case.findFirst({ where: caseWhereForScope(scope, organizationId, { id: params.id }) })
+    const existing = await prisma.case.findFirst({
+      where: caseWhereForScope(scope, organizationId, { id: params.id }),
+      select: { updatedAt: true, status: true },
+    })
     if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
     // Базовые поля — всегда существуют
@@ -321,19 +324,20 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     }
     const customValues = body.customFieldValues
     if (customValues !== undefined && (!customValues || typeof customValues !== 'object' || Array.isArray(customValues))) return NextResponse.json({ error: 'Invalid custom values' }, { status: 400 })
-    const fieldIds = Object.keys(customValues || {}).map(Number)
-    if (fieldIds.some(id => !Number.isInteger(id) || id <= 0)) return NextResponse.json({ error: 'Invalid custom field' }, { status: 400 })
+    const keys = Object.keys(customValues || {})
+    const fieldIds = keys.map(Number)
+    if (fieldIds.some((id,i) => !Number.isInteger(id) || id <= 0 || id > 2147483647 || String(id) !== keys[i])) return NextResponse.json({ error: 'Invalid custom field' }, { status: 400 })
     const updated = await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Organization" WHERE id = ${organizationId} FOR SHARE`
       // Legacy clients have no loaded version: retain manual last-writer behavior,
       // but serialize against CAS writers and always advance the latest version.
-      const locked = await tx.$queryRaw<Array<{ updatedAt: Date; status: string }>>`
-        SELECT "updatedAt", "status" FROM "Case"
+      const locked = await tx.$queryRaw<Array<{ updatedAt: Date; status: string; predictedDecisionDate: Date | null; decisionReceived: boolean }>>`
+        SELECT "updatedAt", "status", "predictedDecisionDate", "decisionReceived" FROM "Case"
         WHERE "id" = ${params.id} AND "organizationId" = ${organizationId}
         FOR UPDATE
       `
       if (legacy && !locked?.length) throw Object.assign(new Error('CASE_CONFLICT'), { status: 409 })
-      const priorControl = await tx.case.findFirst({where:caseWhereForScope(scope,organizationId,{id:params.id})})
+      const priorControl = locked[0]
       const writeVersion = legacy ? locked?.[0]?.updatedAt || expected : expected
       const previousStatus = locked?.[0]?.status ?? existing.status
       const claimed = await tx.case.updateMany({
@@ -342,14 +346,22 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
       })
       if (claimed.count !== 1) throw Object.assign(new Error('CASE_CONFLICT'), { status: 409 })
       if (fieldIds.length) {
-        const fields = await tx.customField.findMany({ where: { id: { in: fieldIds }, active: true, section: { organizationId, scope: 'case', active: true } } })
-        if (fields.length !== fieldIds.length) throw Object.assign(new Error('Invalid custom field'), { status: 400 })
-        for (const fieldId of fieldIds) {
-          const value = String(customValues[fieldId] ?? '')
-          await tx.customFieldValue.upsert({ where: { fieldId_recordType_recordId: { fieldId, recordType: 'case', recordId: params.id } }, update: { value }, create: { organizationId, fieldId, recordType: 'case', recordId: params.id, value } })
-        }
+        // Bind the entire payload once. Keep the claim, validation, upsert and
+        // reminder work in one transaction. A missing/foreign field or conflicting
+        // foreign value reduces the affected count and rolls back the full PATCH.
+        const entries = fieldIds.map(fieldId => ({ fieldId, value: String(customValues[fieldId] ?? '') }))
+        const saved = await tx.$executeRaw`
+          INSERT INTO "CustomFieldValue" ("organizationId","fieldId","recordType","recordId","value","updatedAt")
+          SELECT ${organizationId}, f.id, 'case', ${params.id}, item.value, CURRENT_TIMESTAMP
+          FROM jsonb_to_recordset(${JSON.stringify(entries)}::jsonb) AS item("fieldId" integer, value text)
+          JOIN "CustomField" f ON f.id = item."fieldId" AND f.active
+          JOIN "CustomSection" s ON s.id = f."sectionId" AND s.active AND s.scope = 'case' AND s."organizationId" = ${organizationId}
+          ON CONFLICT ("fieldId","recordType","recordId") DO UPDATE
+          SET value = EXCLUDED.value, "updatedAt" = EXCLUDED."updatedAt"
+          WHERE "CustomFieldValue"."organizationId" = EXCLUDED."organizationId"
+        `
+        if (saved !== entries.length) throw Object.assign(new Error('Invalid custom field'), { status: 400 })
       }
-      const updated = await tx.case.findUniqueOrThrow({ where: { id: params.id } })
 
       // История статусов
       if (body.status && previousStatus !== body.status) {
@@ -363,19 +375,24 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
         })
       }
 
+      const calendarFields = ['status', 'employeeId', 'caseNumber', 'filingDate', 'personalAppearDate', 'personalAppearTime', 'personalAppearLocation', 'cardPickupDate', 'cardPickupTime', 'cardPickupLocation', 'legalStayDeadline', 'workContractEndDate']
+      const calendar = calendarFields.some(has)
+      const reminders = calendar || ['mosSentAt', 'fingerprintsDate', 'predictedDecisionDate'].some(has)
       const caseForCalendar = await tx.case.findFirst({
         where: caseWhereForScope(scope, organizationId, { id: params.id }),
         include: {
-          client: true,
-          statusHistory: {
+          client: reminders && { select: { firstName: true, lastName: true, organizationId: true } },
+          statusHistory: calendar && {
             where: { fromStatus: { not: null } },
             select: { fromStatus: true, changedAt: true },
           },
         },
       })
-      const calendarFields = ['status', 'employeeId', 'caseNumber', 'filingDate', 'personalAppearDate', 'personalAppearTime', 'personalAppearLocation', 'cardPickupDate', 'cardPickupTime', 'cardPickupLocation', 'legalStayDeadline', 'workContractEndDate']
-      if (caseForCalendar && calendarFields.some(has)) await syncFixedImportantDateTasks(organizationId, caseForCalendar, tx)
-      if (caseForCalendar) await syncCaseDateReminders(tx, organizationId, caseForCalendar, body)
+      if (!caseForCalendar) throw Object.assign(new Error('CASE_CONFLICT'), { status: 409 })
+      const { client, statusHistory, ...updated } = caseForCalendar
+      if (client && client.organizationId !== organizationId) throw Object.assign(new Error('Invalid client'), { status: 400 })
+      if (calendar) await syncFixedImportantDateTasks(organizationId, caseForCalendar, tx)
+      await syncCaseDateReminders(tx, organizationId, caseForCalendar, body)
       const relevant = !!priorControl && ((has('predictedDecisionDate') && priorControl.predictedDecisionDate?.getTime() !== updated.predictedDecisionDate?.getTime()) || (has('decisionReceived') && priorControl.decisionReceived !== updated.decisionReceived))
       await syncDocumentActualization(tx,updated,relevant,body.reminderLanguage)
       return {...updated, documentActualization: actualizationSummary({...updated,docUpdates:await tx.docUpdate.findMany({where:{caseId:params.id}})},await actualizationTasks(tx,organizationId,params.id))}

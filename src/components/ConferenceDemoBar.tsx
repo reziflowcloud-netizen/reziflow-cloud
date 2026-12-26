@@ -12,7 +12,8 @@ export default function ConferenceDemoBar() {
   return (
     <aside className={styles.bar} aria-label={copy.title}>
       <div className={styles.copy}>
-        <strong>{copy.title}</strong>
+        <strong className={styles.desktopTitle}>{copy.title}</strong>
+        <strong className={styles.mobileTitle}>{copy.mobileTitle}</strong>
         <span>{copy.text}</span>
       </div>
       <div className={styles.actions}>

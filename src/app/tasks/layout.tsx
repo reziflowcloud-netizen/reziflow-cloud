@@ -11,7 +11,7 @@ export default async function TasksLayout({ children }: { children: React.ReactN
   const user = await getUser()
   if (!user) redirect('/')
   return (
-    <LanguageProvider>
+    <LanguageProvider session={user}>
       <div style={{ display: 'flex' }}>
         <Sidebar userName={user.name as string} userRole={user.role as string} userAvatarUrl={(user as any).avatarUrl as string} organizationName={user.organizationName as string} />
         <div className="main-content" style={{ flex: 1 }}>

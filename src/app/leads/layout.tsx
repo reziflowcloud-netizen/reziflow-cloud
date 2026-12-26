@@ -13,7 +13,7 @@ export default async function LeadsLayout({ children }: { children: React.ReactN
   if (!user) redirect('/')
 
   return (
-    <LanguageProvider>
+    <LanguageProvider session={user}>
       <div style={{ display: 'flex' }}>
         <Sidebar
           userName={user.name as string}
