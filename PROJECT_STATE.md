@@ -1,5 +1,16 @@
 # Project State
 
+## Issue 57 · 8099204882 · organization access and isolated billing
+
+The [last confirmed CRM release](https://github.com/reziflowcloud-netizen/reziflow-cloud/issues/57#issuecomment-8098546338) at the start of this work is #102 `54cf63aaf02d4a2823c9e89dbc6282b1a8ef37d3` plus #98 `6b5734235d13574a1976427d36d27ea234b83cea`. Keep the pilot adapter, TestRezidents pin and both demo restrictions. Never deploy plain main over this combination.
+
+- #105 runtime `9bbfba132623a3a0a93c1e05719c416d544d8757` adds a separately gated organization bridge. [Packaging](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51986583749) passed both jobs and [CRM settings](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51986583940) passed one job. Chromium verified signed HTTPS consent handoff on 390 and 1440 px, separate read scopes, revocation UI and both demo boundaries using synthetic data and a local issuer.
+- [#104](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/104) `6afc770ecf618091fc2f653dd67a2db47863b1fb` supplies the organization issuer and bridge. [One CI job](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51987041155) covers simulated clients. See [operator and administrator steps](HANDOFF.md#organization-admission-and-oauth).
+- [#103](https://github.com/reziflowcloud-netizen/reziflow-cloud/pull/103) `5af211bcb3db35c486963ecbb65470ac7a86d3a0` updates the isolated Sandbox CRM through the worker and ledger. [One CI job](https://github.com/reziflowcloud-netizen/reziflow-cloud/actions/runs/51987052215) passed. Keep the approved Dec 22 binding separate from Dec 21. Never replay the original checkout, payment or events. Follow the [Sandbox runbook](https://github.com/reziflowcloud-netizen/reziflow-cloud/blob/5af211bcb3db35c486963ecbb65470ac7a86d3a0/stripe-sandbox/README.md).
+
+Release state, real provider responses and external Sandbox evidence must be verified separately against the latest coordinator report in #57. The entries below are historical.
+
+
 ## Issue 57 / 8090061778 · isolated candidate
 
 [Dedicated synthetic demo and CRM-only rollout](docs/public-demo-release.md) supersedes the provisioning notes below. No Production change. Current operator binding comparison remains unknown. Preserve the existing shared login, current pilot services, and the previous CRM alias target.
