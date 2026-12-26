@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { isSharedDemo } from '@/lib/sharedDemo'
 import { prisma } from '@/lib/prisma'
 import { signToken, verifyToken } from '@/lib/auth'
 import {
@@ -74,12 +73,16 @@ export async function GET(request: NextRequest) {
     return unavailable(request)
   }
 
-  // Password-only accounts must never receive an anonymous demo session.
-  if (isSharedDemo({ id: userId, organizationId })) return unavailable(request)
+  // Never reuse the password demo tenant, even under a different user.
+  if (process.env.SHARED_DEMO_BINDING?.startsWith(organizationId + ':')) return unavailable(request)
 
   try {
     const user = await prisma.user.findFirst({
-      where: { id: userId, organizationId },
+      where: {
+        id: userId, organizationId, email: 'conference-visitor@example.invalid',
+        role: 'employee', restrictedAccess: true, password: '!disabled-public-demo-v1!',
+        organization: { slug: 'legalhub-public-demo-v1', status: 'active', notificationAutomationEnabled: false },
+      },
       select: {
         id: true,
         name: true,

@@ -40,7 +40,7 @@ export function verifyCrm(crm,source=pins){
   const read=p=>readFileSync(join(crm,p))
   check(read('src/lib/consent97.mjs'),source.adapter)
   check(read('src/app/bridge/route.js'),pins.route)
-  check(read('src/middleware.ts').toString().replaceAll('\r\n','\n'),pins.middleware)
+  check(read('src/middleware.ts').toString().replaceAll('\r\n','\n'),source.middleware??pins.middleware)
   // Check every tracked CRM source blob, including demo, PATCH, filters, lists and scheduler.
   const paths=['src','public','prisma','certs','package-lock.json','package.json','next.config.js','vercel.json']
   const blobs=execFileSync('git',['ls-tree','-rz',source.crm,'--',...paths]).toString().split('\0').filter(Boolean)

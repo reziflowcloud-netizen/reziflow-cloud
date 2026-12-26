@@ -19,9 +19,14 @@ export function candidateSource(useRelease=false){
   // Compare to the live #102 source, not a mutable PR tip or the #101 rollback.
   const delta=git('diff','--name-only',released,crm,'--','src','public','certs','prisma',
     'package*.json','*.config.*','tsconfig.json','vercel.json')
+  const reviewed = {
+    [demo]:'40a421ac73230f4b2775dd4d0a3cdbc9a56b18c7',
+    'src/lib/conferenceDemo.ts':'e06bd5b84b1153946e252bfe95d1a333f5ba3ebb',
+    'src/middleware.ts':'cb8ee1e6c782ad6212540818454597b64506c641',
+  }
   if(delta){
-    assert.equal(delta,demo,'Review new CRM inputs')
-    assert.equal(git('rev-parse',crm+':'+demo),'67b407385b7d005600cac3287430b2f12837aa9e','Review demo route')
+    assert.deepEqual(delta.split(/\r?\n/),Object.keys(reviewed),'Review new CRM inputs')
+    for(const [path,id] of Object.entries(reviewed))assert.equal(git('rev-parse',crm+':'+path),id,path)
   }
   assert.equal(git('rev-parse',authority+'^{commit}'),authority)
   // Preserve fast list/PATCH paths, filters, demo login, notifications, schema and TLS.
@@ -33,6 +38,7 @@ export function candidateSource(useRelease=false){
     'src/app/api/internal/notifications','src/app/api/notifications','public','prisma',
     'certs','package*.json','next.config.js'),'','Unexpected change from #97')
   return {crm,authority,mcp:authority,
+    middleware:delta?'f55abe98946d7a74726bbc8cfa3cf526e1c743318b7e25c43f3e00cb2ae7af03':pins.middleware,
     adapter:'e13f298a521a36045ec32b8c9682feb08be16ad2a307248981b807b18ac7ab83',
     authorityJS:'95c0af68350fde764f30eb4916146f6a54e25bd40c1a0a9e3061f49941b33c3d',
     mcpJS:'558736987ab3a44a256314ef464bac1f070595fd8b4d1f631168381961f539ab',
