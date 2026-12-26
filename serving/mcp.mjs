@@ -1,3 +1,4 @@
+import {tenantServer} from './tenant-mcp.mjs'
 import {tools} from '../current/tools.mjs'
 import {createRemoteReader} from '../current/https-client.mjs'
 import {createPrivateKey,createPublicKey} from 'node:crypto'
@@ -18,7 +19,7 @@ async function ask(origin,packet){
   return text
 }
 
-function bridge(res,c){
+export function bridge(res,c){
   const id=nonce()
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
     'Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+id+"'; connect-src 'self'; form-action 'self' "+c.callbacks.map(u=>new URL(u).origin).join(' ')+"; frame-ancestors 'none'; base-uri 'none'"})
@@ -27,7 +28,7 @@ function bridge(res,c){
       const [uid,view,approve]=location.hash.slice(1).split('.')
       history.replaceState(null,'',location.pathname)
       if(!/^[-_a-zA-Z0-9]{20,128}$/.test(uid)||![view,approve].every(x=>/^[-_a-zA-Z0-9]{64,1800}$/.test(x)))throw Error()
-      const path='/api/legalhub/consent/'+uid
+      const path='${new URL(c.issuer).pathname}/consent/'+uid
       const result=await fetch(path,{headers:{'x-pilot-ticket':view},redirect:'error'})
       if(!result.ok)throw Error()
       const page=new DOMParser().parseFromString(await result.text(),'text/html')
@@ -110,7 +111,7 @@ export function start(input,shared){
         if(connections.length>20)deny()
         if(!connections.length)return state
         const grants=await tx.$queryRaw`SELECT g.key,g.value FROM mcp_private."Artifact" g
-          WHERE g.model='Grant' AND g.expires>statement_timestamp()
+          WHERE g.model='Grant' AND g.uid IS NULL AND g.expires>statement_timestamp()
             AND EXISTS (SELECT FROM mcp_private."Artifact" t WHERE t.grant_key=g.key
               AND t.model IN ('AccessToken','RefreshToken') AND t.consumed IS NULL
               AND t.expires>statement_timestamp()) LIMIT 101`
@@ -148,9 +149,15 @@ export function start(input,shared){
     }catch{res.writeHead(403)}
     res.end()
   }
+  let tenants
   function serve(req,res){
     try{ticket?.assertFresh()}catch{res.writeHead(503);return res.end()}
     if(!guard(req)){res.writeHead(403);return res.end()}
+    if(req.url.startsWith('/api/legalhub/organizations/')){
+      if(!ticket||c.tenantAccess?.enabled!==true){res.writeHead(404);return res.end()}
+      tenants??=tenantServer(input,privateFacade(raw,attestation,ticket),guard,bridge)
+      return tenants(req,res)
+    }
     if(currentTools&&req.url==='/api/legalhub/client-status')return status(req,res)
     if(currentTools&&req.url==='/api/legalhub/revoke-client')return revoke(req,res)
     if(req.url==='/api/legalhub/bridge'&&req.method==='GET')return bridge(res,c)

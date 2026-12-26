@@ -1,6 +1,11 @@
 # Independent administrator consent in the CRM
 
-Issue 57, 8098264086 item 2. This candidate runs only on loopback. Nothing is enrolled in production. TestRezidents remains on its signed authority, pin and original CRM bridge. The GitHub workflow has **one job** called tenant-consent.
+Issue 57, 8099204882. The loopback harness is separate from the hosted service.
+TestRezidents retains its issuer, clients, keys, signed authority and pilot pin.
+The separate hosted issuer adds /organizations below the pilot issuer and uses
+legalhub-organizations-chatgpt and legalhub-organizations-claude with their
+respective configured callbacks and PKCE. The organization CRM bridge runs
+inside CRM. The MCP handler has private-store access only.
 
 ## What the administrator does
 
@@ -13,7 +18,8 @@ Issue 57, 8098264086 item 2. This candidate runs only on loopback. Nothing is en
 
 For the isolated example the operator provisions a synthetic organization and personal administrator, matches their immutable identifiers and consent reference to an enabled private Organization row, then includes the same pair and reference in the server-only admission list. That registry is shared by the CRM and OAuth handlers. A third, unadmitted organization is the negative control. A provider selection, authorization or revocation requires no operator or code change.
 
-Hosted onboarding is not available in this branch. Before any real use obtain organizational approval of the scopes, verify the personal administrator and record a policy reference. Provision matching scoped reader access and the eligible aggregate release in the independent store. Install the same approved actor/tenant bindings in the signed authority and the CRM management policy. Register approved callback metadata and persistent keys once for the service. This requires a separate hosted implementation and rollout. Never remove the existing pilot pin or copy test keys, synthetic URLs, development handlers or QA identities to the pilot.
+Enable tenantAccess only with the peer signing public key in canonical SPKI PEM, at the root of BRIDGE_CONFIG and inside MCP_SERVING_CONFIG.config. The signed release must cover the updated configuration and build.
+Record organizational approval and verify the administrator, then use the CRM operator command to sign admission of the organization, user and policy reference. The operator can revoke that exact admission. No operator rights are exposed in CRM. An admitted administrator must still choose each provider and scope in CRM and grant OAuth consent. Hosted reports use an immutable encrypted per-organization release. Current reads use a signed CRM request, an active administrator recheck and a read-only transaction. No customer data belongs in CI.
 
 ## Reproduction and limits
 

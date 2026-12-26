@@ -2,7 +2,7 @@ name: Isolated organization and provider consent
 on:
   pull_request:
     branches: ['codex/status-8064495284']
-    paths: ['tenant-sandbox/**', 'src/lib/mcp/**', 'src/app/settings/**', 'current/**', '.github/workflows/tenant-consent.yml']
+    paths: ['serving/**', 'tenant-sandbox/**', 'src/lib/mcp/**', 'src/app/settings/**', 'current/**', '.github/workflows/tenant-consent.yml']
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node node_modules/prisma/build/index.js generate
       - run: node node_modules/prisma/build/index.js generate --schema serving/private.prisma
+      - run: npm ci --prefix serving --ignore-scripts --no-audit --no-fund
+      - run: node serving/build-tenant-crm.mjs
       - run: npx playwright install --with-deps chromium
       - name: Synthetic CRM, private store, Chromium, OAuth and MCP
         run: |
@@ -45,3 +47,4 @@ jobs:
           node tenant-sandbox/prepare-current.mjs
           npx tsc --noEmit
           node --test --test-force-exit --test-timeout=300000 tenant-sandbox/test.mjs tests/mcp-demo-policy.mjs tests/mcp-eligibility-source.mjs
+          node --test --test-force-exit --test-timeout=240000 tenant-sandbox/hosted.mjs
