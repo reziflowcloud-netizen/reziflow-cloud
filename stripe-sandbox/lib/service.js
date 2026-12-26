@@ -1,9 +1,15 @@
-import {createHash,timingSafeEqual} from 'node:crypto'
+import {createHash,createHmac,timingSafeEqual} from 'node:crypto'
 import {Invalid,verify,project,processEvent,resolve} from './core.js'
 const reply=status=>new Response(null,{status,headers:{'cache-control':'private, no-store'}})
 function same(left,right){
   return typeof left==='string' && Buffer.byteLength(left)===Buffer.byteLength(right)
     && timingSafeEqual(Buffer.from(left),Buffer.from(right))
+}
+function authorizedSync(header,secret){
+  if(same(header,'Bearer '+secret))return true // manual HTTPS verification only
+  const match=/^Bearer v1\.(\d{10})\.([0-9a-f]{64})$/.exec(header||'')
+  if(!match||Math.abs(Number(match[1])-Math.floor(Date.now()/1000))>60)return false
+  return same(match[2],createHmac('sha256',secret).update('GET /sync '+match[1]).digest('hex'))
 }
 export function transport(key,http=fetch){
   if(!/^rk_test_[A-Za-z0-9]{24,}$/.test(key||''))throw Error('sandbox reader required')
@@ -130,7 +136,7 @@ export function service({db,read,expected,secret,cron,wait}){
       }catch(error){return reply(error instanceof Invalid?400:503)}
     },
     async tick(req){
-      if(req.method!=='GET'||!same(req.headers.get('authorization'),'Bearer '+cron))return reply(404)
+      if(req.method!=='GET'||!authorizedSync(req.headers.get('authorization'),cron))return reply(404)
       try{await drain(db,read,expected,true);return reply(204)}catch{return reply(503)}
     }
   }

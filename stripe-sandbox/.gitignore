@@ -1,5 +1,7 @@
 bundle/
 edge-out/
+lab-out/
+/supabase/.temp/
 node_modules/
 .env*
 .vercel/

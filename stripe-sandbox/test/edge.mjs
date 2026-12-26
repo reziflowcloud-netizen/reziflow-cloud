@@ -15,6 +15,13 @@ const sync=()=>app(new Request(origin+'sync',{headers:{authorization:'Bearer '+c
 try{
   assert.equal((await app(new Request(origin+'sync'))).status,404)
   assert.equal((await app(new Request(origin+'other'))).status,404)
+  const signed=async timestamp=>{
+    const {createHmac}=await import('node:crypto')
+    const sig=createHmac('sha256',cron).update('GET /sync '+timestamp).digest('hex')
+    return app(new Request(origin+'sync',{headers:{authorization:'Bearer v1.'+timestamp+'.'+sig}}))
+  }
+  assert.equal((await signed(Math.floor(Date.now()/1000)-120)).status,404)
+  assert.equal((await signed(Math.floor(Date.now()/1000))).status,200)
   assert.deepEqual(await (await sync()).json(),{plan:'starter',limit:100,status:'active',canAddClient:true})
   const t=Math.floor(Date.now()/1000)
   const payload=JSON.stringify({id:'evt_fixtureCancel',object:'event',livemode:false,api_version:'2026-12-16.endive',

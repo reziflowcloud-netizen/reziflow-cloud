@@ -6,7 +6,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "stage": "node stage.mjs && node edge-stage.mjs",
+    "stage": "node stage.mjs && node edge-stage.mjs && node lab-stage.mjs",
     "test": "node test/check.mjs"
   },
   "dependencies": {
