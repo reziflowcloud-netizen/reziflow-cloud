@@ -106,3 +106,53 @@ test('page reads preserve signed demo TTL and separate organization sessions', a
   }
   assert.notEqual(decodeJwt(demoToken).organizationId, decodeJwt(otherDemoToken).organizationId)
 })
+
+test('public demo is read-only even on marketing APIs and refuses payment and connector routes', async () => {
+  const origin = 'https://synthetic.example'
+  const check = async (path, method, token = demoToken) =>
+    (await middleware(request(path, { method, token, origin }))).status
+  for (const path of ['/api/cases', '/api/cases/example', '/api/cases/example/checklist',
+    '/api/leads', '/api/tasks', '/api/clients/example', '/api/staff-scope',
+    '/api/organization-settings', '/api/notifications']) {
+    assert.equal(await check(path, 'GET'), 200, path)
+    for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
+      assert.equal(await check(path, method), 403, method + ' ' + path)
+    }
+  }
+  for (const path of ['/api/cases/example/payments', '/api/cases/example/payments/entry',
+    '/api/cases/example/generate-document', '/api/documents/example/file',
+    '/api/notifications/test-push', '/api/notifications/subscriptions',
+    '/api/leads/example/messages', '/api/meta/oauth/start', '/api/meta-lead-ads/bindings',
+    '/api/lead-channel-routes', '/api/mcp-connections', '/bridge?status=1', '/bridge?manage=1',
+    '/api/billing/contact', '/api/billing', '/api/unknown']) {
+    for (const method of ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE']) {
+      assert.equal(await check(path, method), 403, method + ' ' + path)
+    }
+  }
+  for (const path of ['/api/partner/referrals', '/api/contact', '/api/auth/forgot-password',
+    '/api/auth/reset-password', '/api/auth/register']) {
+    assert.equal(await check(path, 'POST'), 403, path)
+    assert.equal(await check(path, 'POST', normalToken), 200, path)
+    assert.equal((await middleware(request(path, { method: 'POST', origin }))).status, 200, path)
+  }
+  for (const path of ['/api/auth/login', '/api/conference/demo/exit', '/api/conference/events']) {
+    assert.equal(await check(path, 'POST'), 200, path)
+  }
+  const shared = await signToken({ id: 8, role: 'employee', sessionMode: 'conference_demo',
+    sharedDemo: true, organizationId: 'synthetic-shared' }, '4h')
+  assert.equal(await check('/api/clients/example', 'PATCH', shared), 200)
+  assert.equal(await check('/api/clients/example', 'DELETE', shared), 403)
+  assert.equal(await check('/api/cases/example/payments', 'POST', normalToken), 200)
+})
+
+test('public demo marketing checks run in the actual matcher while session endpoints stay independent', async () => {
+  const { config } = await import('../src/middleware.ts')
+  const matcher = new RegExp('^' + config.matcher[0] + '$')
+  for (const path of ['/api/auth/register', '/api/auth/reset-password', '/api/auth/forgot-password',
+    '/api/partner/referrals', '/api/contact', '/bridge', '/api/cases/example/payments']) {
+    assert(matcher.test(path), path)
+  }
+  for (const path of ['/api/auth/login', '/api/auth/logout', '/api/auth/me']) {
+    assert(!matcher.test(path), path)
+  }
+})

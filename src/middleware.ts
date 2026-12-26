@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from './lib/authToken'
 import {
+  publicDemoRequestBlocked,
   isConferenceDemoApiBlocked,
   isConferenceDemoPageBlocked,
   isConferenceDemoSession,
@@ -56,6 +57,16 @@ export async function middleware(request: NextRequest) {
     || PUBLIC_PREFIXES.some(p => pathname.startsWith(p))
   const token = request.cookies.get('auth-token')?.value
 
+  // Apply the visitor policy even on otherwise public contact and registration
+  // endpoints. Unauthenticated visitors and password sessions keep their flows.
+  const checkPublic = pathname.startsWith('/api/') || pathname === '/bridge' ||
+    pathname === '/login' || pathname === '/register'
+  const payload = token && (!isPublic || checkPublic) ? await verifyToken(token) : null
+  if (payload && payload.sharedDemo !== true && isConferenceDemoSession(payload) &&
+      publicDemoRequestBlocked(pathname, request.method)) {
+    return NextResponse.json({ error: 'Public demo is read-only' }, { status: 403 })
+  }
+
   if (isPublic) {
     const addConferenceAttribution = async (response: NextResponse) => {
       if (pathname === '/conference/demo') return response
@@ -66,7 +77,6 @@ export async function middleware(request: NextRequest) {
 
     // If logged in and on public entry pages, continue to the app.
     if (token && (pathname === '/login' || pathname === '/register')) {
-      const payload = await verifyToken(token)
       // Public page reads (including prefetch, RSC and HEAD) must never end a demo session.
       if (payload && !isConferenceDemoSession(payload) && safeNotificationReturn(request.nextUrl.searchParams.get('next')) === '/dashboard') return addConferenceAttribution(NextResponse.redirect(new URL('/dashboard', request.url)))
     }
@@ -80,8 +90,6 @@ export async function middleware(request: NextRequest) {
     if (safeNotificationReturn(pathname) !== '/dashboard') url.searchParams.set('next', pathname)
     return NextResponse.redirect(url)
   }
-  if (!token) return loginRedirect()
-  const payload = await verifyToken(token)
   if (!payload) return loginRedirect()
 
   if (payload.sharedDemo === true && pathname.startsWith('/api/') &&
@@ -102,5 +110,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static(?:/|$)|_next/image(?:/|$)|favicon\\.ico$|manifest\\.json$|notification-sw\\.js$|assets(?:/|$)|api/auth(?:/|$)|api/webhooks/leads(?:/|$)|api/webhooks/meta/leads(?:/|$)|api/webhooks/meta/lead-ads(?:/|$)|api/webhooks/meta/messages(?:/|$)|api/webhooks/telegram/leads(?:/|$)|api/internal/notifications(?:/|$)|api/internal/meta-lead-ads(?:/|$)).*)'],
+  matcher: ['/((?!_next/static(?:/|$)|_next/image(?:/|$)|favicon\\.ico$|manifest\\.json$|notification-sw\\.js$|assets(?:/|$)|api/auth/(?:login|logout|me)(?:/|$)|api/webhooks/leads(?:/|$)|api/webhooks/meta/leads(?:/|$)|api/webhooks/meta/lead-ads(?:/|$)|api/webhooks/meta/messages(?:/|$)|api/webhooks/telegram/leads(?:/|$)|api/internal/notifications(?:/|$)|api/internal/meta-lead-ads(?:/|$)).*)'],
 }
