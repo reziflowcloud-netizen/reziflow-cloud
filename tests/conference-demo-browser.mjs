@@ -172,6 +172,9 @@ try{
       const ai=page.locator('a[href="/settings/ai-connections"]')
       assert.equal(await ai.count(),admin?1:0)
       if(admin){
+        // Plain CRM CI has no #98 adapter. Mock only the authorized status
+        // response, never the menu, page gate, session or demo denial.
+        await page.route(base+'/bridge?status=1',r=>r.fulfill({json:{chatgpt:'current',claude:'reports'}}))
         await ai.click()
         await page.waitForURL(base+'/settings/ai-connections')
       }else if(available){
@@ -181,7 +184,11 @@ try{
       }
       await page.goto(base+'/settings/ai-connections')
       assert.equal(new URL(page.url()).pathname,admin?'/settings/ai-connections':'/dashboard')
-      if(admin)for(const name of ['ChatGPT','Claude'])await page.getByRole('heading',{name,exact:true}).waitFor()
+      if(admin){
+        await page.locator('[data-state="current"]').waitFor()
+        await page.locator('[data-state="reports"]').waitFor()
+        for(const name of ['ChatGPT','Claude'])await page.getByRole('heading',{name,exact:true}).waitFor()
+      }
       assert.equal((await read('/api/auth/me')).id,user.id)
       assert.equal(await page.evaluate(async()=>(await fetch('/api/auth/logout',{method:'POST'})).status),200)
       await page.goto(base+'/settings')
