@@ -1,4 +1,4 @@
-import {sessionPool} from './session-pool.mjs'
+import {sessionPool,receiptPool} from './session-pool.mjs'
 import {tenantServer} from './tenant-mcp.mjs'
 import {tools} from '../current/tools.mjs'
 import {createRemoteReader} from '../current/https-client.mjs'
@@ -179,8 +179,8 @@ export function start(input,shared){
 // One shared pool per isolate. Fetch one immutable pair before dispatch.
 // Never retry a request or serve a previous pair on a failed read.
 let current,sessions,accepted
-async function resolvePilot(input,pool,{project,deployment},mark){
-  const [row]=await protectedTransaction(pool,async tx=>{
+async function resolvePilot(input,pool,{project,deployment},mark,res){
+  const [row]=await protectedTransaction(receiptPool(pool,res),async tx=>{
     await tx.$executeRawUnsafe('SET LOCAL search_path=pg_catalog,pg_temp')
     return tx.$queryRaw`SELECT packet FROM pilot_control.receipt
       WHERE project=${project} AND deployment=${deployment}
@@ -217,7 +217,7 @@ export default async function handle(req,res){
     sessions??=sessionPool(driver(input))
     return await sessions.request(res,async pool=>{
       phase="receipt"
-      const app=pilot?await resolvePilot(input,pool,identity,value=>{phase=value}):(current??=start(input,pool))
+      const app=pilot?await resolvePilot(input,pool,identity,value=>{phase=value},res):(current??=start(input,pool))
       phase="serve"
       return app.serve(req,res)
     })

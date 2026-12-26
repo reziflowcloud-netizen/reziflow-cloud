@@ -71,10 +71,18 @@ test('signed CRM bridge and hosted organizations issuer with working durable gra
   const signing=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'jwk'})
   const input={config:{...config,tenantAccess:{enabled:true,peer:crm.publicKey}},signing:mcp.privateKey,
     jwks:{keys:[{...signing,kid:randomUUID(),alg:'RS256',use:'sig'}]},cookies:[random()],encryption:randomBytes(32).toString('base64')}
-  const sessions=sessionPool(ledger)
+  const listener=Promise.withResolvers()
+  let stream
+  const sessions=sessionPool({async $disconnect(){
+    await ledger.$disconnect()
+    if(stream)listener.resolve(!stream.destroyed&&!stream.writableEnded)
+  }})
   const boot=()=>{
     const handler=launch('mcp',tenantServer(input,ledger,req=>trusted(req,issuer),bridge))
-    return (req,res)=>sessions.request(res,()=>handler(req,res))
+    return (req,res)=>sessions.request(res,()=>{
+      res.once('legalhub:mcp-get-ready',()=>{stream=res})
+      return handler(req,res)
+    })
   }
   serve=boot()
   process.env.BRIDGE_CONFIG=JSON.stringify({config,signing:crm.privateKey,tenantAccess:{enabled:true,peer:mcp.publicKey}})
@@ -148,6 +156,14 @@ test('signed CRM bridge and hosted organizations issuer with working durable gra
   await choose(0,'current')
   await choose(1,'reports')
   const a=await connect(0),b=await connect(1)
+  const abort=new AbortController()
+  const listenRequest=fetch(resource,{headers:{Authorization:'Bearer '+a.access_token,Accept:'text/event-stream'},
+    signal:abort.signal}).catch(()=>null)
+  try{
+    const timeout=AbortSignal.timeout(15000)
+    assert.equal(await Promise.race([listener.promise,new Promise(resolve=>timeout.onabort=()=>resolve(false))]),true)
+    console.log('TENANT_GET_IDLE_PASS connection returned with stream still open')
+  }finally{abort.abort();await listenRequest;stream=null}
   assert.equal((await status(0)).granted,'current')
   assert.equal((await status(1)).granted,'reports')
   assert.equal((await call(b,'crm_query',{domain:'leads'})).isError,true)

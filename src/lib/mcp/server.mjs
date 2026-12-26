@@ -242,7 +242,10 @@ export function createMcpApp({enabled=false,issuer,syntheticHttp=false,clients=/
     }
     const transport=new NodeStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})
     res.on('close',()=>{void transport.close();void server.close()})
-    await server.connect(transport);await transport.handleRequest(req,res,req.body)
+    await server.connect(transport)
+    // GET only listens for events after the token, live role and quota checks.
+    if(req.method==='GET'&&servingAuthority)res.emit('legalhub:mcp-get-ready')
+    await transport.handleRequest(req,res,req.body)
   }catch(error){if(error.status===401||error.status===403)return challenge(res);next(error)}})
   app.use(provider.callback())
   app.use((error,_req,res,_next)=>{if(!res.headersSent)res.status(error instanceof AnalyticsError?error.status:503).json({error:error instanceof AnalyticsError?error.code:'REQUEST_UNAVAILABLE'})})
