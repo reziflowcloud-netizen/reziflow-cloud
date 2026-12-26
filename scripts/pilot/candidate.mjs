@@ -22,6 +22,7 @@ export function candidateSource(useRelease=false){
   const reviewed = {
     [demo]:'40a421ac73230f4b2775dd4d0a3cdbc9a56b18c7',
     'src/lib/conferenceDemo.ts':'e06bd5b84b1153946e252bfe95d1a333f5ba3ebb',
+    'src/lib/conferenceI18n.ts':'d16d146567c7795a8ef47057378c9ef8927587ec',
     'src/middleware.ts':'cb8ee1e6c782ad6212540818454597b64506c641',
   }
   if(delta){
